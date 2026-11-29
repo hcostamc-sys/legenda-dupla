@@ -329,6 +329,15 @@
       <label class="ajuste oculto-no-app">Idioma falado no vídeo
         <select data-ajuste="idioma"></select>
       </label>
+      <!-- P06: chave do Tradutor com IA (o mesmo cartão da janela de idiomas) -->
+      <div class="pm-bloco cartao-ia">
+        <div class="pm-topo"><strong>Tradutor com IA (Gemini)</strong><span class="pm-estado"></span></div>
+        <p class="pm-texto dica"></p>
+        <div class="pm-botoes">
+          <button type="button" class="btn ia-inserir">Inserir chave</button>
+          <button type="button" class="btn ia-como">Como conseguir a chave</button>
+        </div>
+      </div>
     </div>
 
     <div id="grupo-pontuacao" class="grupo so-android">
@@ -463,6 +472,8 @@
       <select id="sel-traducao-video"></select>
       <span class="dica">Padrão: o idioma do seu celular.</span>
     </label>
+    <!-- P06: recursos extras, nesta ordem fixa: Pontuação melhorada → Tradutor com IA → (P10) Tratamento do áudio -->
+    <h3 class="titulo-recursos">Recursos extras</h3>
     <!-- Pontuação melhorada: só para legenda automática de idioma com pacote -->
     <div id="cartao-pontuacao" class="cartao-pontuacao pm-bloco" hidden>
       <div class="pm-topo"><strong>Pontuação melhorada</strong><span class="pm-estado"></span></div>
@@ -473,6 +484,14 @@
         <button type="button" class="btn pm-cancelar" hidden>Cancelar download</button>
       </div>
       <label id="pm-usar" class="ajuste ajuste-check" hidden><input type="checkbox" data-ajuste="pontuacaoModelo"> Usar a pontuação melhorada</label>
+    </div>
+    <div class="pm-bloco cartao-ia">
+      <div class="pm-topo"><strong>Tradutor com IA (Gemini)</strong><span class="pm-estado"></span></div>
+      <p class="pm-texto dica"></p>
+      <div class="pm-botoes">
+        <button type="button" class="btn ia-inserir">Inserir chave</button>
+        <button type="button" class="btn ia-como">Como conseguir a chave</button>
+      </div>
     </div>
     <div class="dialogo-botoes">
       <button id="idioma-cancelar" type="button" class="btn">Agora não</button>
@@ -606,6 +625,58 @@
     <h2 id="bloqueio-titulo"></h2>
     <p id="bloqueio-texto" class="dica"></p>
     <button id="bloqueio-voltar" type="button" class="btn btn-principal">Voltar ao YouTube</button>
+  </div>
+</div>
+
+<!-- ============================== CHAVE DO TRADUTOR COM IA (P06) ============================== -->
+<div id="tela-chave-ia" class="dialogo" hidden role="dialog" aria-modal="true" aria-labelledby="chave-ia-titulo">
+  <div class="dialogo-caixa caixa-chave-ia">
+    <h2 id="chave-ia-titulo">Chave do Tradutor com IA</h2>
+    <p class="dica">Cole aqui a chave grátis que você criou no Google AI Studio. Ela fica guardada só neste celular.</p>
+    <div class="chave-ia-linha">
+      <input id="chave-ia-campo" type="password" translate="no" autocomplete="off" autocapitalize="off" spellcheck="false"
+        placeholder="Cole a chave aqui" aria-label="Chave do Gemini">
+      <button id="chave-ia-ver" type="button" class="btn" aria-pressed="false">Mostrar</button>
+    </div>
+    <button id="chave-ia-colar" type="button" class="btn chave-ia-colar">Colar</button>
+    <p id="chave-ia-resultado" class="chave-ia-resultado" role="status" hidden></p>
+    <div class="dialogo-botoes">
+      <button id="chave-ia-apagar" type="button" class="btn chave-ia-apagar" hidden>Apagar chave</button>
+      <button id="chave-ia-cancelar" type="button" class="btn">Cancelar</button>
+      <button id="chave-ia-salvar" type="button" class="btn btn-principal">Salvar e testar</button>
+    </div>
+    <button id="chave-ia-como" type="button" class="link-ia">Como conseguir a chave</button>
+  </div>
+</div>
+
+<!-- ============================== TUTORIAL: COMO CONSEGUIR A CHAVE (P06) ============================== -->
+<!-- Nomes da tela do Google AI Studio conferidos em ai.google.dev/gemini-api/docs/api-key (29/11/2026). -->
+<div id="tela-tutorial-ia" class="dialogo" hidden role="dialog" aria-modal="true" aria-labelledby="tutorial-ia-titulo">
+  <div class="dialogo-caixa caixa-tutorial-ia">
+    <h2 id="tutorial-ia-titulo">Como conseguir a chave grátis</h2>
+    <p class="dica">Leva uns 2 minutos e é feito uma vez só. Você vai precisar de uma conta Google (a do Gmail ou do YouTube serve).</p>
+    <ol class="passos-ia">
+      <li>Toque em <strong>“Abrir o Google AI Studio”</strong>, logo abaixo. O site do Google abre no navegador.</li>
+      <li>Entre com a sua conta Google.</li>
+      <li>Na primeira vez, o site pede para aceitar os termos de uso. Aceite para continuar.</li>
+      <li>Vai aparecer a página <strong translate="no">“API Keys”</strong> (chaves de API).
+        Se já houver uma chave na lista (o Google costuma criar uma sozinho na primeira vez), use essa.
+        Se a lista estiver vazia, toque em <strong translate="no">“Create API key”</strong> (criar chave de API) e confirme o projeto que o site sugerir.</li>
+      <li>Abra a chave e toque no botão de copiar. A chave é um texto longo, de letras e números.</li>
+      <li>Volte a este app, toque em <strong>“Inserir chave”</strong>, depois em <strong>“Colar”</strong> e em <strong>“Salvar e testar”</strong>. Deve aparecer “Chave funcionando”.</li>
+    </ol>
+    <a id="tutorial-ia-abrir" class="btn btn-principal tutorial-ia-abrir" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">Abrir o Google AI Studio</a>
+    <h3 class="titulo-recursos">Bom saber</h3>
+    <ul class="avisos-ia">
+      <li>É grátis. Não precisa cadastrar cartão nem ativar pagamento; se o site oferecer um plano pago, não precisa aceitar.</li>
+      <li>Cada pessoa cria a sua chave. Não compartilhe a sua: ela funciona como uma senha.</li>
+      <li>A cota grátis tem um limite por dia. Se acabar, volta a funcionar no dia seguinte, de madrugada (por volta das 4 ou 5 horas, horário de Brasília).</li>
+      <li>Na cota grátis, o Google pode usar o que o app envia (só a palavra e o trecho da legenda) para melhorar os produtos dele.</li>
+    </ul>
+    <div class="dialogo-botoes">
+      <button id="tutorial-ia-fechar" type="button" class="btn">Fechar</button>
+      <button id="tutorial-ia-inserir" type="button" class="btn btn-principal">Inserir chave</button>
+    </div>
   </div>
 </div>
 

@@ -1831,3 +1831,28 @@ html[data-troca="volta"]::view-transition-old(root) { animation-name: vt-recua-d
 /* Voz mais clara (versão 24) */
 #grupo-voz .pm-bloco[data-estado="trabalhando"] .pm-estado { color: var(--ambar); }
 #grupo-voz #voz-apagar-todos { margin-top: 4px; }
+
+/* P06: Recursos extras e Tradutor com IA (cartão igual na janela de idiomas e nos Ajustes) */
+.caixa-idioma, .caixa-tutorial-ia { max-height: calc(100dvh - 32px); overflow-y: auto; }
+.titulo-recursos { margin: 14px 0 4px; font-size: 13px; font-weight: 700; color: var(--texto-2); text-transform: uppercase; letter-spacing: 0.04em; }
+.cartao-ia { margin: 8px 0 14px; }
+.cartao-ia[data-estado="pronto"] { border-color: rgba(255, 213, 79, 0.45); }
+.cartao-ia .ia-inserir.principal { background: var(--ambar); color: #111; border-color: var(--ambar); font-weight: 700; }
+.caixa-chave-ia h2, .caixa-tutorial-ia h2 { margin: 0 0 10px; font-size: 19px; }
+.chave-ia-linha { display: flex; gap: 8px; margin-bottom: 8px; }
+.chave-ia-linha input {
+  flex: 1; min-width: 0; min-height: var(--toque); border-radius: 10px; border: 1px solid var(--borda);
+  background: var(--fundo); color: var(--texto); padding: 0 12px; font-size: 16px;
+}
+.chave-ia-colar { width: 100%; margin-bottom: 10px; }
+.chave-ia-colar[hidden] { display: none; }
+.chave-ia-resultado { animation: none; padding: 8px 10px; border-radius: 10px; font-size: 15px; background: var(--fundo-3); }
+.chave-ia-resultado.ok { color: var(--ambar); border: 1px solid rgba(255, 213, 79, 0.45); }
+.chave-ia-resultado.erro { color: var(--erro); border: 1px solid var(--erro); }
+.chave-ia-apagar { color: var(--erro); margin-right: auto; }
+.link-ia { display: block; margin: 12px auto 0; background: none; border: 0; color: var(--ambar); text-decoration: underline; font-size: 15px; min-height: 40px; cursor: pointer; }
+.passos-ia { padding-left: 24px; margin: 8px 0 14px; font-size: 16px; line-height: 1.5; }
+.passos-ia li { margin: 0 0 10px; }
+.avisos-ia { padding-left: 20px; margin: 4px 0 14px; font-size: 14px; line-height: 1.45; color: var(--texto-2); }
+.avisos-ia li { margin: 0 0 6px; }
+.tutorial-ia-abrir { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 48px; text-decoration: none; }

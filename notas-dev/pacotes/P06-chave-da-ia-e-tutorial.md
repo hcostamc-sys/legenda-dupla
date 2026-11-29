@@ -1,5 +1,5 @@
 # P06 — Chave do Tradutor com IA: campo, tutorial e estado (parte A)
-Status: pendente
+Status: testar
 Modelo sugerido: Sonnet
 Depende de: P01
 
@@ -69,3 +69,8 @@ Um único padrão de "cartão de recurso" (o `.pm-bloco` que já existe), igual 
 
 ## Ao terminar
 Seguir a regra 9 do CLAUDE.md. Só página: não precisa de APK novo.
+
+## Notas da execução (29/11/2026)
+- Documentação conferida (ai.google.dev, páginas api-key, text-generation, interactions-overview, api-errors, pricing): chaves novas desde 28/05/2026 são "auth keys" e o prefixo não é documentado, por isso o app não exige "AIza". O `generateContent` virou "legacy"; usamos `/v1beta/interactions`. Modelo `gemini-3.1-flash-lite` (o 3.5 Flash-Lite existe, mas não confirmei a cota grátis dele na página de preços).
+- Conferido daqui: o endpoint aceita o site (CORS liberado para hcostamc-sys.github.io e o cabeçalho `x-goog-api-key`); chave inválida responde 400 "API key not valid" (tratado como "chave errada"). Não deu para testar com chave verdadeira.
+- Chave errada não é guardada; sem internet ou Google fora do ar não mudam nada; cota acabada (429) conta como chave aceita.

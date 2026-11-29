@@ -10,7 +10,9 @@ import {
   PACOTES, pacoteDoIdioma, pontuacaoSuportada, estadoPacote, baixarPacote, apagarPacote, pontuarPalavras, tamanhoDownload,
   arquivosDoPacote, instalarArquivosBaixados,
 } from './modelos.js';
-import { textosPendentes, aplicarMapa, traduzirTodos, detectarIdiomaTexto, significadoPalavra } from './traducao.js';
+import {
+  textosPendentes, aplicarMapa, traduzirTodos, detectarIdiomaTexto, significadoPalavra, testarChaveGemini, limparChave,
+} from './traducao.js';
 import {
   listaIdiomas, nomeIdioma, nomeCodigoIdioma, idiomaDoSistema, idiomaInterface, codigoTradutor, mesmoIdioma, urlDicionario,
 } from './idiomas.js';
@@ -22,7 +24,7 @@ import { ligarGestos } from './gestos.js';
 import { criarVoz } from './voz.js';
 import {
   carregarAjustes, salvarAjustes, salvarVideo, AJUSTES_PADRAO, obterVideo, listarVideos,
-  apagarVideo, montarBackup, importarBackup, estaSoNaMemoria,
+  apagarVideo, montarBackup, importarBackup, estaSoNaMemoria, carregarChaveIA, salvarChaveIA, apagarChaveIA,
 } from './armazenamento.js';
 
 const $ = (sel) => document.querySelector(sel);
@@ -4095,7 +4097,7 @@ function ajustarSincronia(alvo, d) {
 
 function aoTeclar(ev) {
   if ($('#tela-assistir').hidden || !S.player) return;
-  if (!$('#dialogo').hidden) return;
+  if (!$('#dialogo').hidden || !$('#tela-chave-ia').hidden || !$('#tela-tutorial-ia').hidden) return;
   if (ev.key === 'Escape') {
     fecharCartao();
     fecharMenuTraducao();
@@ -4252,6 +4254,8 @@ window.ldVoltar = () => {
     return 'ok';
   }
   if (!$('#dialogo').hidden) { $('#dialogo-cancelar').click(); return 'ok'; }
+  if (!$('#tela-tutorial-ia').hidden) { fecharTutorialIA(); return 'ok'; }
+  if (!$('#tela-chave-ia').hidden) { fecharJanelaChave(); return 'ok'; }
   if (!$('#tela-carregando').hidden) { cancelarCarregando(); return 'ok'; }
   if (!$('#tela-idioma').hidden) { $('#idioma-cancelar').click(); return 'ok'; }
   if (aberto($('#painel-ajustes')) || aberto($('#ajuda'))) { fecharPaineis(); return 'ok'; }
@@ -4279,10 +4283,164 @@ function ligarBusca() {
   $('#btn-youtube-inicio').addEventListener('click', () => abrirYoutube(urlBusca('')));
 }
 
+// ============================================================ Tradutor com IA: chave do Gemini (P06)
+// Um só cartão (.cartao-ia) na janela de idiomas e nos Ajustes; uma só janela da chave e um só tutorial.
+// Selo "Pronto" = chave salva e aceita pelo Google no último teste; senão "Indisponível".
+
+let testandoChave = null; // AbortController do teste em andamento
+
+function atualizarCartoesIA() {
+  const c = carregarChaveIA();
+  const pronto = !!(c && c.ok);
+  for (const cartao of $$('.cartao-ia')) {
+    cartao.dataset.estado = pronto ? 'pronto' : 'indisponivel';
+    cartao.querySelector('.pm-estado').textContent = pronto ? 'Pronto' : 'Indisponível';
+    cartao.querySelector('.pm-texto').textContent = pronto
+      ? 'Chave salva e funcionando. Os sentidos da palavra com exemplos chegam na próxima atualização.'
+      : 'Mostra todos os sentidos da palavra tocada, cada um com um exemplo. Precisa de uma chave grátis do Google (feita uma vez só).';
+    const inserir = cartao.querySelector('.ia-inserir');
+    inserir.textContent = c ? 'Trocar chave' : 'Inserir chave';
+    inserir.classList.toggle('principal', !c);
+  }
+}
+
+function mostrarResultadoChave(texto, tipo = '') {
+  const el = $('#chave-ia-resultado');
+  el.textContent = texto;
+  el.className = tipo ? 'chave-ia-resultado ' + tipo : 'chave-ia-resultado';
+  el.hidden = !texto;
+}
+
+function travarJanelaChave(sim) {
+  for (const id of ['#chave-ia-campo', '#chave-ia-colar', '#chave-ia-salvar', '#chave-ia-apagar']) $(id).disabled = sim;
+}
+
+function abrirJanelaChave() {
+  const c = carregarChaveIA();
+  const campo = $('#chave-ia-campo');
+  campo.value = c?.chave || '';
+  campo.type = 'password';
+  $('#chave-ia-ver').textContent = 'Mostrar';
+  $('#chave-ia-ver').setAttribute('aria-pressed', 'false');
+  $('#chave-ia-colar').hidden = !navigator.clipboard?.readText;
+  $('#chave-ia-apagar').hidden = !c;
+  $('#chave-ia-cancelar').textContent = 'Cancelar';
+  mostrarResultadoChave('');
+  travarJanelaChave(false);
+  $('#tela-chave-ia').hidden = false;
+  if (!c) campo.focus();
+}
+
+function fecharJanelaChave() {
+  testandoChave?.abort();
+  testandoChave = null;
+  $('#chave-ia-campo').value = ''; // a chave não fica no campo com a janela fechada
+  $('#tela-chave-ia').hidden = true;
+}
+
+async function colarChave() {
+  try {
+    const texto = limparChave(await navigator.clipboard.readText());
+    if (!texto) {
+      mostrarResultadoChave('A área de transferência está vazia. Copie a chave no site do Google e tente de novo.', 'erro');
+      return;
+    }
+    $('#chave-ia-campo').value = texto;
+    mostrarResultadoChave('');
+  } catch {
+    $('#chave-ia-colar').hidden = true;
+    mostrarResultadoChave('Não consegui colar. Toque e segure no campo e escolha “Colar”.', 'erro');
+    $('#chave-ia-campo').focus();
+  }
+}
+
+async function salvarETestarChave() {
+  if (testandoChave) return;
+  const chave = limparChave($('#chave-ia-campo').value);
+  $('#chave-ia-campo').value = chave;
+  if (!chave) { mostrarResultadoChave('Cole a chave antes de salvar.', 'erro'); return; }
+  const ctl = new AbortController();
+  testandoChave = ctl;
+  travarJanelaChave(true);
+  mostrarResultadoChave('Testando a chave…');
+  let r = null;
+  try {
+    r = await testarChaveGemini(chave, ctl.signal);
+  } catch {
+    r = null; // janela fechada durante o teste
+  } finally {
+    if (testandoChave === ctl) { testandoChave = null; travarJanelaChave(false); }
+  }
+  if (!r || ctl.signal.aborted) return;
+  if (r.ok) {
+    if (!salvarChaveIA(chave, true)) {
+      mostrarResultadoChave('A chave funciona, mas não consegui guardá-la neste celular.', 'erro');
+      return;
+    }
+    mostrarResultadoChave(r.cota ? '✓ ' + r.texto : '✓ Chave funcionando. Pronto!', 'ok');
+    $('#chave-ia-apagar').hidden = false;
+    $('#chave-ia-cancelar').textContent = 'Fechar';
+  } else {
+    // Chave errada: a nova não é guardada (a anterior, se havia, continua como estava).
+    // Sem internet ou Google fora do ar: não dá para saber se a chave está certa; nada muda.
+    mostrarResultadoChave(r.texto, 'erro');
+  }
+  atualizarCartoesIA();
+}
+
+async function apagarChaveDaJanela() {
+  const r = await dialogo({
+    texto: 'Apagar a chave do Tradutor com IA deste celular? O recurso fica indisponível até você inserir uma chave de novo.',
+    ok: 'Apagar',
+    cancelar: 'Cancelar',
+  });
+  if (!r.ok) return;
+  apagarChaveIA();
+  atualizarCartoesIA();
+  fecharJanelaChave();
+  toast('Chave apagada.');
+}
+
+function abrirTutorialIA() {
+  $('#tela-tutorial-ia').hidden = false;
+  $('#tela-tutorial-ia .caixa-tutorial-ia').scrollTop = 0;
+  $('#tutorial-ia-abrir').focus();
+}
+
+function fecharTutorialIA() {
+  $('#tela-tutorial-ia').hidden = true;
+}
+
+function ligarChaveIA() {
+  for (const cartao of $$('.cartao-ia')) {
+    cartao.querySelector('.ia-inserir').addEventListener('click', abrirJanelaChave);
+    cartao.querySelector('.ia-como').addEventListener('click', abrirTutorialIA);
+  }
+  $('#chave-ia-ver').addEventListener('click', () => {
+    const campo = $('#chave-ia-campo');
+    const mostrar = campo.type === 'password';
+    campo.type = mostrar ? 'text' : 'password';
+    $('#chave-ia-ver').textContent = mostrar ? 'Ocultar' : 'Mostrar';
+    $('#chave-ia-ver').setAttribute('aria-pressed', String(mostrar));
+  });
+  $('#chave-ia-colar').addEventListener('click', colarChave);
+  $('#chave-ia-salvar').addEventListener('click', salvarETestarChave);
+  $('#chave-ia-apagar').addEventListener('click', apagarChaveDaJanela);
+  $('#chave-ia-cancelar').addEventListener('click', fecharJanelaChave);
+  $('#chave-ia-como').addEventListener('click', abrirTutorialIA);
+  $('#chave-ia-campo').addEventListener('keydown', (ev) => { if (ev.key === 'Enter') salvarETestarChave(); });
+  $('#tela-chave-ia').addEventListener('keydown', (ev) => { if (ev.key === 'Escape') fecharJanelaChave(); });
+  $('#tutorial-ia-fechar').addEventListener('click', fecharTutorialIA);
+  $('#tutorial-ia-inserir').addEventListener('click', () => { fecharTutorialIA(); abrirJanelaChave(); });
+  $('#tela-tutorial-ia').addEventListener('keydown', (ev) => { if (ev.key === 'Escape') fecharTutorialIA(); });
+  atualizarCartoesIA();
+}
+
 // ============================================================ ligar tudo
 
 function ligarEventos() {
   ligarBusca();
+  ligarChaveIA(); // P06
   // biblioteca
   $('#campo-link').addEventListener('input', validarFormulario);
   $('#btn-colar').addEventListener('click', colar);
