@@ -456,7 +456,9 @@ def t_extras(page):
     # significado dentro do app (tradutor simulado) e botões copiar, copiar frase e dicionário
     expect(page.locator('#cp-significado .cp-principal')).to_have_text('linha (teste)')
     expect(page.locator('#cp-significado .cp-classe')).to_have_text('substantivo')
-    assert page.locator('#cartao-palavra a, #cartao-palavra button').count() == 4  # fechar + 3 botões
+    assert page.locator('#cartao-palavra a, #cartao-palavra button').count() == 5  # fechar + 3 botões + Inserir chave (P11)
+    expect(page.locator('#cp-significado .cp-ia-aviso')).to_contain_text('Tradutor com IA indisponível')
+    expect(page.locator('#cp-significado .cp-ia-chave')).to_have_text('Inserir chave')
     expect(page.locator('#cp-copiar-palavra')).to_be_visible()
     expect(page.locator('#cp-copiar-frase')).to_be_visible()
     href = page.get_attribute('#cp-dicionario', 'href')
@@ -464,6 +466,28 @@ def t_extras(page):
     page.screenshot(path=os.path.join(CAPTURAS, 'cartao-palavra.png'))
     page.click('#cp-fechar')
     expect(page.locator('#cartao-palavra')).to_be_hidden()
+    # P11: com chave aceita, a IA lista os sentidos com exemplo; tocar de novo não faz novo pedido
+    pedidos_ia = []
+    def gemini(route):
+        pedidos_ia.append(route.request.post_data)
+        texto = json.dumps({'sentidos': [
+            {'traducao': 'linha', 'classe': 'substantivo', 'exemplo': 'Wait in line.', 'exemplo_traducao': 'Espere na fila.'},
+            {'traducao': 'fala', 'classe': 'substantivo', 'exemplo': 'He forgot his lines.', 'exemplo_traducao': 'Ele esqueceu as falas.'}],
+            'nesta_fala': 2})
+        route.fulfill(status=200, content_type='application/json', headers={'Access-Control-Allow-Origin': '*'},
+                      body=json.dumps({'steps': [{'type': 'model_output', 'content': [{'type': 'text', 'text': texto}]}]}))
+    page.route('https://generativelanguage.googleapis.com/**', gemini)
+    page.evaluate("localStorage.setItem('ld.chaveGemini', JSON.stringify({chave: 'teste', ok: true, testadaEm: ''}))")
+    for _ in range(2):
+        page.locator('#caixa-l1 .palavra').nth(1).click()
+        expect(page.locator('#cp-significado .cp-lista li')).to_have_count(2)
+        expect(page.locator('#cp-significado li.cp-atual .cp-nesta-fala')).to_have_text('nesta fala')
+        expect(page.locator('#cp-significado .cp-exemplo').first).to_have_text('Wait in line.')
+        page.screenshot(path=os.path.join(CAPTURAS, 'cartao-palavra-ia.png'))
+        page.click('#cp-fechar')
+    assert len(pedidos_ia) == 1, pedidos_ia
+    page.evaluate("localStorage.removeItem('ld.chaveGemini')")
+    page.unroute('https://generativelanguage.googleapis.com/**')
     page.unroute('https://translate.googleapis.com/translate_a/single**')
     # os atalhos continuam valendo depois de mexer na barra de progresso
     page.locator('#barra-progresso').click()

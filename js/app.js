@@ -11,7 +11,7 @@ import {
   arquivosDoPacote, instalarArquivosBaixados,
 } from './modelos.js';
 import {
-  textosPendentes, aplicarMapa, traduzirTodos, detectarIdiomaTexto, significadoPalavra, testarChaveGemini, limparChave,
+  textosPendentes, aplicarMapa, traduzirTodos, detectarIdiomaTexto, significadoPalavra, testarChaveGemini, limparChave, sentidosIA,
 } from './traducao.js';
 import {
   listaIdiomas, nomeIdioma, nomeCodigoIdioma, idiomaDoSistema, idiomaInterface, codigoTradutor, mesmoIdioma, urlDicionario,
@@ -3655,7 +3655,7 @@ let palavraAtual = '';
 let fraseAtual = '';
 let pedidoSignificado = null;
 
-/** Mostra o significado no cartão: tradução principal e, se houver, outros sentidos por classe de palavra. */
+/** Mostra o significado do Google no cartão: tradução principal e todos os sentidos por classe de palavra. */
 function mostrarSignificado(r) {
   const caixa = $('#cp-significado');
   caixa.textContent = '';
@@ -3679,26 +3679,122 @@ function mostrarSignificado(r) {
   }
 }
 
+/** P11: sentidos da IA, numerados na ordem recebida; o desta fala com um destaque discreto. */
+function mostrarSentidosIA(r) {
+  const caixa = $('#cp-significado');
+  caixa.textContent = '';
+  caixa.classList.remove('carregando', 'erro');
+  const lista = document.createElement('ol');
+  lista.className = 'cp-lista';
+  r.sentidos.forEach((x, i) => {
+    const item = document.createElement('li');
+    if (i === r.atual) item.className = 'cp-atual';
+    const linha = document.createElement('p');
+    linha.className = 'cp-traducao';
+    if (x.classe) {
+      const c = document.createElement('span');
+      c.className = 'cp-classe';
+      c.textContent = x.classe;
+      linha.append(c, ' ');
+    }
+    const tr = document.createElement('strong');
+    tr.textContent = x.traducao;
+    linha.appendChild(tr);
+    if (i === r.atual) {
+      const marca = document.createElement('span');
+      marca.className = 'cp-nesta-fala';
+      marca.textContent = t('nesta fala');
+      linha.append(' ', marca);
+    }
+    item.appendChild(linha);
+    if (x.exemplo) {
+      const ex = document.createElement('p');
+      ex.className = 'cp-exemplo';
+      ex.translate = false;
+      ex.textContent = x.exemplo;
+      item.appendChild(ex);
+    }
+    if (x.exemploTrad) {
+      const et = document.createElement('p');
+      et.className = 'cp-exemplo-trad';
+      et.textContent = x.exemploTrad;
+      item.appendChild(et);
+    }
+    lista.appendChild(item);
+  });
+  caixa.appendChild(lista);
+  caixa.scrollTop = 0;
+}
+
+/** P11: linha no fim do cartão quando a IA não pôde ser usada (sem chave ou erro), com o botão da chave. */
+function avisoIA(texto, botao) {
+  const caixa = $('#cp-significado');
+  const linha = document.createElement('div');
+  linha.className = 'cp-ia-aviso';
+  const p = document.createElement('p');
+  p.textContent = t(texto);
+  linha.appendChild(p);
+  if (botao) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'btn cp-ia-chave';
+    b.textContent = t(botao);
+    b.addEventListener('click', () => { fecharCartao(); abrirJanelaChave(); });
+    linha.appendChild(b);
+  }
+  caixa.appendChild(linha);
+}
+
+/** Tradução do Google no cartão (sem IA ou quando a IA falha). Lança erro se nem o Google respondeu. */
+async function significadoDoGoogle(palavra, controle) {
+  const r = await significadoPalavra(palavra, idiomaOrigem(), idiomaAlvo(), IDIOMA_UI, controle.signal);
+  if (pedidoSignificado !== controle) return null;
+  if (!r.principal) throw new Error('vazio');
+  mostrarSignificado(r);
+  // Idioma descoberto pelo tradutor (quando o do vídeo não é conhecido): dicionário certo.
+  if (r.origem && idiomaOrigem() === 'auto') $('#cp-dicionario').href = urlDicionario(palavra, r.origem, idiomaAlvo());
+  return r;
+}
+
 async function buscarSignificado(palavra) {
   try { pedidoSignificado?.abort(); } catch { /* nada */ }
   const controle = new AbortController();
   pedidoSignificado = controle;
   const caixa = $('#cp-significado');
-  caixa.textContent = t('Buscando o significado…');
+  const chave = carregarChaveIA();
+  caixa.textContent = t(chave?.ok ? 'Buscando os sentidos…' : 'Buscando o significado…');
   caixa.classList.add('carregando');
   caixa.classList.remove('erro');
+  // Com chave aceita: IA primeiro. Sem chave ou com erro: Google, mais a linha explicando por que a IA ficou de fora.
+  let aviso = ['Tradutor com IA indisponível.', 'Inserir chave'];
   try {
-    const r = await significadoPalavra(palavra, idiomaOrigem(), idiomaAlvo(), IDIOMA_UI, controle.signal);
-    if (pedidoSignificado !== controle) return;
-    if (!r.principal) throw new Error('vazio');
-    mostrarSignificado(r);
-    // Idioma descoberto pelo tradutor (quando o do vídeo não é conhecido): dicionário certo.
-    if (r.origem && idiomaOrigem() === 'auto') $('#cp-dicionario').href = urlDicionario(palavra, r.origem, idiomaAlvo());
+    if (chave?.ok) {
+      const ia = await sentidosIA(chave.chave, palavra, fraseAtual, idiomaOrigem(), idiomaAlvo(), controle.signal);
+      if (pedidoSignificado !== controle) return;
+      if (ia.ok) {
+        mostrarSentidosIA(ia);
+        posicionarCartao();
+        return;
+      }
+      if (ia.motivo === 'chave') {
+        salvarChaveIA(chave.chave, false); // o selo vira "Indisponível" até testar uma chave nova
+        atualizarCartoesIA();
+        aviso = ['Tradutor com IA: ' + ia.texto, 'Trocar chave'];
+      } else {
+        aviso = ['Tradutor com IA: ' + ia.texto, ''];
+      }
+    } else if (chave) {
+      aviso = ['Tradutor com IA indisponível: a chave salva não passou no teste.', 'Trocar chave'];
+    }
+    const r = await significadoDoGoogle(palavra, controle);
+    if (!r) return;
+    avisoIA(...aviso);
   } catch (e) {
     if (e?.name === 'AbortError' || pedidoSignificado !== controle) return;
     caixa.textContent = t('Não consegui buscar o significado. Confira a internet ou toque em Dicionário.');
     caixa.classList.remove('carregando');
     caixa.classList.add('erro');
+    if (chave?.ok) avisoIA(aviso[0], aviso[1]);
   }
   posicionarCartao();
 }
@@ -4296,7 +4392,7 @@ function atualizarCartoesIA() {
     cartao.dataset.estado = pronto ? 'pronto' : 'indisponivel';
     cartao.querySelector('.pm-estado').textContent = pronto ? 'Pronto' : 'Indisponível';
     cartao.querySelector('.pm-texto').textContent = pronto
-      ? 'Chave salva e funcionando. Os sentidos da palavra com exemplos chegam na próxima atualização.'
+      ? 'Chave salva e funcionando. Toque numa palavra da legenda para ver todos os sentidos, cada um com um exemplo.'
       : 'Mostra todos os sentidos da palavra tocada, cada um com um exemplo. Precisa de uma chave grátis do Google (feita uma vez só).';
     const inserir = cartao.querySelector('.ia-inserir');
     inserir.textContent = c ? 'Trocar chave' : 'Inserir chave';

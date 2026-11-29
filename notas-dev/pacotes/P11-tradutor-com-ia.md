@@ -1,5 +1,5 @@
 # P11 — Tradutor da palavra com IA: todos os sentidos, em ordem, com exemplo (parte B)
-Status: pendente
+Status: testar
 Modelo sugerido: Opus
 Depende de: P06
 
@@ -51,3 +51,7 @@ Com a chave do P06 ("Pronto"), o cartão do tradutor lista todos os sentidos do 
 
 ## Ao terminar
 Seguir a regra 9 do CLAUDE.md. Só página: não precisa de APK novo.
+
+## Feito (29/11/2026)
+- Formato estruturado do /interactions (`response_format`): a documentação lista o campo, mas os subcampos não estavam legíveis nas páginas consultadas. O app manda `{type: 'text', mime_type: 'application/json', schema}`; se o Google recusar (400), repete sem ele e com o pedido de JSON só na instrução (`pedidoSimples`, até fechar o app). O leitor aceita JSON com cercas ou texto em volta.
+- `store: false` (o Google não guarda os pedidos).

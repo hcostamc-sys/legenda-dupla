@@ -7,7 +7,7 @@
 | P04 | Ícone de carregando e aviso de rede desde a abertura | 7 (log 6) | 4 | Opus | P03 | concluído |
 | P05 | Download lento do modelo de tratamento do áudio (APK) | 2b | 4 | Opus | P01 | concluído |
 | P06 | Chave do Tradutor com IA: campo, tutorial e estado (parte A) | 4a + pedido de 28/11 | 4 | Sonnet | P01 | testar |
-| P11 | Tradutor da palavra com IA: sentidos em ordem com exemplo (parte B) | 4a | 4 | Opus | P06 | pendente |
+| P11 | Tradutor da palavra com IA: sentidos em ordem com exemplo (parte B) | 4a | 4 | Opus | P06 | testar |
 | P07 | Várias palavras juntas e segurar a legenda 1,5 s | 4b, 6 (log 5) | 4 | Opus | P11 | pendente |
 | P08 | "Tempo assistido" em Meus vídeos | 8 (log 7) | 4 | Sonnet | P02 | pendente |
 | P09 | Análise da qualidade do áudio — parte A, app (APK) | 11a (log 10) | 4 | Opus | P05 | pendente |

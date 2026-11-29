@@ -100,15 +100,26 @@ export async function detectarIdiomaTexto(texto, sinal) {
   return Array.isArray(par) && typeof par[1] === 'string' && /^[a-z]{2,3}(-[A-Za-z]+)?$/.test(par[1]) ? par[1] : '';
 }
 
-/** Junta a resposta do translate_a/single (dj=1): tradução principal e sentidos por classe de palavra. */
+/**
+ * Junta a resposta do translate_a/single (dj=1): tradução principal e sentidos por classe de palavra.
+ * P11: sem limite de classes nem de termos. Dentro de cada classe, os termos vão do mais comum ao menos
+ * comum pela nota (score) que o Google manda em entry[]; sem nota, fica a ordem em que o Google mandou.
+ */
 export function lerSignificado(d) {
   const principal = (d?.sentences || []).map((s) => s?.trans || '').join('').trim();
   const sentidos = [];
   for (const e of Array.isArray(d?.dict) ? d.dict : []) {
     const termos = (Array.isArray(e?.terms) ? e.terms : []).filter((x) => typeof x === 'string' && x.trim());
     if (!termos.length) continue;
-    sentidos.push({ classe: typeof e.pos === 'string' ? e.pos : '', termos: termos.slice(0, 5) });
-    if (sentidos.length >= 3) break;
+    const nota = new Map();
+    for (const en of Array.isArray(e?.entry) ? e.entry : []) {
+      if (typeof en?.word === 'string' && typeof en?.score === 'number') nota.set(en.word, en.score);
+    }
+    const ordenados = termos
+      .map((tm, i) => ({ tm, i, n: nota.has(tm) ? nota.get(tm) : -1 }))
+      .sort((a, b) => (nota.size ? b.n - a.n : 0) || a.i - b.i)
+      .map((x) => x.tm);
+    sentidos.push({ classe: typeof e.pos === 'string' ? e.pos : '', termos: [...new Set(ordenados)] });
   }
   return { principal, sentidos, origem: typeof d?.src === 'string' ? d.src : '' };
 }
@@ -258,4 +269,113 @@ export async function testarChaveGemini(chave, sinal) {
   if (r.ok) return { ok: true, texto: 'Chave funcionando.' };
   if (r.motivo === 'cota') return { ok: true, cota: true, texto: 'Chave funcionando, mas a cota grátis de hoje acabou. Volta a funcionar amanhã de madrugada.' };
   return r;
+}
+
+// ============================================================ Sentidos da palavra com IA — P11
+// O Gemini recebe o texto tocado (1 ou mais palavras), a fala inteira e os idiomas, e devolve
+// em JSON todos os sentidos, do mais comum ao menos comum, cada um com 1 exemplo e a tradução dele,
+// mais o número do sentido usado nesta fala.
+
+const ESQUEMA_SENTIDOS = {
+  type: 'object',
+  properties: {
+    sentidos: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          traducao: { type: 'string' },
+          classe: { type: 'string' },
+          exemplo: { type: 'string' },
+          exemplo_traducao: { type: 'string' },
+        },
+        required: ['traducao', 'exemplo', 'exemplo_traducao'],
+      },
+    },
+    nesta_fala: { type: 'integer' },
+  },
+  required: ['sentidos', 'nesta_fala'],
+};
+
+const INSTRUCAO_SENTIDOS = [
+  'You are a bilingual dictionary for language learners.',
+  'Given an EXPRESSION taken from a SENTENCE of a video subtitle, list ALL the common meanings of the expression,',
+  'ordered from the most common (in everyday use of the source language) to the least common.',
+  'If the expression has 2 or more words and works as a unit (phrasal verb, idiom, collocation), give the meanings of the whole unit.',
+  'For each meaning give: "traducao" = short translation into the TARGET language (1 to 4 words, alternatives separated by commas);',
+  '"classe" = part of speech written in the TARGET language (may be empty);',
+  '"exemplo" = one short, natural example sentence in the SOURCE language using the expression with that meaning;',
+  '"exemplo_traducao" = translation of that example into the TARGET language.',
+  '"nesta_fala" = 1-based number of the meaning used in the given SENTENCE (0 if none fits).',
+  'Do not reorder the list to put the sentence meaning first. At most 12 meanings.',
+  'Answer ONLY with JSON in this format: {"sentidos":[{"traducao":"","classe":"","exemplo":"","exemplo_traducao":""}],"nesta_fala":1}',
+].join(' ');
+
+/** Texto do pedido ao Gemini (idiomas em código, ex.: en, pt; 'auto' = descobrir pela frase). */
+export function montarPedidoSentidos(texto, frase, de, para) {
+  const origem = !de || de === 'auto' ? 'detect it from the sentence' : de;
+  return `SOURCE language: ${origem}\nTARGET language: ${para}\nEXPRESSION: ${texto}\nSENTENCE: ${frase || texto}`;
+}
+
+/** Tira cercas ```json e texto em volta, e devolve o objeto JSON da resposta (ou null). */
+function jsonDaResposta(texto) {
+  const s = String(texto || '').replace(/```(?:json)?/gi, '');
+  const i = s.indexOf('{');
+  const f = s.lastIndexOf('}');
+  if (i < 0 || f <= i) return null;
+  try { return JSON.parse(s.slice(i, f + 1)); } catch { return null; }
+}
+
+/**
+ * Lê a resposta da IA. Devolve { sentidos: [{ traducao, classe, exemplo, exemploTrad }], atual }
+ * (atual = índice de 0 do sentido desta fala, ou -1), ou null se a resposta não serve.
+ */
+export function lerSentidosIA(texto) {
+  const d = jsonDaResposta(texto);
+  if (!d || !Array.isArray(d.sentidos)) return null;
+  const limpo = (v) => (typeof v === 'string' ? v.trim() : '');
+  const sentidos = [];
+  for (const x of d.sentidos) {
+    const traducao = limpo(x?.traducao);
+    if (!traducao) continue;
+    sentidos.push({ traducao, classe: limpo(x?.classe), exemplo: limpo(x?.exemplo), exemploTrad: limpo(x?.exemplo_traducao) });
+  }
+  if (!sentidos.length) return null;
+  const n = Number(d.nesta_fala);
+  // O número se refere à lista que a IA mandou; se algum item foi descartado, o destaque pode errar: então não destaca.
+  const atual = Number.isInteger(n) && n >= 1 && n <= sentidos.length && sentidos.length === d.sentidos.length ? n - 1 : -1;
+  return { sentidos, atual };
+}
+
+// Se o Google recusar o formato estruturado (response_format) ou o nível de raciocínio, o app passa a pedir
+// só com a instrução (o leitor acima aceita JSON solto); vale até fechar o app.
+let pedidoSimples = false;
+const cacheSentidos = new Map();
+
+/**
+ * Sentidos de um texto com a IA. Devolve { ok: true, sentidos, atual } ou { ok: false, motivo, texto }
+ * (motivos de lerErroGemini, ou 'resposta' quando a IA respondeu algo que não dá para ler).
+ * Guarda em memória por (texto, fala, idiomas): tocar de novo não gasta cota.
+ */
+export async function sentidosIA(chave, texto, frase, de, para, sinal) {
+  const id = `${de}|${para}|${texto.toLowerCase()}|${frase}`;
+  if (cacheSentidos.has(id)) return cacheSentidos.get(id);
+  const entrada = montarPedidoSentidos(texto, frase, de, para);
+  const base = { system_instruction: INSTRUCAO_SENTIDOS, store: false };
+  const completo = {
+    ...base,
+    response_format: { type: 'text', mime_type: 'application/json', schema: ESQUEMA_SENTIDOS },
+    generation_config: { thinking_level: 'minimal' },
+  };
+  let r = await pedirGemini(chave, entrada, { extras: pedidoSimples ? base : completo, sinal });
+  if (!r.ok && r.motivo === 'pedido' && !pedidoSimples) {
+    pedidoSimples = true;
+    r = await pedirGemini(chave, entrada, { extras: base, sinal });
+  }
+  if (!r.ok) return r;
+  const lido = lerSentidosIA(r.texto);
+  if (!lido) return { ok: false, motivo: 'resposta', texto: 'A IA respondeu de um jeito que o app não entendeu. Tente de novo.' };
+  const saida = { ok: true, ...lido };
+  cacheSentidos.set(id, saida);
+  return saida;
 }

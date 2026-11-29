@@ -875,6 +875,28 @@ body.android .tela-ab { padding-top: 0; }
   margin-right: 2px;
   line-height: 18px;
 }
+/* P11: sentidos da IA (lista numerada, exemplo em itálico) e aviso da IA no cartão */
+.cp-lista { margin: 0; padding-left: 22px; }
+.cp-lista li { padding: 4px 6px; margin: 0 0 6px -6px; border-radius: 8px; }
+.cp-lista li::marker { color: var(--texto-2); font-weight: 600; }
+.cp-lista li.cp-atual { background: rgba(255, 213, 79, 0.10); box-shadow: inset 3px 0 0 var(--ambar); }
+.cp-traducao strong { font-size: 16px; }
+.cp-nesta-fala { font-size: 11px; color: var(--ambar); white-space: nowrap; }
+.cp-exemplo { margin-top: 2px !important; font-style: italic; font-size: 14px; }
+.cp-exemplo-trad { font-size: 13px; color: var(--texto-2); }
+.cp-ia-aviso {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--borda);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-style: normal;
+  color: var(--texto-2);
+}
+.cp-ia-aviso p { flex: 1; }
+.cp-ia-aviso .btn { min-height: 36px; padding: 0 10px; font-size: 14px; flex: none; }
 .cp-botoes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .cp-botoes .btn { padding: 0 8px; font-size: 15px; min-height: 44px; gap: 6px; }
 .cp-botoes .btn svg { width: 18px; height: 18px; fill: currentColor; flex: none; }

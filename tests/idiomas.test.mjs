@@ -75,7 +75,7 @@ test('faixaSugerida: vídeo com dublagem automática escolhe o idioma do áudio 
   assert.equal(faixaSugerida(f, 'auto', 'ja'), 0);
 });
 
-test('lerSignificado: tradução principal e até 3 sentidos', () => {
+test('lerSignificado: tradução principal e sentidos por classe', () => {
   const r = lerSignificado({
     sentences: [{ trans: 'mais cedo', orig: 'earliest' }],
     dict: [{ pos: 'adjetivo', terms: ['primeiro', 'mais antigo'] }, { pos: 'advérbio', terms: [] }],
