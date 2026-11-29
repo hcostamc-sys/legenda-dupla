@@ -53,3 +53,17 @@ Seguir a regra 9 do CLAUDE.md. Gera APK novo.
 - Trecho: 20 s a 20% do vídeo (no máximo a 45 s). O app baixa só o começo do áudio até o fim do trecho (~1 MB num vídeo comum); vídeo já tratado usa o áudio que está no celular.
 - Três medidas (passando o trecho pela mesma limpeza do tratamento): fundo sob a voz (o que o DeepFilterNet3 tira enquanto há fala), eco (o que o WPE tira) e ruído de fundo (fala × os 10% de quadros mais baixos). Nota = média ponderada (0,45/0,25/0,30), no máximo 3 pontos acima da pior medida.
 - Calibração inicial com sinais de teste (fala sintetizada, 20 s, ~5 s de conta num PC com 2 núcleos): limpa 10; música 15 dB abaixo 5,9; eco 4,1; ruído 5 dB abaixo 3,6; eco + ruído 3,3; música 5 dB acima 0,1. Ajustar `LIMITES` com as notas dos vídeos reais (a linha mostra as três medidas e o tempo gasto).
+
+## Falha 4 do teste da v0.27 e régua nova (29/11/2026)
+- Heric: documentário oficial da National Geographic, narração excelente e entrevistas, levou 3/10 na janela de idiomas.
+- Investigação: rodei a própria `AnaliseAudio` (com o DeepFilterNet3 de verdade pelo onnxruntime Java) num PC, com fala gravada (LibriSpeech, do repositório de exemplos do librosa) misturada com música de orquestra (Brahms, Tchaikovsky), valsa, música eletrônica, canto de baleia, ruído rosa e salas sintéticas. Achados na régua antiga:
+  - trecho só com música ou som da natureza (abertura, montagem): nota 0 a 1, porque a "fala" era achada só pelo nível do que o DeepFilterNet3 deixou (numa música ele deixa −35 a −55 dB, que ainda viravam "fala");
+  - o "ruído" comparava a fala com os 10% de quadros mais baixos do vídeo todo, e o "eco" incluía as pausas: trilha e som ambiente entre as falas (normais num documentário) viravam ruído;
+  - "no máximo 3 pontos acima da pior medida": uma medida a 0 travava a nota em 3,0 (a nota do Heric foi exatamente 3). Ex.: voz em sala com eco, canto de baleia no fundo.
+- Régua 2 (`VERSAO_ANALISE` = 2, APK 28):
+  - quadro de fala = saída do DeepFilterNet3 a menos de 20 dB do topo E no máximo 20 dB tirados do quadro (separa bem: fala com música alta perde 3 a 10 dB; música sem voz perde 35 a 55 dB);
+  - as três medidas só nos quadros de fala; o "ruído" virou o chão do que o DeepFilterNet3 tirou enquanto há fala (chiado/zumbido constante sob a voz);
+  - menos de 8 s de fala no pedaço: analisa os 20 s seguintes (até 60 s); menos de 4 s no fim: sem nota ("quase não há fala no começo do vídeo"), em vez de nota errada;
+  - limites fundo −2..22 dB, eco 6..26 dB, ruído 10..32 dB; pesos 0,4/0,2/0,4; no máximo 4 pontos acima da pior.
+- Notas com a régua 2 (fala gravada, 20 s, ~5 s de conta num PC com 2 núcleos): limpa 10; trilha 25 dB abaixo 9,6–9,8; 20 dB 8,7–9,2; 15 dB 7,4–7,9; 10 dB 5,9–6,2; 5 dB 4,2–4,3; mesmo nível 2,5; narração com trilha que sobe nas pausas 8,4; abertura de 25 s só com música e depois narração 8,7 (régua antiga: ~1); ruído rosa 25 dB abaixo 9,8, 15 dB 7,5; entrevista em sala com bom microfone 7,5–8,2; voz distante em sala com eco 1,3–4,5; só música/baleia: sem nota.
+- Limitação: a fala de teste é de audiolivro (16 kHz); documentários têm voz em banda cheia. Se uma nota ainda parecer errada, a linha em Ajustes → Tratamento do áudio → Este vídeo mostra as três medidas em dB para recalibrar.

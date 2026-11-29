@@ -51,3 +51,7 @@ Permitir escolher um trecho de quantas palavras quiser na legenda para traduzir 
 
 ## Ao terminar
 Seguir a regra 9 do CLAUDE.md. Só página: não precisa de APK novo.
+
+## Pedido novo depois do teste da v0.27 (29/11/2026)
+- Heric: "Segurar em qualquer área do campo de legendas fará com que a fala atual seja repetida imediatamente; segurar na área do vídeo permanece avançar em 2×."
+- Feito: `TEMPO_SEGURAR_LEGENDA` = `TOQUE_MAX_MS` (350 ms, exportado de `js/gestos.js`). É o mínimo que separa do toque: toque mais longo que 350 ms já não abria o cartão da palavra; passou disso com o dedo parado, repete (ainda com o dedo na tela). Vídeo não mudou (segurar = 2×). Dica nova na lista de gestos dos Ajustes.

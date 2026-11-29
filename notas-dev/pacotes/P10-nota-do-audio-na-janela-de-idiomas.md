@@ -54,3 +54,6 @@ Seguir a regra 9 do CLAUDE.md. Só página (usa o APK do P09).
 - `js/voz.js`: puras `NOTA_BAIXA` (5), `rotuloNota`, `textoNotaJanela`, `decidirAprimorar`; em `criarVoz`: `abrirJanela`, `renderJanela` (também chamada em `aoEstado`), `comecarDaJanela`, `fecharJanela`. Vídeo já tratado ou na fila: a caixa some e o cartão mostra o estado. Desmarcar com "Tratar sozinho" ligado grava `reg.vozAutoNao` (só este vídeo).
 - `js/app.js` (`perguntarIdioma`): chama `voz.abrirJanela()`; Começar chama `voz.comecarDaJanela()` sem esperar; Cancelar, `voz.fecharJanela()`.
 - Testes: `tests/voz.test.mjs` (3 novos) e `t_p10_janela_audio` em `tests/e2e_test.py`.
+
+## Depois do teste da v0.27 (29/11/2026)
+- Régua nova da nota (ver P09). A página pede de novo a nota guardada com a régua antiga (`analiseAtual`). Vídeo sem fala no trecho: "Qualidade do áudio: sem nota (quase não há fala no começo do vídeo)", sem círculo girando, e a caixa "Aprimorar o áudio" segue o ajuste "Tratar sozinho".
