@@ -147,6 +147,33 @@ export function descreverAnalise(a, analisando = false) {
   return { estado: 'pronta', nota, texto: `Qualidade do áudio: ${nota}/10 (${partes}${tempo}).` };
 }
 
+/** P10: nota igual ou abaixo disso = áudio ruim, a caixa "Aprimorar o áudio" vem marcada. */
+export const NOTA_BAIXA = 5;
+
+/** P10: rótulo da nota (0–4 ruim, 5–6 média, 7–10 boa). */
+export function rotuloNota(nota) {
+  const n = nota === null || nota === undefined || nota === '' ? NaN : Number(nota);
+  if (!Number.isFinite(n)) return '';
+  return n <= 4 ? 'ruim' : n <= 6 ? 'média' : 'boa';
+}
+
+/** P10: linha da nota na janela de idiomas, a partir de descreverAnalise. */
+export function textoNotaJanela(an) {
+  if (an?.estado === 'pronta') return `Qualidade do áudio: ${an.nota}/10 · ${rotuloNota(an.nota)}`;
+  if (an?.estado === 'erro') return 'Qualidade do áudio: não foi possível analisar';
+  return 'Qualidade do áudio: analisando…';
+}
+
+/**
+ * P10: a caixa "Aprimorar o áudio" vem marcada? A escolha da pessoa (mexeu) vale sempre; nota baixa marca;
+ * fora isso (nota alta ou ainda analisando) segue o ajuste "Tratar sozinho todo vídeo que eu abrir".
+ */
+export function decidirAprimorar({ nota = null, vozAuto = false, mexeu = false, marcada = false } = {}) {
+  if (mexeu) return !!marcada;
+  if (nota !== null && Number.isFinite(Number(nota)) && Number(nota) <= NOTA_BAIXA) return true;
+  return !!vozAuto;
+}
+
 // ---------------------------------------------------------------------------------------------- controle (DOM)
 
 /**
@@ -175,6 +202,7 @@ export function criarVoz(ctx) {
     mudoEm: 0,
     falhouEm: '', // arquivo que já falhou (para não repetir o aviso)
     analisePedida: new Set(), // P09: vídeos cuja nota já foi pedida ao app nesta sessão
+    janela: { aberta: false, mexeu: false }, // P10: cartão "Tratamento do áudio" da janela de idiomas
   };
 
   function elementoAudio() {
@@ -359,6 +387,114 @@ export function criarVoz(ctx) {
     analisar(reg.id);
   }
 
+  // ------------------------------------------------------------------------------ P10: janela de idiomas
+
+  /** A janela de idiomas abriu: mostra o cartão (só no app com a nota, APK 27+) e pede a nota. */
+  function abrirJanela() {
+    const cartao = $('#cartao-audio');
+    if (!cartao) return;
+    const reg = ctx.registro();
+    const J = V.janela;
+    J.aberta = !!(reg && ctx.disponivel() && ctx.podeAnalisar?.());
+    J.mexeu = false;
+    cartao.hidden = !J.aberta;
+    if (!J.aberta) return;
+    if (!V.estado) pedirEstado();
+    if (V.estado?.analises?.[reg.id]?.nota === undefined) analisar(reg.id);
+    renderJanela();
+  }
+
+  function renderJanela() {
+    const cartao = $('#cartao-audio');
+    const reg = ctx.registro();
+    if (!cartao || !V.janela.aberta || !reg) return;
+    const e = V.estado;
+    const an = analise(reg.id);
+    const analisando = an.estado !== 'pronta' && an.estado !== 'erro';
+    cartao.querySelector('.audio-nota-roda').hidden = !analisando;
+    const nota = cartao.querySelector('.audio-nota-texto');
+    nota.textContent = textoNotaJanela(an);
+    cartao.dataset.nota = an.estado === 'pronta' ? rotuloNota(an.nota) : '';
+    const est = cartao.querySelector('.pm-estado');
+    const txt = cartao.querySelector('.pm-texto');
+    const barra = cartao.querySelector('.pm-barra');
+    const baixar = cartao.querySelector('.audio-baixar');
+    const cancelar = cartao.querySelector('.audio-cancelar');
+    const linha = cartao.querySelector('.audio-aprimorar-linha');
+    const cx = $('#audio-aprimorar');
+    const v = videoAtual();
+    const d = descreverVideo(v, e || {});
+    const m = e?.modelo || {};
+    const baixandoM = m.estado === 'baixando' || m.estado === 'fila' || m.estado === 'verificando';
+    const modeloPronto = m.estado === 'pronto';
+    const jaTem = (d.estado === 'pronto' && (v?.limpa || v?.mixando)) || d.estado === 'fila' || d.estado === 'trabalhando';
+    let pct = null;
+    if (jaTem) {
+      // Este vídeo já foi (ou está sendo) tratado: nada a escolher aqui.
+      cartao.dataset.estado = d.estado === 'pronto' ? 'pronto' : 'trabalhando';
+      est.textContent = d.estado === 'pronto' ? (reg.vozDesligada ? 'Desligado' : 'Ligado') : d.estado === 'fila' ? 'Na fila' : `${d.progresso}%`;
+      txt.textContent = d.estado === 'pronto'
+        ? (reg.vozDesligada ? 'Este vídeo já tem o áudio tratado, mas está desligado (⚙ Ajustes → Tratamento do áudio).' : 'Este vídeo já tem o áudio tratado.')
+        : d.texto;
+      pct = d.progresso;
+    } else if (modeloPronto) {
+      cartao.dataset.estado = 'pronto';
+      est.textContent = '';
+      txt.textContent = 'Separa a voz do fundo e limpa ruído e eco no próprio celular. Leva mais ou menos o tempo do vídeo; o som muda sozinho quando ficar pronto.';
+    } else if (baixandoM) {
+      cartao.dataset.estado = 'trabalhando';
+      pct = m.total ? Math.floor((100 * (m.feitos || 0)) / m.total) : 0;
+      est.textContent = m.estado === 'verificando' ? '' : `${pct}%`;
+      txt.textContent = m.estado === 'verificando' ? 'Conferindo o modelo baixado…'
+        : `Baixando o modelo… ${MB(m.feitos)} de ${MB(m.total || BYTES_MODELO)} MB. Ao terminar, a caixa abaixo fica disponível.`;
+    } else {
+      cartao.dataset.estado = m.estado === 'erro' ? 'erro' : 'nada';
+      est.textContent = m.estado === 'erro' ? 'Falhou' : 'Falta o modelo';
+      txt.textContent = m.estado === 'erro' ? (m.erro || 'O download do modelo falhou.')
+        : `Para aprimorar o áudio, baixe uma vez o modelo de tratamento do áudio (${MB(BYTES_MODELO)} MB; use Wi‑Fi).`;
+    }
+    barra.hidden = pct === null;
+    if (pct !== null) barra.firstElementChild.style.width = `${pct}%`;
+    baixar.hidden = jaTem || modeloPronto || baixandoM;
+    baixar.textContent = m.estado === 'erro' ? 'Tentar de novo' : `Baixar modelo (${MB(BYTES_MODELO)} MB)`;
+    cancelar.hidden = jaTem || !baixandoM;
+    linha.hidden = jaTem;
+    cx.disabled = !modeloPronto;
+    linha.classList.toggle('desabilitada', !modeloPronto);
+    if (!V.janela.mexeu) {
+      cx.checked = modeloPronto && decidirAprimorar({ nota: an.estado === 'pronta' ? an.nota : null, vozAuto: !!ctx.ajustes().vozAuto });
+    }
+  }
+
+  /** "Começar" na janela de idiomas: com a caixa marcada, trata o áudio deste vídeo (como "Tratar o áudio deste vídeo"). */
+  async function comecarDaJanela() {
+    const J = V.janela;
+    if (!J.aberta) return;
+    J.aberta = false;
+    const reg = ctx.registro();
+    const cartao = $('#cartao-audio');
+    const cx = $('#audio-aprimorar');
+    if (!reg || !cartao || cartao.hidden || cartao.querySelector('.audio-aprimorar-linha').hidden) return;
+    if (cx.checked && !cx.disabled) {
+      const v = videoAtual();
+      if (reg.vozAutoNao) {
+        reg.vozAutoNao = false;
+        await ctx.salvarRegistro(reg);
+      }
+      const refazer = v?.estado === 'pronto' && !v.limpa;
+      ctx.mandar({ acao: 'vozTratar', id: reg.id, titulo: reg.titulo || '', margem: margem(), limpeza: limpeza(), refazer });
+      ctx.toast?.('Aprimorando o áudio deste vídeo. Pode assistir: o som muda sozinho quando ficar pronto.', 4000);
+    } else if (!cx.checked && J.mexeu && ctx.ajustes().vozAuto && !reg.vozAutoNao) {
+      // Desmarcou com "Tratar sozinho" ligado: este vídeo não é tratado sozinho (o ajuste geral não muda).
+      reg.vozAutoNao = true;
+      await ctx.salvarRegistro(reg);
+    }
+  }
+
+  function fecharJanela() {
+    V.janela.aberta = false;
+  }
+
   function margem() {
     const m = Number(ctx.ajustes().vozMargem);
     return MARGENS.some((x) => x.db === m) ? m : MARGEM_PADRAO;
@@ -403,6 +539,7 @@ export function criarVoz(ctx) {
       }
     }
     renderAjustes();
+    renderJanela();
     atualizarSelos();
   }
 
@@ -641,6 +778,10 @@ export function criarVoz(ctx) {
     $('#voz-cancelar-modelo')?.addEventListener('click', () => ctx.mandar({ acao: 'vozCancelarModelo' }));
     $('#voz-apagar-modelo')?.addEventListener('click', apagarModelo);
     $('#voz-apagar-todos')?.addEventListener('click', apagarTodos);
+    // P10: cartão da janela de idiomas
+    $('#cartao-audio .audio-baixar')?.addEventListener('click', () => ctx.mandar({ acao: 'vozBaixarModelo' }));
+    $('#cartao-audio .audio-cancelar')?.addEventListener('click', () => ctx.mandar({ acao: 'vozCancelarModelo' }));
+    $('#audio-aprimorar')?.addEventListener('change', () => { V.janela.mexeu = true; });
     $('#voz-copiar')?.addEventListener('click', async () => {
       const v = videoAtual();
       try { await navigator.clipboard.writeText(`Tratamento do áudio: ${v?.erro || ''}\n${v?.detalhe || ''}`); ctx.toast?.('Diagnóstico copiado.'); } catch { /* nada */ }
@@ -667,6 +808,7 @@ export function criarVoz(ctx) {
 
   return {
     tique, aoRelogio, aoEstado, pedirEstado, renderAjustes, ligarEventos, selo, desligar, analisar, analise,
+    abrirJanela, comecarDaJanela, fecharJanela,
     aoApagarVideo: (id) => ctx.mandar({ acao: 'vozApagar', id }),
     estado: () => V.estado,
     tocandoTratado: () => !!V.src && V.mutei,

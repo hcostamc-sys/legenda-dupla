@@ -1636,6 +1636,7 @@ function perguntarIdioma(faixas, trocando = false, idiomaAudio = '') {
     S.faixasEscolha = faixas;
     sel.onchange = atualizarCartaoPontuacao;
     atualizarCartaoPontuacao();
+    voz.abrirJanela(); // P10: nota do áudio e "Aprimorar o áudio" (só no app; não atrasa o Começar)
     const audio = idiomaAudio || (faixas[sugerida]?.kind === 'asr' ? faixas[sugerida].languageCode : '');
     const dica = $('#idioma-dica-audio');
     dica.textContent = audio ? `Pré-selecionada pelo áudio do vídeo: ${nomeCodigo(audio) || audio}.` : '';
@@ -1657,8 +1658,11 @@ function perguntarIdioma(faixas, trocando = false, idiomaAudio = '') {
       sel.onchange = null;
       resolve(r);
     };
-    $('#idioma-ok').onclick = () => fim({ faixa: faixas[Number(sel.value)], destino: trad.value, mudouDestino });
-    $('#idioma-cancelar').onclick = () => fim(null);
+    $('#idioma-ok').onclick = () => {
+      voz.comecarDaJanela().catch(() => { /* nada */ }); // P10: caixa marcada = trata o áudio deste vídeo
+      fim({ faixa: faixas[Number(sel.value)], destino: trad.value, mudouDestino });
+    };
+    $('#idioma-cancelar').onclick = () => { voz.fecharJanela(); fim(null); };
   });
 }
 

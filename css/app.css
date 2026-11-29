@@ -1859,6 +1859,16 @@ html[data-troca="volta"]::view-transition-old(root) { animation-name: vt-recua-d
 .titulo-recursos { margin: 14px 0 4px; font-size: 13px; font-weight: 700; color: var(--texto-2); text-transform: uppercase; letter-spacing: 0.04em; }
 .cartao-ia { margin: 8px 0 14px; }
 .cartao-ia[data-estado="pronto"] { border-color: rgba(255, 213, 79, 0.45); }
+/* P10: cartão "Tratamento do áudio" da janela de idiomas */
+.cartao-audio { margin: 8px 0 14px; }
+.cartao-audio[data-estado="trabalhando"] .pm-estado { color: var(--ambar); }
+.audio-nota { display: flex; align-items: center; gap: 8px; margin: 6px 0 0; font-size: 14px; font-weight: 700; }
+.cartao-audio[data-nota="ruim"] .audio-nota-texto { color: var(--erro); }
+.cartao-audio[data-nota="boa"] .audio-nota-texto { color: var(--ambar); }
+.audio-nota-roda { width: 14px; height: 14px; flex: none; border-radius: 50%; border: 2px solid var(--fundo-3); border-top-color: var(--ambar); animation: girar 0.9s linear infinite; }
+.audio-nota-roda[hidden] { display: none; }
+.cartao-audio .pm-botoes:empty, .cartao-audio .pm-botoes:not(:has(.btn:not([hidden]))) { display: none; }
+.audio-aprimorar-linha.desabilitada { opacity: 0.5; }
 .cartao-ia .ia-inserir.principal { background: var(--ambar); color: #111; border-color: var(--ambar); font-weight: 700; }
 .caixa-chave-ia h2, .caixa-tutorial-ia h2 { margin: 0 0 10px; font-size: 19px; }
 .chave-ia-linha { display: flex; gap: 8px; margin-bottom: 8px; }

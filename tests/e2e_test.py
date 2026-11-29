@@ -2424,6 +2424,7 @@ def main():
         t_ajustes_22_11_3(browser, base, en, pt)
         t_ajustes_22_11_4(browser, base)
         t_voz(browser, base, en, pt)
+        t_p10_janela_audio(browser, base)
         browser.close()
     srv.shutdown()
     shutil.rmtree(pasta, ignore_errors=True)
@@ -2434,6 +2435,84 @@ def main():
             print('  ', e)
         sys.exit(1)
     print(f'\n{len(resultados)} casos passaram. Capturas em tests/capturas/')
+
+
+def t_p10_janela_audio(browser, base):
+    """P10: nota do áudio e caixa "Aprimorar o áudio" na janela de idiomas (app 27+)."""
+    ID = 'P10AUDIO000'
+    ctx = browser.new_context(locale='pt-BR', viewport={'width': 412, 'height': 915})
+    ctx.add_init_script("window.__msgs = []; window.LDNativo = { postMessage: (m) => window.__msgs.push(JSON.parse(m)) };")
+    page = ctx.new_page()
+    erros = []
+    page.on('pageerror', lambda e: erros.append(str(e)))
+    msgs = lambda acao: [m for m in page.evaluate('window.__msgs') if m.get('acao') == acao]
+
+    def estado_app(**kw):
+        page.evaluate('(e) => window.ldVozEstado(JSON.stringify(e))', {
+            'modelo': kw.get('modelo', {'estado': 'ausente'}), 'videos': kw.get('videos', {}), 'fila': [],
+            'usado': 0, 'livre': 5_000_000_000, 'segPorSeg': 0,
+            'analises': kw.get('analises', {}), 'analisando': kw.get('analisando', '')})
+
+    # Site (fora do app): o cartão não aparece
+    page.goto(base + '?mock=1&app=android&apk=26')
+    page.evaluate(f"window.ldAbrirDoYoutube('https://m.youtube.com/watch?v={ID}')")
+    expect(page.locator('#tela-idioma')).to_be_visible(timeout=8000)
+    expect(page.locator('#cartao-audio')).to_be_hidden()
+    page.click('#idioma-cancelar')
+
+    # App 27: modelo ausente, analisando
+    page.goto(base + '?mock=1&app=android&apk=27')
+    esperar(lambda: msgs('vozEstado'), msg='pediu o estado da voz')
+    estado_app()
+    page.evaluate(f"window.ldAbrirDoYoutube('https://m.youtube.com/watch?v={ID}')")
+    expect(page.locator('#tela-idioma')).to_be_visible(timeout=8000)
+    cartao = page.locator('#cartao-audio')
+    expect(cartao).to_be_visible()
+    esperar(lambda: msgs('vozAnalisar'), msg='pediu a nota')
+    expect(cartao.locator('.audio-nota-texto')).to_have_text('Qualidade do áudio: analisando…')
+    expect(cartao.locator('.audio-nota-roda')).to_be_visible()
+    expect(page.locator('#audio-aprimorar')).to_be_disabled()
+    expect(cartao.locator('.audio-baixar')).to_have_text('Baixar modelo (316 MB)')
+    # Nota baixa com modelo ausente: caixa desabilitada e desmarcada
+    estado_app(analises={ID: {'nota': 3, 'fundo': 2, 'eco': 1, 'ruido': 1}})
+    expect(cartao.locator('.audio-nota-texto')).to_have_text('Qualidade do áudio: 3/10 · ruim')
+    expect(cartao.locator('.audio-nota-roda')).to_be_hidden()
+    expect(page.locator('#audio-aprimorar')).not_to_be_checked()
+    cartao.locator('.audio-baixar').click()
+    esperar(lambda: msgs('vozBaixarModelo'), msg='pediu o download do modelo')
+    estado_app(modelo={'estado': 'baixando', 'feitos': 100_000_000, 'total': 316_446_953},
+               analises={ID: {'nota': 3, 'fundo': 2, 'eco': 1, 'ruido': 1}})
+    expect(cartao.locator('.pm-barra')).to_be_visible()
+    expect(cartao.locator('.audio-cancelar')).to_be_visible()
+    expect(page.locator('#audio-aprimorar')).to_be_disabled()
+    page.locator('#tela-idioma .caixa-idioma').screenshot(path=os.path.join(CAPTURAS, 'p10-baixando.png'))
+    # Download terminou: a caixa habilita e vem marcada (nota ≤ 5)
+    estado_app(modelo={'estado': 'pronto'}, analises={ID: {'nota': 3, 'fundo': 2, 'eco': 1, 'ruido': 1}})
+    expect(page.locator('#audio-aprimorar')).to_be_enabled()
+    expect(page.locator('#audio-aprimorar')).to_be_checked()
+    page.locator('#tela-idioma .caixa-idioma').screenshot(path=os.path.join(CAPTURAS, 'p10-nota-baixa.png'))
+    page.click('#idioma-ok')
+    esperar(lambda: msgs('vozTratar'), msg='Começar com a caixa marcada trata o áudio')
+    assert msgs('vozTratar')[-1]['id'] == ID
+    assert page.evaluate('window.__ld.S.ajustes.vozAuto') is False
+
+    # Nota alta: desmarcada; Começar não trata
+    ID2 = 'P10AUDIO001'
+    page.goto(base + '?mock=1&app=android&apk=27')
+    esperar(lambda: msgs('vozEstado'), msg='pediu o estado da voz')
+    estado_app(modelo={'estado': 'pronto'}, analises={ID2: {'nota': 8, 'fundo': 0, 'eco': 0, 'ruido': 0}})
+    page.evaluate(f"window.ldAbrirDoYoutube('https://m.youtube.com/watch?v={ID2}')")
+    expect(page.locator('#tela-idioma')).to_be_visible(timeout=8000)
+    expect(page.locator('#cartao-audio .audio-nota-texto')).to_have_text('Qualidade do áudio: 8/10 · boa')
+    expect(page.locator('#audio-aprimorar')).to_be_enabled()
+    expect(page.locator('#audio-aprimorar')).not_to_be_checked()
+    assert not msgs('vozAnalisar'), 'já tinha nota: não pede de novo'
+    page.click('#idioma-ok')
+    time.sleep(0.5)
+    assert not msgs('vozTratar')
+    ctx.close()
+    assert not erros, erros
+    print('ok  P10: nota do áudio e "Aprimorar o áudio" na janela de idiomas')
 
 
 if __name__ == '__main__':

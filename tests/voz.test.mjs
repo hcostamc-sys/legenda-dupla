@@ -114,3 +114,36 @@ test('P09: texto da nota da qualidade do áudio', () => {
   assert.equal(descreverAnalise({ nota: 12 }).nota, 10);
   assert.equal(descreverAnalise({}).estado, 'erro');
 });
+
+// P10: nota e caixa "Aprimorar o áudio" na janela de idiomas
+import { rotuloNota, textoNotaJanela, decidirAprimorar, NOTA_BAIXA } from '../js/voz.js';
+
+test('P10: rótulos da nota (0–4 ruim, 5–6 média, 7–10 boa)', () => {
+  assert.equal(rotuloNota(0), 'ruim');
+  assert.equal(rotuloNota(4), 'ruim');
+  assert.equal(rotuloNota(5), 'média');
+  assert.equal(rotuloNota(6), 'média');
+  assert.equal(rotuloNota(7), 'boa');
+  assert.equal(rotuloNota(10), 'boa');
+  assert.equal(rotuloNota(null), '');
+  assert.equal(rotuloNota('x'), '');
+});
+
+test('P10: linha da nota na janela', () => {
+  assert.equal(textoNotaJanela(descreverAnalise({ nota: 7, fundo: 1, eco: 1, ruido: 1 })), 'Qualidade do áudio: 7/10 · boa');
+  assert.equal(textoNotaJanela(descreverAnalise(null, true)), 'Qualidade do áudio: analisando…');
+  assert.equal(textoNotaJanela(descreverAnalise(null)), 'Qualidade do áudio: analisando…');
+  assert.equal(textoNotaJanela(descreverAnalise({ erro: 'sem rede' })), 'Qualidade do áudio: não foi possível analisar');
+});
+
+test('P10: caixa marcada com nota baixa; sem nota segue o "Tratar sozinho"; escolha da pessoa vale', () => {
+  assert.equal(NOTA_BAIXA, 5);
+  assert.equal(decidirAprimorar({ nota: 5 }), true);
+  assert.equal(decidirAprimorar({ nota: 3, vozAuto: false }), true);
+  assert.equal(decidirAprimorar({ nota: 6, vozAuto: false }), false);
+  assert.equal(decidirAprimorar({ nota: 8, vozAuto: true }), true);
+  assert.equal(decidirAprimorar({ nota: null, vozAuto: true }), true);
+  assert.equal(decidirAprimorar({ nota: null, vozAuto: false }), false);
+  assert.equal(decidirAprimorar({ nota: 2, mexeu: true, marcada: false }), false);
+  assert.equal(decidirAprimorar({ nota: 9, mexeu: true, marcada: true }), true);
+});

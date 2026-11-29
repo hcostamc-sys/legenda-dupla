@@ -1,5 +1,5 @@
 # P10 — Nota do áudio e "Aprimorar o áudio" na janela de idiomas (parte B: página)
-Status: pendente
+Status: testar
 Modelo sugerido: Opus
 Depende de: P09, P06
 
@@ -27,12 +27,12 @@ Mostrar a nota da qualidade do áudio já na janela de escolha de idiomas, com u
 5. A caixa vale só para este vídeo (não muda `vozAuto`).
 
 ## Critérios de aceitação
-- [ ] Na janela de idiomas aparece a nota em poucos segundos.
-- [ ] Vídeo com nota ≤ 5 e modelo baixado: caixa já marcada; Começar → o áudio passa a ser tratado.
-- [ ] Modelo não baixado: caixa desabilitada até tocar em "Baixar modelo" e o download terminar.
-- [ ] Vídeo com nota alta: caixa desmarcada (salvo se "Tratar sozinho" estiver ligado).
-- [ ] Começar funciona na hora, mesmo com a nota ainda analisando.
-- [ ] No site (fora do app) a janela fica como antes.
+- [x] Na janela de idiomas aparece a nota em poucos segundos.
+- [x] Vídeo com nota ≤ 5 e modelo baixado: caixa já marcada; Começar → o áudio passa a ser tratado.
+- [x] Modelo não baixado: caixa desabilitada até tocar em "Baixar modelo" e o download terminar.
+- [x] Vídeo com nota alta: caixa desmarcada (salvo se "Tratar sozinho" estiver ligado).
+- [x] Começar funciona na hora, mesmo com a nota ainda analisando.
+- [x] No site (fora do app) a janela fica como antes.
 
 ## Decisões já tomadas e suposições (não perguntar de novo)
 - Suposição: limite de nota baixa = 5 de 10; rótulos ruim/média/boa como acima.
@@ -48,3 +48,9 @@ Mostrar a nota da qualidade do áudio já na janela de escolha de idiomas, com u
 
 ## Ao terminar
 Seguir a regra 9 do CLAUDE.md. Só página (usa o APK do P09).
+
+## Feito (29/11/2026)
+- `index.html`: cartão `#cartao-audio` ("Tratamento do áudio") em "Recursos extras", depois do Tradutor com IA: linha da nota (`.audio-nota-roda` + `.audio-nota-texto`), texto, barra, "Baixar modelo (316 MB)"/"Cancelar download" e caixa `#audio-aprimorar`.
+- `js/voz.js`: puras `NOTA_BAIXA` (5), `rotuloNota`, `textoNotaJanela`, `decidirAprimorar`; em `criarVoz`: `abrirJanela`, `renderJanela` (também chamada em `aoEstado`), `comecarDaJanela`, `fecharJanela`. Vídeo já tratado ou na fila: a caixa some e o cartão mostra o estado. Desmarcar com "Tratar sozinho" ligado grava `reg.vozAutoNao` (só este vídeo).
+- `js/app.js` (`perguntarIdioma`): chama `voz.abrirJanela()`; Começar chama `voz.comecarDaJanela()` sem esperar; Cancelar, `voz.fecharJanela()`.
+- Testes: `tests/voz.test.mjs` (3 novos) e `t_p10_janela_audio` em `tests/e2e_test.py`.
