@@ -83,7 +83,7 @@ const S = {
   // internet: online (último aviso do aparelho), travadoDesde (vídeo querendo tocar e o tempo parado),
   // cutucadas (pedidos do trecho de novo), recarregar (o player deu erro sem internet), reabrir (nem carregou)
   // gracaAte: depois de voltar ao app, um tempo sem aviso (o player retoma e o Android confirma a internet).
-  rede: { online: navigator.onLine !== false, andandoEm: 0, ultimoT: -1, travadoDesde: 0, ultimaCutucada: 0, cutucadas: 0, querTocar: false, recarregar: false, reabrir: null, gracaAte: 0, aposSalto: false },
+  rede: { online: navigator.onLine !== false, andandoEm: 0, ultimoT: -1, travadoDesde: 0, ultimaCutucada: 0, cutucadas: 0, querTocar: false, recarregar: false, reabrir: null, gracaAte: 0, aposSalto: false, abrindoDesde: 0, naAbertura: false },
   // vídeo aberto
   registro: null,
   unidades: [],
@@ -1071,14 +1071,12 @@ async function abrirVideo(reg, inicio, origem = 'youtube') {
   } catch (e) {
     if (S.player !== p) return;
     diag(`player não carregou: ${detalheErro(e)}`);
-    if (!S.rede.online) {
-      // Sem internet: em vez do erro, o aviso de reconexão; o vídeo abre sozinho quando a internet voltar.
-      S.rede.reabrir = { reg, inicio, origem };
-      mostrarPreparandoVideo(false);
-      atualizarAvisoRede();
-      return;
-    }
-    mostrarErroPlayer(null, MSG_API);
+    // Sem internet ou com internet fraca (P04: antes, com a internet fraca, aparecia o erro e o vídeo não
+    // tentava de novo): o aviso de reconexão; o vídeo abre sozinho quando a internet voltar ou melhorar.
+    S.rede.reabrir = { reg, inicio, origem };
+    mostrarPreparandoVideo(false);
+    atualizarAvisoRede();
+    if (S.rede.online) setTimeout(() => { if (S.player === p && S.rede.reabrir?.reg === reg) recuperarRede(); }, 5000);
     return;
   }
   if (S.player !== p) return;
@@ -1098,6 +1096,7 @@ function mostrarPreparandoVideo(sim) {
 
 function encerrarPlayer() {
   voz.desligar();
+  $('#video-carregando').hidden = true;
   pararAceleracao();
   mostrarPreparandoVideo(false);
   salvarPosicao();
@@ -2366,6 +2365,7 @@ async function tocarPrimeiraVez() {
     if (!seguir || S.player !== p) return;
   }
   entradaSuave();
+  pedirInicio();
   p.tocar();
   setTimeout(() => {
     if (S.player === p && !S.primeiroPlay && [-1, 5].includes(p.estado())) mostrarAvisoToque();
@@ -2374,6 +2374,9 @@ async function tocarPrimeiraVez() {
 
 function mostrarAvisoToque() {
   if (S.primeiroPlay) return;
+  // O vídeo espera o toque da pessoa: não é internet ruim.
+  S.rede.abrindoDesde = 0;
+  if (S.rede.naAbertura) { S.rede.travadoDesde = 0; S.rede.naAbertura = false; }
   $('#btn-tocar-grande').hidden = true;
   $('#aviso-toque').hidden = false;
 }
@@ -2394,6 +2397,7 @@ function aoMudarEstado(st) {
   if (st === 1 && S.yt.estado === 'pegando' && S.yt.faixa) S.player?.pedirLegenda?.(S.yt.faixa);
   if (st === 1 && !S.yt.preparando && !S.yt.fase && !S.anuncio.ativo) avisarHistorico('inicio');
   if (st === 2 || st === 0) avisarHistorico('progresso', true);
+  if (st === 2 || st === 0) S.rede.abrindoDesde = 0; // pausado: não espera mais o vídeo começar
   if (st === 1 && !S.ajustouVelInicio && S.pronto) {
     S.ajustouVelInicio = true;
     aplicarVelocidadeSalva(); // o player pode ter ignorado o pedido feito antes de tocar
@@ -2504,8 +2508,10 @@ async function iniciarSozinho(p) {
     if (!seguir || S.player !== p) return;
   }
   entradaSuave();
-  // Espera o player carregar (no máximo 30 s; sem internet, o aviso de reconexão cuida do resto).
-  for (let i = 0; i < 300 && S.player === p && !S.pronto; i++) await espera(100);
+  pedirInicio();
+  // Espera o player carregar (P04: sem limite; com a internet ruim, o carregando e o aviso de reconexão
+  // aparecem enquanto isso, e o player é recriado se não ficar pronto).
+  while (S.player === p && !S.pronto) await espera(100);
   if (S.player !== p || !S.pronto || S.primeiroPlay) return;
   p.tocar();
   setTimeout(() => {
@@ -2545,12 +2551,38 @@ const REDE_GRACA_MS = 4000; // de volta ao app: tempo sem aviso enquanto o playe
 // (ldRede) continua aparecendo na hora.
 const REDE_AVISO_SALTO_MS = 5000; // parado logo depois de um salto: só mostra o aviso depois disto
 const REDE_SALTO_RECENTE_MS = 1500; // "logo depois de um salto"
+// P04: o vídeo pedido para começar (abertura) e ainda parado também conta como "quer tocar" (antes só contava
+// depois do primeiro play, e com a internet ruim ficava só a tela preta). Na abertura o aviso espera mais.
+const REDE_ABERTURA_MS = 10000; // abertura sem o vídeo andar: mostra o aviso depois disto
+const CARREGANDO_ATRASO_MS = 300; // parado por mais que isto: mostra o carregando sobre o vídeo
 let timerGracaRede = 0;
 
 function zerarRede() {
   const r = S.rede;
-  Object.assign(r, { andandoEm: 0, ultimoT: -1, travadoDesde: 0, ultimaCutucada: 0, cutucadas: 0, querTocar: false, recarregar: false, reabrir: null, aposSalto: false });
+  Object.assign(r, { andandoEm: 0, ultimoT: -1, travadoDesde: 0, ultimaCutucada: 0, cutucadas: 0, querTocar: false, recarregar: false, reabrir: null, aposSalto: false, abrindoDesde: 0, naAbertura: false });
   atualizarAvisoRede();
+  atualizarCarregandoVideo();
+}
+
+/** O vídeo foi pedido para começar (tocar pela primeira vez): até ele andar, conta como "quer tocar". */
+function pedirInicio() {
+  S.rede.abrindoDesde = performance.now();
+  S.rede.querTocar = true;
+}
+
+/**
+ * P04: anel de carregando sobre o vídeo, como no YouTube: aparece quando o vídeo deveria estar tocando e
+ * está parado (abertura, espera do ponto salvo, carregamento depois de um salto ou de uma queda) há mais
+ * de CARREGANDO_ATRASO_MS, e some assim que ele anda. Não aparece com o vídeo pausado, em anúncio, nem
+ * junto com o aviso de reconexão (que já tem a própria animação).
+ */
+function atualizarCarregandoVideo() {
+  const r = S.rede;
+  const parado = !!r.travadoDesde && performance.now() - r.travadoDesde >= CARREGANDO_ATRASO_MS;
+  const mostrar = parado && !!S.player && !document.hidden && !$('#tela-assistir').hidden && !S.anuncio.ativo &&
+    $('#aviso-rede').hidden && $('#video-preparando').hidden && $('#erro-player').hidden && $('#aviso-toque').hidden;
+  const el = $('#video-carregando');
+  if (el.hidden === mostrar) el.hidden = !mostrar;
 }
 
 /** Mostra, troca o texto ou esconde o aviso de reconexão. */
@@ -2558,7 +2590,8 @@ function atualizarAvisoRede(forcar = false) {
   const r = S.rede;
   const aberto = !!S.registro && !$('#tela-assistir').hidden;
   const agora = performance.now();
-  const travado = !!r.travadoDesde && agora - r.travadoDesde >= (r.aposSalto ? REDE_AVISO_SALTO_MS : REDE_AVISO_MS);
+  const limite = r.naAbertura ? REDE_ABERTURA_MS : r.aposSalto ? REDE_AVISO_SALTO_MS : REDE_AVISO_MS;
+  const travado = !!r.travadoDesde && agora - r.travadoDesde >= limite;
   // O vídeo está andando: a internet chega, mesmo que o aparelho diga o contrário (rede sem verificação).
   const andando = agora - r.andandoEm < 1500;
   const semInternet = !r.online && !andando;
@@ -2592,12 +2625,19 @@ function conferirRede(st, t) {
   const p = S.player;
   if (!p) return;
   const agora = performance.now();
-  // Quer tocar: tocando, ou carregando depois de tocar. Pausa, fim, anúncio e o vídeo ainda parado no começo não contam.
-  const querTocar = S.primeiroPlay && !S.anuncio.ativo && (st === 1 || st === 3) && S.tocandoLogico;
+  // Quer tocar: tocando, ou carregando depois de tocar. Pausa, fim e anúncio não contam. P04: o vídeo pedido
+  // para começar e ainda parado (abertura) também conta; durante um anúncio, a espera da abertura recomeça.
+  if (r.abrindoDesde && S.anuncio.ativo) r.abrindoDesde = agora;
+  const abrindo = !!r.abrindoDesde && !S.anuncio.ativo && st !== 2 && st !== 0;
+  const querTocar = abrindo || (S.primeiroPlay && !S.anuncio.ativo && (st === 1 || st === 3) && S.tocandoLogico);
   const andou = r.ultimoT < 0 || Math.abs(t - r.ultimoT) > 0.04;
-  if (st === 1 && andou && r.ultimoT >= 0) r.andandoEm = agora;
+  if (st === 1 && andou && r.ultimoT >= 0) {
+    r.andandoEm = agora;
+    r.abrindoDesde = 0; // o vídeo começou de verdade
+  }
   if (!querTocar || (st === 1 && andou)) {
     r.ultimoT = t;
+    r.naAbertura = false;
     if (r.travadoDesde) {
       if (r.cutucadas) diag(`internet: o vídeo voltou a andar (${Math.round((agora - r.travadoDesde) / 1000)} s parado)`);
       r.travadoDesde = 0;
@@ -2606,18 +2646,23 @@ function conferirRede(st, t) {
     }
     if (st === 1) r.querTocar = false;
     atualizarAvisoRede();
+    atualizarCarregandoVideo();
     return;
   }
   // Parado: conta a partir do último salto (passar falas rápido não soma o carregamento de vários saltos).
   if (!r.travadoDesde || S.saltoEm > r.travadoDesde) {
-    r.travadoDesde = agora;
+    // Na abertura, conta desde o pedido de começar (a espera pelo player também é tempo parado).
+    r.naAbertura = abrindo && !r.travadoDesde && S.saltoEm < r.abrindoDesde;
+    r.travadoDesde = r.naAbertura ? r.abrindoDesde : agora;
     r.aposSalto = agora - S.saltoEm < REDE_SALTO_RECENTE_MS;
   }
   r.querTocar = true;
   atualizarAvisoRede();
+  atualizarCarregandoVideo();
   // Com internet, mas travado: pede o trecho de novo. Depois de 3 tentativas, recarrega o player no mesmo ponto.
   if (r.online && agora >= r.gracaAte && agora - r.travadoDesde >= REDE_CUTUCAR_MS && agora - r.ultimaCutucada >= 10000) {
-    if (r.cutucadas >= 3 && S.registro?.estudo) {
+    // P04: player que nem ficou pronto (abertura com a internet ruim) é recriado já na segunda vez.
+    if ((r.cutucadas >= 3 || (!S.pronto && r.cutucadas >= 1)) && S.registro?.estudo) {
       r.cutucadas = 0;
       recarregarPlayer();
     } else {
@@ -2660,6 +2705,7 @@ async function recarregarPlayer() {
     return;
   }
   if (S.player !== p) return;
+  S.pronto = true; // P04: o player recriado está pronto (o da abertura pode nunca ter ficado)
   aplicarVelocidadeSalva();
   if (tocar) p.tocar();
   else p.revelar?.(); // pausado: mostra a imagem do player (sem esperar o vídeo andar)
@@ -2677,6 +2723,8 @@ function recuperarRede() {
     return;
   }
   if (r.recarregar) { recarregarPlayer(); return; }
+  // P04: o player da abertura não ficou pronto sem internet: recria no ponto salvo e começa.
+  if (r.abrindoDesde && !S.pronto && reg.estudo) { recarregarPlayer(); return; }
   if (r.querTocar || S.player?.estado() === 3) cutucarPlayer();
   atualizarAvisoRede();
 }
@@ -2689,6 +2737,8 @@ function recuperarRede() {
 function voltouAoApp() {
   const r = S.rede;
   r.travadoDesde = 0;
+  r.naAbertura = false;
+  if (r.abrindoDesde) r.abrindoDesde = performance.now();
   r.aposSalto = false;
   r.ultimoT = -1;
   r.cutucadas = 0;

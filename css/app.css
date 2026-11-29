@@ -350,6 +350,43 @@ body.android .tela-ab { padding-top: 0; }
 }
 .video-preparando .roda { margin: 0; }
 
+/* P04: carregando sobre o vídeo (anel fino girando, como no YouTube); não bloqueia os gestos nem cobre a legenda */
+.video-carregando {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  animation: aviso-rede-entra 0.25s ease-out;
+}
+.video-carregando[hidden] { display: none; }
+.carregando-anel {
+  width: 60px;
+  height: 60px;
+  padding: 7px;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.42);
+  box-shadow: 0 2px 14px rgba(0, 0, 0, 0.35);
+  animation: girar 1.4s linear infinite;
+}
+.carregando-trilho { fill: none; stroke: rgba(255, 255, 255, 0.16); stroke-width: 3.4; }
+.carregando-arco {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 3.4;
+  stroke-linecap: round;
+  stroke-dasharray: 1 126;
+  animation: carregando-traco 1.4s ease-in-out infinite;
+}
+@keyframes carregando-traco {
+  0% { stroke-dasharray: 1 126; stroke-dashoffset: 0; }
+  50% { stroke-dasharray: 88 126; stroke-dashoffset: -30; }
+  100% { stroke-dasharray: 88 126; stroke-dashoffset: -125; }
+}
+@media (prefers-reduced-motion: reduce) { .carregando-anel, .carregando-arco { animation-duration: 2.8s; } }
+
 /* Sem internet / internet fraca: aviso animado por cima do vídeo (não bloqueia os gestos) */
 .aviso-rede {
   position: absolute;

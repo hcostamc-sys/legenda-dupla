@@ -128,6 +128,13 @@
     <div id="video-preparando" class="video-preparando" hidden role="status" aria-label="Carregando o vídeo">
       <div class="roda" aria-hidden="true"></div>
     </div>
+    <!-- P04: carregando sobre o vídeo (o vídeo deveria tocar e está parado); some quando ele anda -->
+    <div id="video-carregando" class="video-carregando" hidden role="status" aria-label="Carregando o vídeo">
+      <svg class="carregando-anel" viewBox="0 0 50 50" aria-hidden="true">
+        <circle class="carregando-trilho" cx="25" cy="25" r="20"/>
+        <circle class="carregando-arco" cx="25" cy="25" r="20"/>
+      </svg>
+    </div>
     <!-- Sem internet ou internet fraca: aviso animado por cima do vídeo (os gestos continuam funcionando) -->
     <div id="aviso-rede" class="aviso-rede" hidden role="status" aria-live="polite">
       <svg class="rede-icone" viewBox="0 0 48 40" aria-hidden="true">
