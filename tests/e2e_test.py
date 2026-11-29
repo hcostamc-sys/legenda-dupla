@@ -466,6 +466,36 @@ def t_extras(page):
     page.screenshot(path=os.path.join(CAPTURAS, 'cartao-palavra.png'))
     page.click('#cp-fechar')
     expect(page.locator('#cartao-palavra')).to_be_hidden()
+    # P07: tocar a 3ª e depois a 1ª palavra escolhe o trecho entre elas (qualquer direção) e traduz junto
+    pal = page.locator('#caixa-l1 .palavra')
+    pal.nth(2).click()
+    pal.nth(0).click()
+    esperado = ' '.join(pal.nth(i).inner_text() for i in range(3)).strip(',.!?')
+    expect(page.locator('#cp-palavra')).to_have_text(esperado)
+    expect(page.locator('#caixa-l1 .palavra.tocada')).to_have_count(3)
+    page.click('#cp-fechar')
+    expect(page.locator('#caixa-l1 .palavra.tocada')).to_have_count(0)
+    # depois de fechar, um toque começa de novo com uma palavra só
+    pal.nth(1).click()
+    expect(page.locator('#caixa-l1 .palavra.tocada')).to_have_count(1)
+    page.click('#cp-fechar')
+    # P07: segurar a legenda 1,5 s volta ao início da fala (com a folga), sem ligar o loop e sem abrir o cartão
+    U = page.evaluate('window.__ld.S.unidades.map((u) => [u.s, u.e])')
+    j = exibida(page)
+    meio = (U[j][0] + U[j][1]) / 2
+    page.evaluate(f'window.__ld.S.player.irPara({meio})')
+    esperar(lambda: abs(tempo(page) - meio) < 0.05, msg='meio da fala')
+    caixa = page.locator('#caixa-legenda').bounding_box()
+    page.mouse.move(caixa['x'] + caixa['width'] / 2, caixa['y'] + caixa['height'] - 6)
+    page.mouse.down()
+    time.sleep(0.8)
+    assert abs(tempo(page) - meio) < 0.05, 'segurar por menos de 1,5 s não faz nada'
+    time.sleep(0.9)
+    page.mouse.up()
+    destino = page.evaluate(f'window.__ld.S.player.tempo()')
+    assert U[j][0] - 0.31 <= destino < U[j][0], (destino, U[j][0])
+    assert page.evaluate('window.__ld.S.loop.ligado') is False
+    expect(page.locator('#cartao-palavra')).to_be_hidden()
     # P11: com chave aceita, a IA lista os sentidos com exemplo; tocar de novo não faz novo pedido
     pedidos_ia = []
     def gemini(route):

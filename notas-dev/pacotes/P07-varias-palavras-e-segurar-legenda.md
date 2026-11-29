@@ -1,5 +1,5 @@
 # P07 — Traduzir várias palavras juntas e segurar a legenda para voltar ao início da fala
-Status: pendente
+Status: testar
 Modelo sugerido: Opus
 Depende de: P11
 

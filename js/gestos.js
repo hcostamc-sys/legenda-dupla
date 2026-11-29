@@ -8,7 +8,8 @@ const ARRASTE_MAX_MS = 800;
 
 /**
  * Liga os gestos num elemento.
- * acoes: { arrastar(dir: 'esquerda'|'direita'), toque(alvo, evento), segurar(alvo), soltar() }
+ * acoes: { arrastar(dir: 'esquerda'|'direita'), toque(alvo, evento), segurar(alvo), soltar(), tempoSegurar }
+ * tempoSegurar: quanto tempo (ms) o dedo precisa ficar parado para valer o segurar (padrão TEMPO_SEGURAR).
  * soltar(): o dedo que estava segurando saiu da tela (ou o toque foi cancelado pelo sistema).
  * Devolve uma função que desliga tudo.
  */
@@ -31,7 +32,7 @@ export function ligarGestos(elemento, acoes) {
         ativo.segurou = true;
         ativo.timer = null;
         acoes.segurar(ativo.alvo);
-      }, TEMPO_SEGURAR);
+      }, acoes.tempoSegurar || TEMPO_SEGURAR);
     }
   };
 

@@ -3814,17 +3814,35 @@ function posicionarCartao() {
   cartao.style.top = `${Math.max(8, top)}px`;
 }
 
-function abrirCartao(span) {
-  const palavra = limparPalavra(span.textContent);
+// P07: trecho escolhido na legenda. inicio = palavra do primeiro toque; fim = palavra do último toque
+// (qualquer direção). Só vale dentro da mesma fala e com o cartão aberto.
+let trecho = null; // { fala, inicio, fim } (posições das palavras em #caixa-l1)
+
+/** Toque numa palavra: com o cartão aberto na mesma fala, estende o trecho até ela; senão, começa um novo. */
+function escolherPalavra(span) {
+  const spans = [...$$('#caixa-l1 .palavra')];
+  const pos = spans.indexOf(span);
+  if (pos < 0) return;
+  const continua = trecho && !$('#cartao-palavra').hidden && trecho.fala === S.exibida &&
+    spanCartao?.isConnected && spans[trecho.inicio];
+  if (continua) trecho.fim = pos;
+  else trecho = { fala: S.exibida, inicio: pos, fim: pos };
+  const a = Math.min(trecho.inicio, trecho.fim);
+  const b = Math.max(trecho.inicio, trecho.fim);
+  abrirCartao(spans.slice(a, b + 1));
+}
+
+function abrirCartao(escolhidas) {
+  const palavra = limparPalavra(escolhidas.map((e) => e.textContent).join(' '));
   if (!palavra) return;
   S.player?.pausar();
   palavraAtual = palavra;
   fraseAtual = S.unidades[S.exibida]?.texto || '';
   $$('.palavra.tocada').forEach((e) => e.classList.remove('tocada'));
-  span.classList.add('tocada');
+  for (const e of escolhidas) e.classList.add('tocada');
   $('#cp-palavra').textContent = palavra;
   $('#cp-dicionario').href = urlDicionario(palavra, idiomaOrigem(), idiomaAlvo());
-  spanCartao = span;
+  spanCartao = escolhidas[0];
   $('#cartao-palavra').hidden = false;
   buscarSignificado(palavra);
   posicionarCartao();
@@ -3835,6 +3853,8 @@ function fecharCartao() {
   if (!c || c.hidden) return;
   c.hidden = true;
   spanCartao = null;
+  trecho = null;
+  palavraAtual = '';
   try { pedidoSignificado?.abort(); } catch { /* nada */ }
   pedidoSignificado = null;
   $$('.palavra.tocada').forEach((e) => e.classList.remove('tocada'));
@@ -3863,9 +3883,19 @@ function toqueNoVideo() {
 
 function toqueNaCaixa(alvo) {
   if (!(alvo instanceof Element)) return;
-  if (alvo.classList.contains('palavra') && alvo.closest('#caixa-l1')) { abrirCartao(alvo); return; }
+  if (alvo.classList.contains('palavra') && alvo.closest('#caixa-l1')) { escolherPalavra(alvo); return; }
   const vizinha = alvo.closest('.fala.vizinha');
   if (vizinha && !vizinha.hidden) irParaVizinha(vizinha);
+}
+
+// P07: segurar o dedo na legenda por 1,5 s volta ao início da fala atual (mesmo destino do "repetir",
+// com a folga antes da fala). Não liga o loop nem muda o estado dele; pausado continua pausado.
+const TEMPO_SEGURAR_LEGENDA = 1500;
+
+function segurarLegenda() {
+  if (!S.player || !S.unidades.length || S.anuncio.ativo) return;
+  fecharCartao();
+  navegarAcao('repetir');
 }
 
 // ============================================================ liberar o toque no vídeo (anúncios)
@@ -4692,6 +4722,9 @@ function ligarEventos() {
   ligarGestos($('#caixa-legenda'), {
     arrastar: (dir) => navegarAcao(direcaoDoArraste(dir)),
     toque: (alvo) => toqueNaCaixa(alvo),
+    // P07: segurar a legenda 1,5 s volta ao início da fala atual (com a folga), sem ligar o loop.
+    segurar: () => segurarLegenda(),
+    tempoSegurar: TEMPO_SEGURAR_LEGENDA,
   });
 
   // ajustes
