@@ -4,7 +4,7 @@
 | P01 | Ajustes rápidos: folga, texto da sincronia e bloco de voz | 1, 3, 2a, 10 (log 9) | 4 | Sonnet | nada | concluído |
 | P02 | Botão de tela cheia no vídeo e retomada sem pulo da barra | 9 (log 8), 12 (log 11) | 4 | Opus | P01 | concluído |
 | P03 | Falso "tentando reconectar" ao passar falas rápido | 5 (2º item 4 do log) | 4 | Opus | P02 | em andamento |
-| P04 | Ícone de carregando e aviso de rede desde a abertura | 7 (log 6) | 4 | Opus | P03 | em andamento |
+| P04 | Ícone de carregando e aviso de rede desde a abertura | 7 (log 6) | 4 | Opus | P03 | pendente |
 | P05 | Download lento do modelo de tratamento do áudio (APK) | 2b | 4 | Opus | P01 | pendente |
 | P06 | Chave do Tradutor com IA: campo, tutorial e estado (parte A) | 4a + pedido de 28/11 | 4 | Sonnet | P01 | pendente |
 | P11 | Tradutor da palavra com IA: sentidos em ordem com exemplo (parte B) | 4a | 4 | Opus | P06 | pendente |
