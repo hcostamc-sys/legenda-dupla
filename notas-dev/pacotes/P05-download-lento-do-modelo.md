@@ -1,5 +1,5 @@
 # P05 — Download lento do modelo de tratamento do áudio
-Status: testar
+Status: concluído
 Modelo sugerido: Opus
 Depende de: P01
 

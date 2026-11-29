@@ -448,13 +448,6 @@ export function criarVoz(ctx) {
     $('#voz-baixar-modelo').textContent = m.estado === 'erro' ? 'Tentar de novo' : `Baixar (${MB(BYTES_MODELO)} MB)`;
     $('#voz-cancelar-modelo').hidden = !baixando;
     $('#voz-apagar-modelo').hidden = m.estado !== 'pronto';
-    // P05, provisório: diagnóstico do download do modelo
-    const diagM = $('#voz-modelo-diag');
-    if (diagM) {
-      diagM.hidden = !m.diag;
-      diagM.textContent = m.diag ? `Diagnóstico: ${m.diag}` : '';
-      $('#voz-copiar-modelo').hidden = !m.diag;
-    }
     if (m.estado === 'pronto') {
       estM.textContent = 'Instalado';
       txtM.textContent = 'Modelo HT-Demucs (Meta, licença MIT). Roda no celular, sem internet.';
@@ -589,11 +582,6 @@ export function criarVoz(ctx) {
     $('#voz-cancelar-modelo')?.addEventListener('click', () => ctx.mandar({ acao: 'vozCancelarModelo' }));
     $('#voz-apagar-modelo')?.addEventListener('click', apagarModelo);
     $('#voz-apagar-todos')?.addEventListener('click', apagarTodos);
-    $('#voz-copiar-modelo')?.addEventListener('click', async () => {
-      const m = V.estado?.modelo || {};
-      const txt = `Download do modelo (${m.estado || '?'}): ${m.feitos || 0} de ${m.total || BYTES_MODELO} bytes\n${m.diag || ''}\n${m.erro || ''} ${m.detalhe || ''}`;
-      try { await navigator.clipboard.writeText(txt); ctx.toast?.('Diagnóstico copiado.'); } catch { /* nada */ }
-    });
     $('#voz-copiar')?.addEventListener('click', async () => {
       const v = videoAtual();
       try { await navigator.clipboard.writeText(`Tratamento do áudio: ${v?.erro || ''}\n${v?.detalhe || ''}`); ctx.toast?.('Diagnóstico copiado.'); } catch { /* nada */ }
