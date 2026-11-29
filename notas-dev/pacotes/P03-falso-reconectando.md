@@ -1,5 +1,5 @@
 # P03 — Falso "tentando reconectar" ao passar falas rápido
-Status: em andamento (correção provisória + log no celular; falta o teste do Heric e tirar o log)
+Status: concluído (teste do Heric passou em 29/11/2026; log provisório removido)
 Modelo sugerido: Opus
 Depende de: P02
 
