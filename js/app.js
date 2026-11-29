@@ -109,8 +109,8 @@ const S = {
   saltoEm: 0,
   assistido: { pendente: 0, ultimo: 0 }, // P08: ms tocando ainda não gravados; último quadro que contou
   loop: { ligado: false, alvo: null }, // loop da fala atual
-  // Dedo segurando a legenda: a fala repete até soltar (pedido do Heric, 29/11/2026). null = não está segurando;
-  // { alvo: null } = acabou de voltar, a fala é descoberta no 1º quadro depois do salto. Não mexe em S.loop.
+  // Dedo segurando a legenda: { alvo: índice da fala } repete até soltar (pedido do Heric, 29/11/2026).
+  // null = não está segurando. Não mexe em S.loop.
   segurandoFala: null,
   ab: { a: null, b: null }, // trecho A–B (índices das falas)
   marcandoAB: null, // null | 'a' | 'b': na tela de escolha do A–B, o próximo toque marca esse ponto
@@ -3143,13 +3143,8 @@ function logicaRepeticao(t) {
     return;
   }
   if (S.segurandoFala) {
-    const sf = S.segurandoFala;
-    if (sf.alvo === null) {
-      const i = falaNoTempo(U, t).indice;
-      sf.alvo = i >= 0 ? i : null;
-    }
-    const alvoS = U[sf.alvo];
-    if (alvoS && t >= alvoS.e - 0.05 && t < alvoS.e + 1) irParaIndice(sf.alvo);
+    const alvoS = U[S.segurandoFala.alvo];
+    if (alvoS && t >= alvoS.e - 0.05 && t < alvoS.e + 1) irParaIndice(S.segurandoFala.alvo);
     return;
   }
   if (!S.loop.ligado) return;
@@ -3957,9 +3952,11 @@ const TEMPO_SEGURAR_LEGENDA = TOQUE_MAX_MS;
 function segurarLegenda() {
   if (!S.player || !S.unidades.length || S.anuncio.ativo) return;
   fecharCartao();
+  const antes = S.memoriaNav;
   navegarAcao('repetir');
-  // Continua segurando: a mesma fala volta ao começo cada vez que termina, até soltar o dedo.
-  S.segurandoFala = { alvo: null };
+  // Continua segurando: a mesma fala volta ao começo cada vez que termina, até soltar o dedo. A fala é a que o
+  // "repetir" escolheu (não a do tempo: logo depois do salto o vídeo está na folga, antes da fala).
+  if (S.memoriaNav && S.memoriaNav !== antes) S.segurandoFala = { alvo: S.memoriaNav.indice };
 }
 
 function soltarLegenda() {
