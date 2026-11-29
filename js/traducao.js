@@ -189,6 +189,11 @@ export const MODELO_GEMINI = 'gemini-3.1-flash-lite';
 const URL_GEMINI = 'https://generativelanguage.googleapis.com/v1beta/interactions';
 const TEMPO_GEMINI_MS = 20000;
 
+/** O celular diz que está sem internet (navigator.onLine === false)? */
+function celularSemRede() {
+  return typeof navigator !== 'undefined' && navigator.onLine === false;
+}
+
 /** Tira espaços e quebras de linha que vêm junto ao copiar a chave. */
 export function limparChave(texto) {
   return String(texto || '').replace(/\s+/g, '');
@@ -196,12 +201,18 @@ export function limparChave(texto) {
 
 /**
  * Lê uma resposta de erro do Gemini e devolve { motivo, texto } em português simples.
- * motivo: 'chave' (errada, vencida ou bloqueada), 'cota', 'rede', 'servidor' ou 'pedido'.
- * status 0 = o pedido nem chegou ao Google (sem internet).
+ * motivo: 'chave' (errada, vencida ou bloqueada), 'cota', 'rede', 'demora', 'servidor' ou 'pedido'.
+ * status 0 = o pedido nem chegou ao Google e o celular está sem internet; 'falhou' = não chegou, mas o
+ * celular diz que tem internet; 'demora' = passou de TEMPO_GEMINI_MS sem resposta.
  */
 export function lerErroGemini(status, corpo) {
   const msg = String(corpo?.error?.message || corpo?.message || '');
   if (!status) return { motivo: 'rede', texto: 'Sem internet agora. Conecte e tente de novo.' };
+  if (status === 'demora') return { motivo: 'demora', texto: 'O Google demorou demais para responder. Tente de novo.' };
+  if (status === 'falhou') {
+    // O pedido não chegou ao Google, mas o celular diz que há internet: não dá para culpar a internet.
+    return { motivo: 'rede', texto: 'Não consegui falar com o Google agora. Tente de novo em alguns segundos.' };
+  }
   if (status === 401 || (status === 400 && (/api.?key/i.test(msg) || !msg))) {
     return { motivo: 'chave', texto: 'Chave errada: o Google não reconheceu esta chave. Copie de novo, inteira, e cole aqui.' };
   }
@@ -252,7 +263,9 @@ export async function pedirGemini(chave, entrada, { extras = {}, sinal } = {}) {
     return { ok: true, texto: textoDaInteracao(dados), dados };
   } catch (e) {
     if (sinal?.aborted) throw new DOMException('cancelado', 'AbortError');
-    return { ok: false, ...lerErroGemini(0, null) };
+    // Antes (v0.27) toda falha virava "sem internet", até o tempo esgotado e a falha passageira com internet boa.
+    const tipo = ctl.signal.aborted ? 'demora' : celularSemRede() ? 0 : 'falhou';
+    return { ok: false, ...lerErroGemini(tipo, null), detalhe: String(e?.name || e || '') };
   } finally {
     clearTimeout(timer);
     sinal?.removeEventListener('abort', aoCancelar);
@@ -263,9 +276,16 @@ export async function pedirGemini(chave, entrada, { extras = {}, sinal } = {}) {
  * Teste da chave: um pedido mínimo. { ok: true } se o Google aceitou a chave.
  * Cota acabada (429) também prova que a chave existe: volta ok com aviso.
  */
-export async function testarChaveGemini(chave, sinal) {
+export async function testarChaveGemini(chave, sinal, { espera = 1500 } = {}) {
   if (!limparChave(chave)) return { ok: false, motivo: 'vazia', texto: 'Cole a chave antes de salvar.' };
-  const r = await pedirGemini(chave, 'Responda só: ok', { sinal });
+  let r = await pedirGemini(chave, 'Responda só: ok', { sinal });
+  // Falha passageira (pedido que não chegou, demora, Google sobrecarregado): tenta mais uma vez sozinho,
+  // porque no teste do Heric (v0.27) a 1ª tentativa falhou e a 2ª, logo depois, funcionou.
+  if (!r.ok && ['rede', 'demora', 'servidor'].includes(r.motivo) && !celularSemRede()) {
+    await new Promise((ok) => setTimeout(ok, espera));
+    if (sinal?.aborted) throw new DOMException('cancelado', 'AbortError');
+    r = await pedirGemini(chave, 'Responda só: ok', { sinal });
+  }
   if (r.ok) return { ok: true, texto: 'Chave funcionando.' };
   if (r.motivo === 'cota') return { ok: true, cota: true, texto: 'Chave funcionando, mas a cota grátis de hoje acabou. Volta a funcionar amanhã de madrugada.' };
   return r;

@@ -4479,12 +4479,72 @@ function atualizarCartoesIA() {
 function mostrarResultadoChave(texto, tipo = '') {
   const el = $('#chave-ia-resultado');
   el.textContent = texto;
+  if (tipo === 'testando') {
+    // Círculo girando enquanto o teste não termina (pedido do Heric no teste da v0.27).
+    const roda = document.createElement('span');
+    roda.className = 'roda roda-mini';
+    roda.setAttribute('aria-hidden', 'true');
+    el.prepend(roda);
+  }
   el.className = tipo ? 'chave-ia-resultado ' + tipo : 'chave-ia-resultado';
   el.hidden = !texto;
 }
 
+const BOTOES_CHAVE = ['#chave-ia-campo', '#chave-ia-colar', '#chave-ia-salvar', '#chave-ia-apagar', '#chave-ia-testar'];
+
 function travarJanelaChave(sim) {
-  for (const id of ['#chave-ia-campo', '#chave-ia-colar', '#chave-ia-salvar', '#chave-ia-apagar']) $(id).disabled = sim;
+  for (const id of BOTOES_CHAVE) $(id).disabled = sim;
+}
+
+// ---- Colar: no app (versão 28+) quem lê a área de transferência é o Android, porque o WebView recusa o
+// navigator.clipboard.readText (falha 1 do teste da v0.27). No navegador, segue o navigator.clipboard.
+let esperaColado = null;
+window.ldColado = (texto) => {
+  const fim = esperaColado;
+  esperaColado = null;
+  fim?.(String(texto ?? ''));
+};
+
+function colarPeloApp() {
+  return ANDROID && APK >= 28 && !!window.LDNativo;
+}
+
+function podeColar() {
+  return colarPeloApp() || !!navigator.clipboard?.readText;
+}
+
+function lerAreaTransferencia() {
+  if (!colarPeloApp()) return navigator.clipboard.readText();
+  return new Promise((ok, falha) => {
+    const fim = (texto) => { clearTimeout(timer); ok(texto); };
+    const timer = setTimeout(() => {
+      if (esperaColado === fim) esperaColado = null;
+      falha(new Error('o app não respondeu'));
+    }, 3000);
+    esperaColado = fim;
+    if (!mandarAoApp({ acao: 'colar' })) { esperaColado = null; clearTimeout(timer); falha(new Error('sem ponte')); }
+  });
+}
+
+/**
+ * 'pronta' = o campo tem a chave salva e ela passou no último teste: botões "Apagar chave", "Testar chave
+ * novamente" e "Fechar" (principal). 'editar' = falta salvar e testar: "Cancelar" e "Salvar e testar".
+ */
+function modoJanelaChave() {
+  const c = carregarChaveIA();
+  return c?.ok && limparChave($('#chave-ia-campo').value) === c.chave ? 'pronta' : 'editar';
+}
+
+function atualizarBotoesChave() {
+  const c = carregarChaveIA();
+  const pronta = modoJanelaChave() === 'pronta';
+  $('#chave-ia-salvar').hidden = pronta;
+  $('#chave-ia-cancelar').hidden = pronta;
+  $('#chave-ia-testar').hidden = !pronta;
+  $('#chave-ia-fechar').hidden = !pronta;
+  $('#chave-ia-apagar').hidden = !c;
+  $('#chave-ia-colar').textContent = pronta ? 'Colar outra chave' : 'Colar';
+  $('#chave-ia-colar').hidden = !podeColar();
 }
 
 function abrirJanelaChave() {
@@ -4494,11 +4554,9 @@ function abrirJanelaChave() {
   campo.type = 'password';
   $('#chave-ia-ver').textContent = 'Mostrar';
   $('#chave-ia-ver').setAttribute('aria-pressed', 'false');
-  $('#chave-ia-colar').hidden = !navigator.clipboard?.readText;
-  $('#chave-ia-apagar').hidden = !c;
-  $('#chave-ia-cancelar').textContent = 'Cancelar';
-  mostrarResultadoChave('');
   travarJanelaChave(false);
+  atualizarBotoesChave();
+  mostrarResultadoChave(c?.ok ? '✓ Chave salva e funcionando.' : '', c?.ok ? 'ok' : '');
   $('#tela-chave-ia').hidden = false;
   if (!c) campo.focus();
 }
@@ -4512,13 +4570,16 @@ function fecharJanelaChave() {
 
 async function colarChave() {
   try {
-    const texto = limparChave(await navigator.clipboard.readText());
+    const texto = limparChave(await lerAreaTransferencia());
     if (!texto) {
       mostrarResultadoChave('A área de transferência está vazia. Copie a chave no site do Google e tente de novo.', 'erro');
       return;
     }
     $('#chave-ia-campo').value = texto;
-    mostrarResultadoChave('');
+    atualizarBotoesChave();
+    mostrarResultadoChave(modoJanelaChave() === 'pronta' ? '✓ Esta é a chave que já está salva e funcionando.' : '',
+      modoJanelaChave() === 'pronta' ? 'ok' : '');
+    if (modoJanelaChave() === 'editar') $('#chave-ia-salvar').focus();
   } catch {
     $('#chave-ia-colar').hidden = true;
     mostrarResultadoChave('Não consegui colar. Toque e segure no campo e escolha “Colar”.', 'erro');
@@ -4526,15 +4587,13 @@ async function colarChave() {
   }
 }
 
-async function salvarETestarChave() {
-  if (testandoChave) return;
-  const chave = limparChave($('#chave-ia-campo').value);
-  $('#chave-ia-campo').value = chave;
-  if (!chave) { mostrarResultadoChave('Cole a chave antes de salvar.', 'erro'); return; }
+/** Roda o teste da chave com o círculo girando e a janela travada. null = janela fechada no meio. */
+async function rodarTesteChave(chave) {
+  if (testandoChave) return null;
   const ctl = new AbortController();
   testandoChave = ctl;
   travarJanelaChave(true);
-  mostrarResultadoChave('Testando a chave…');
+  mostrarResultadoChave('Testando a chave…', 'testando');
   let r = null;
   try {
     r = await testarChaveGemini(chave, ctl.signal);
@@ -4543,21 +4602,47 @@ async function salvarETestarChave() {
   } finally {
     if (testandoChave === ctl) { testandoChave = null; travarJanelaChave(false); }
   }
-  if (!r || ctl.signal.aborted) return;
+  return !r || ctl.signal.aborted ? null : r;
+}
+
+async function salvarETestarChave() {
+  if (testandoChave || modoJanelaChave() === 'pronta') return;
+  const chave = limparChave($('#chave-ia-campo').value);
+  $('#chave-ia-campo').value = chave;
+  if (!chave) { mostrarResultadoChave('Cole a chave antes de salvar.', 'erro'); return; }
+  const r = await rodarTesteChave(chave);
+  if (!r) return;
   if (r.ok) {
     if (!salvarChaveIA(chave, true)) {
       mostrarResultadoChave('A chave funciona, mas não consegui guardá-la neste celular.', 'erro');
       return;
     }
     mostrarResultadoChave(r.cota ? '✓ ' + r.texto : '✓ Chave funcionando. Pronto!', 'ok');
-    $('#chave-ia-apagar').hidden = false;
-    $('#chave-ia-cancelar').textContent = 'Fechar';
   } else {
     // Chave errada: a nova não é guardada (a anterior, se havia, continua como estava).
     // Sem internet ou Google fora do ar: não dá para saber se a chave está certa; nada muda.
     mostrarResultadoChave(r.texto, 'erro');
   }
   atualizarCartoesIA();
+  atualizarBotoesChave();
+  if (r.ok) $('#chave-ia-fechar').focus();
+}
+
+/** "Testar chave novamente": testa a chave salva. Recusada pelo Google = volta a pedir "Salvar e testar". */
+async function testarChaveDeNovo() {
+  const c = carregarChaveIA();
+  if (!c || testandoChave) return;
+  const r = await rodarTesteChave(c.chave);
+  if (!r) return;
+  if (r.ok) {
+    salvarChaveIA(c.chave, true);
+    mostrarResultadoChave(r.cota ? '✓ ' + r.texto : '✓ Chave funcionando.', 'ok');
+  } else {
+    if (r.motivo === 'chave') salvarChaveIA(c.chave, false); // o selo vira "Indisponível"
+    mostrarResultadoChave(r.texto, 'erro');
+  }
+  atualizarCartoesIA();
+  atualizarBotoesChave();
 }
 
 async function apagarChaveDaJanela() {
@@ -4599,6 +4684,13 @@ function ligarChaveIA() {
   $('#chave-ia-salvar').addEventListener('click', salvarETestarChave);
   $('#chave-ia-apagar').addEventListener('click', apagarChaveDaJanela);
   $('#chave-ia-cancelar').addEventListener('click', fecharJanelaChave);
+  $('#chave-ia-fechar').addEventListener('click', fecharJanelaChave);
+  $('#chave-ia-testar').addEventListener('click', testarChaveDeNovo);
+  $('#chave-ia-campo').addEventListener('input', () => {
+    const antes = !$('#chave-ia-salvar').hidden;
+    atualizarBotoesChave();
+    if (antes === $('#chave-ia-salvar').hidden) mostrarResultadoChave(''); // trocou de modo: o resultado antigo sai
+  });
   $('#chave-ia-como').addEventListener('click', abrirTutorialIA);
   $('#chave-ia-campo').addEventListener('keydown', (ev) => { if (ev.key === 'Enter') salvarETestarChave(); });
   $('#tela-chave-ia').addEventListener('keydown', (ev) => { if (ev.key === 'Escape') fecharJanelaChave(); });

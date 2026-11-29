@@ -3,6 +3,8 @@ package io.github.hcostamcsys.legendadupla;
 import android.Manifest;
 import android.app.Activity;
 import android.app.NotificationManager;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.ActivityInfo;
@@ -132,7 +134,7 @@ public class MainActivity extends Activity {
 
     private static final String ORIGEM_APP = "https://hcostamc-sys.github.io";
     private static final String PAGINA = ORIGEM_APP + "/legenda-dupla/";
-    private static final int VERSAO_APK = 27; // a página usa para saber o que o app sabe fazer
+    private static final int VERSAO_APK = 28; // a página usa para saber o que o app sabe fazer
     private static final int PEDIDO_NOTIFICACAO = 7;
     private static final String INICIO_YOUTUBE = "https://m.youtube.com/";
 
@@ -1144,6 +1146,12 @@ public class MainActivity extends Activity {
                 rede.execute(() -> ServicoModelos.apagarTudo(this));
                 return;
             }
+            if ("colar".equals(acao)) {
+                // P06 (correção): o WebView não deixa a página ler a área de transferência (navigator.clipboard
+                // recusa); o app lê e devolve o texto em window.ldColado. Nunca registra o texto em log.
+                runOnUiThread(() -> chamarPagina("ldColado", lerAreaTransferencia()));
+                return;
+            }
             if ("historico".equals(acao)) {
                 runOnUiThread(() -> registrarHistorico(o));
                 return;
@@ -1175,6 +1183,19 @@ public class MainActivity extends Activity {
             });
         } catch (Exception e) {
             // mensagem inválida: ignora
+        }
+    }
+
+    /** Texto da área de transferência ("" se vazia ou se o Android não deixar ler). */
+    private String lerAreaTransferencia() {
+        try {
+            ClipboardManager cm = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+            ClipData clip = cm == null ? null : cm.getPrimaryClip();
+            if (clip == null || clip.getItemCount() == 0) return "";
+            CharSequence t = clip.getItemAt(0).coerceToText(this);
+            return t == null ? "" : t.toString();
+        } catch (Exception e) {
+            return "";
         }
     }
 

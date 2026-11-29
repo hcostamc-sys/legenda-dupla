@@ -1882,6 +1882,9 @@ html[data-troca="volta"]::view-transition-old(root) { animation-name: vt-recua-d
 .chave-ia-resultado.ok { color: var(--ambar); border: 1px solid rgba(255, 213, 79, 0.45); }
 .chave-ia-resultado.erro { color: var(--erro); border: 1px solid var(--erro); }
 .chave-ia-apagar { color: var(--erro); margin-right: auto; }
+.chave-ia-resultado.testando { display: flex; align-items: center; gap: 10px; }
+.roda.roda-mini { width: 20px; height: 20px; margin: 0; border-width: 3px; flex: none; }
+#tela-chave-ia .dialogo-botoes .btn[hidden] { display: none; }
 .link-ia { display: block; margin: 12px auto 0; background: none; border: 0; color: var(--ambar); text-decoration: underline; font-size: 15px; min-height: 40px; cursor: pointer; }
 .passos-ia { padding-left: 24px; margin: 8px 0 14px; font-size: 16px; line-height: 1.5; }
 .passos-ia li { margin: 0 0 10px; }
