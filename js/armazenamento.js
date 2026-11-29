@@ -266,3 +266,31 @@ export async function importarBackup(dados) {
   }
   return { novos, existiam, invalidos, ajustes: dados.ajustes ? misturarAjustes(dados.ajustes) : null };
 }
+
+// ============================================================ chave do Tradutor com IA (P06)
+// Fica fora de ld.ajustes: "Restaurar ajustes padrão" e o backup não mexem nela.
+// { chave, ok (último teste aceito pelo Google), testadaEm }. Nunca vai para log nem para o repositório.
+const CHAVE_IA = 'ld.chaveGemini';
+
+export function carregarChaveIA() {
+  try {
+    const d = JSON.parse(localStorage.getItem(CHAVE_IA) || 'null');
+    if (!d || typeof d.chave !== 'string' || !d.chave) return null;
+    return { chave: d.chave, ok: d.ok === true, testadaEm: typeof d.testadaEm === 'string' ? d.testadaEm : '' };
+  } catch {
+    return null;
+  }
+}
+
+export function salvarChaveIA(chave, ok) {
+  try {
+    localStorage.setItem(CHAVE_IA, JSON.stringify({ chave, ok: ok === true, testadaEm: new Date().toISOString() }));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function apagarChaveIA() {
+  try { localStorage.removeItem(CHAVE_IA); } catch { /* nada */ }
+}
