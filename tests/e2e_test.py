@@ -1992,12 +1992,16 @@ def t_ajustes_22_11_3(browser, base, en, pt):
     page.evaluate("""() => { const p = window.__ld.S.player; window.__tParado = p.tempo();
       p.__estadoOriginal = p.estado; p.estado = () => 3; p.__tempoOriginal = p.tempo; p.tempo = () => window.__tParado;
       window.__irPara = 0; const ir = p.irPara.bind(p); p.irPara = (x, b) => { window.__irPara++; return ir(x, b); }; }""")
+    # P04: antes do aviso, o anel de carregando sobre o vídeo; com o aviso, só o aviso
+    expect(page.locator('#video-carregando')).to_be_visible(timeout=1500)
     expect(page.locator('#aviso-rede')).to_be_visible(timeout=5000)
     expect(page.locator('#aviso-rede-titulo')).to_have_text('Internet fraca. Tentando reconectar…')
+    expect(page.locator('#video-carregando')).to_be_hidden(timeout=1000)
     esperar(lambda: pedidos() > n0, limite=14, msg='pediu o trecho de novo')
     assert page.evaluate('window.__irPara') >= 1
     page.evaluate("() => { const p = window.__ld.S.player; p.estado = p.__estadoOriginal; p.tempo = p.__tempoOriginal; }")
     expect(page.locator('#aviso-rede')).to_be_hidden(timeout=5000)
+    assert page.locator('#video-carregando').is_hidden()
     # 23/11: sair do app e voltar não mostra o aviso falso. O "parado desde" de antes de sair não conta, e o
     # app Android (versão 14) é chamado para conferir a internet de novo.
     page.evaluate('''() => { window.__ld.S.rede.travadoDesde = performance.now() - 60000;
@@ -2010,6 +2014,21 @@ def t_ajustes_22_11_3(browser, base, en, pt):
     time.sleep(3.0)
     assert page.locator('#aviso-rede').is_hidden(), 'aviso de reconectar logo depois de voltar ao app'
     page.evaluate("() => { const p = window.__ld.S.player; p.estado = p.__estadoOriginal; p.tempo = p.__tempoOriginal; }")
+    # P04: abertura com a internet ruim (o vídeo pedido para começar e ainda parado, antes do primeiro play):
+    # carregando sobre o vídeo e, passado o limite da abertura (10 s), também o aviso de reconexão
+    time.sleep(1.5)  # fim da carência da volta ao app
+    page.evaluate('''() => { const S = window.__ld.S; const p = S.player; window.__tParado = p.tempo();
+      p.__estadoOriginal = p.estado; p.estado = () => -1; p.__tempoOriginal = p.tempo; p.tempo = () => window.__tParado;
+      S.primeiroPlay = false; S.tocandoLogico = false; S.rede.travadoDesde = 0; S.rede.querTocar = false;
+      S.rede.abrindoDesde = performance.now() - 8000; }''')
+    expect(page.locator('#video-carregando')).to_be_visible(timeout=1500)
+    assert page.locator('#aviso-rede').is_hidden(), 'aviso antes do limite da abertura'
+    expect(page.locator('#aviso-rede')).to_be_visible(timeout=4000)
+    expect(page.locator('#aviso-rede-titulo')).to_have_text('Internet fraca. Tentando reconectar…')
+    page.evaluate("() => { const S = window.__ld.S; const p = S.player; p.estado = p.__estadoOriginal; p.tempo = p.__tempoOriginal; S.primeiroPlay = true; S.tocandoLogico = true; }")
+    expect(page.locator('#aviso-rede')).to_be_hidden(timeout=5000)
+    expect(page.locator('#video-carregando')).to_be_hidden(timeout=2000)
+    assert page.evaluate('window.__ld.S.rede.abrindoDesde') == 0
     ctx.close()
 
     # App Android 11: ao abrir o vídeo, o app já prepara o registro no histórico

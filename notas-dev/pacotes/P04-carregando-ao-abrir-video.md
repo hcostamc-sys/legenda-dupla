@@ -1,5 +1,5 @@
 # P04 — Ícone de carregando e aviso de rede desde a abertura do vídeo
-Status: pendente
+Status: testar
 Modelo sugerido: Opus
 Depende de: P03
 
