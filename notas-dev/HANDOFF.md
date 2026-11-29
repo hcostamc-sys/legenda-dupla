@@ -1,2 +1,2 @@
 # HANDOFF
-Nada em andamento. P06, P11, P07, P08, P09 e P10 em "testar" (falhas 1 a 4 do 1º teste da v0.27 corrigidas na v0.28, e o segurar da legenda agora repete na hora). O Heric testa no celular e reporta.
+Nada em andamento. P06 a P11 em "testar" (APK 0.29: régua 3 da nota do áudio com diagnóstico na janela de idiomas, e segurar a legenda repete a fala até soltar). O Heric testa no celular e reporta.

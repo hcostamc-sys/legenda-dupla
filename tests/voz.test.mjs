@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   tempoDoRelogio, decidirSincronia, textoMinutos, descreverVideo, descreverAnalise, MARGENS, MARGEM_PADRAO,
-  ZONA_MORTA, PULO, CORRECAO_MAX, analiseAtual,
+  ZONA_MORTA, PULO, CORRECAO_MAX, analiseAtual, textoSubnotas, textoDiagnosticoAnalise,
 } from '../js/voz.js';
 
 test('relógio: tocando, anda com a velocidade; parado ou esperando, fica', () => {
@@ -150,12 +150,21 @@ test('P10: caixa marcada com nota baixa; sem nota segue o "Tratar sozinho"; esco
 
 test('nota do áudio: régua antiga (v0.27, sem versao) é pedida de novo; erro também', () => {
   assert.equal(analiseAtual({ nota: 3, fundo: 1 }), false);
-  assert.equal(analiseAtual({ nota: 8.5, versao: 2 }), true);
-  assert.equal(analiseAtual({ erro: 'Sem internet', versao: 2 }), false);
+  assert.equal(analiseAtual({ nota: 8.5, versao: 3 }), true);
+  assert.equal(analiseAtual({ nota: 5, versao: 2 }), false); // régua 2 (APK 28): refaz
+  assert.equal(analiseAtual({ erro: 'Sem internet', versao: 3 }), false);
   assert.equal(analiseAtual(null), false);
-  assert.equal(analiseAtual({ erro: 'Quase não há fala', semFala: true, versao: 2 }), true);
-  const d = descreverAnalise({ erro: 'Quase não há fala', semFala: true, versao: 2 });
+  assert.equal(analiseAtual({ erro: 'Quase não há fala', semFala: true, versao: 3 }), true);
+  const d = descreverAnalise({ erro: 'Quase não há fala', semFala: true, versao: 3 });
   assert.equal(d.estado, 'semFala');
   assert.equal(d.nota, null);
   assert.match(textoNotaJanela(d), /sem nota/);
+});
+
+test('nota do áudio: subnotas na janela e texto para copiar com os dB', () => {
+  const a = { nota: 8.4, fundo: 9.1, eco: 8, ruido: 6.2, dbFundo: 11.7, dbEco: 18, dbRuido: 22.9, fala: 0.55, segundos: 20, versao: 3 };
+  assert.equal(textoSubnotas(a), 'Voz sobre o fundo 9,1 · eco 8 · ruído 6,2 (de 0 a 10)');
+  assert.match(textoDiagnosticoAnalise(a), /fundo 9,1 \(11,7 dB\).*ruído 6,2 \(22,9 dB\).*fala 55%.*régua 3/);
+  assert.equal(textoSubnotas({ semFala: true, versao: 3 }), '');
+  assert.match(textoDiagnosticoAnalise({ semFala: true, fala: 0.02, segundos: 60, versao: 3 }), /sem nota/);
 });

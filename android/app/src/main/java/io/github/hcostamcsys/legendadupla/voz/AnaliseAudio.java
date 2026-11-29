@@ -11,7 +11,7 @@ import java.util.Arrays;
  *   - ruído de fundo: nível da fala × o "chão" do que o DeepFilterNet3 tirou (os 10% de quadros de fala com
  *     menos coisa tirada = o chiado/zumbido constante sob a voz).
  * Cada medida em dB vira uma nota de 0 a 10 por uma reta entre dois limites (LIMITES); a nota final é a média
- * ponderada, limitada a no máximo TETO pontos acima da pior das três.
+ * ponderada, limitada a no máximo TETO pontos acima da pior entre fundo e eco.
  *
  * Revisão de 29/11/2026 (falha 4 do teste da v0.27: documentário com narração excelente levou 3/10).
  * Causas achadas rodando esta mesma classe com fala gravada de verdade (LibriSpeech) e música de orquestra:
@@ -23,10 +23,13 @@ import java.util.Arrays;
  *   2) o "ruído" e o "eco" eram medidos também nas pausas: a trilha e o som ambiente entre as falas (normais
  *      num documentário) viravam ruído. Agora tudo é medido só enquanto há fala;
  *   3) uma medida ruim travava a nota em 3 (pior + 3). Agora TETO = 4.
- * Limites e pesos ajustados (mínimos quadrados) para estas notas-alvo, com fala gravada: limpa 10; trilha 20 dB
- * abaixo 9, 15 dB 8, 10 dB 6,5, 5 dB 4,5, mesmo nível 2,5; narração com trilha que sobe nas pausas 9; ruído rosa
- * 25 dB abaixo 9, 15 dB 7, 5 dB 3,5; entrevista em sala (direto 10 dB acima da reverberação) 8,5, 5 dB 7,
- * 0 dB 5; voz distante em sala grande 2 a 3. Erro médio 0,6 ponto (notas em notas-dev/pacotes/P09).
+ * Régua 3 (29/11/2026, 2º teste: o mesmo tipo de documentário levou 5/10 com a régua 2; o Heric diz que a trilha
+ * e o som da floresta não atrapalham a narração). A régua 2 era severa demais com fundo bem abaixo da voz.
+ * Limites e pesos ajustados (mínimos quadrados) para notas-alvo de "a voz se entende bem?", com fala gravada
+ * (audiolivro de 16 kHz e voz em banda cheia de 48 kHz): limpa 10; trilha 15 dB abaixo 9,5, 10 dB 9, 5 dB 7,
+ * mesmo nível 4; documentário (trilha que abaixa sob a fala + floresta 17 a 22 dB abaixo) 9 a 9,5; ruído rosa
+ * 25 dB abaixo 9,5, 15 dB 8,5, 5 dB 5; entrevista em sala (direto 10 dB acima da reverberação) 9, 5 dB 7,5,
+ * 0 dB 5,5; voz distante em sala grande 2 a 3. Erro médio 0,5 ponto (notas em notas-dev/pacotes/P09).
  * Java puro (sem Android).
  */
 public final class AnaliseAudio {
@@ -60,9 +63,12 @@ public final class AnaliseAudio {
     static final int FALA_BASTA = 400;
 
     /** dB que dão nota 0 e nota 10, na ordem fundo, eco, ruído. */
-    static final double[][] LIMITES = {{-2, 22}, {6, 26}, {10, 32}};
-    static final double[] PESOS = {0.4, 0.2, 0.4};
-    /** A nota fica no máximo TETO pontos acima da pior medida (um defeito grave puxa a nota para baixo). */
+    static final double[][] LIMITES = {{-1, 13}, {2, 22}, {8, 32}};
+    static final double[] PESOS = {0.5, 0.25, 0.25};
+    /**
+     * A nota fica no máximo TETO pontos acima da pior medida entre fundo e eco (um defeito grave puxa a nota para
+     * baixo). O ruído fica fora do teto: som ambiente constante sob a voz (floresta, vento) já pesa no fundo.
+     */
     static final double TETO = 4;
 
     public static final class Resultado {
@@ -250,7 +256,7 @@ public final class AnaliseAudio {
         r.eco = escala(r.dbEco, LIMITES[1]);
         r.ruido = escala(r.dbRuido, LIMITES[2]);
         double media = PESOS[0] * r.fundo + PESOS[1] * r.eco + PESOS[2] * r.ruido;
-        double pior = Math.min(r.fundo, Math.min(r.eco, r.ruido));
+        double pior = Math.min(r.fundo, r.eco);
         r.nota = umaCasa(Math.min(media, pior + TETO));
         r.fundo = umaCasa(r.fundo);
         r.eco = umaCasa(r.eco);

@@ -379,8 +379,8 @@ public class ServicoVoz extends Service {
     /** Vídeo em análise agora ("" = nenhum) e o próximo pedido (só o último vale). */
     private static volatile String analisando = "";
     private static String proximaAnalise = "";
-    /** Régua da nota: 2 = revisão de 29/11/2026 (só quadros com fala). Nota de régua antiga é refeita. */
-    static final int VERSAO_ANALISE = 2;
+    /** Régua da nota: 2 = só quadros com fala; 3 = menos severa com fundo bem abaixo da voz (29/11/2026). Nota de régua antiga é refeita. */
+    static final int VERSAO_ANALISE = 3;
     /** Quantas análises guardar (as mais antigas saem). */
     static final int MAX_ANALISES = 100;
 

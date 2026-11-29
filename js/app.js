@@ -109,6 +109,9 @@ const S = {
   saltoEm: 0,
   assistido: { pendente: 0, ultimo: 0 }, // P08: ms tocando ainda não gravados; último quadro que contou
   loop: { ligado: false, alvo: null }, // loop da fala atual
+  // Dedo segurando a legenda: a fala repete até soltar (pedido do Heric, 29/11/2026). null = não está segurando;
+  // { alvo: null } = acabou de voltar, a fala é descoberta no 1º quadro depois do salto. Não mexe em S.loop.
+  segurandoFala: null,
   ab: { a: null, b: null }, // trecho A–B (índices das falas)
   marcandoAB: null, // null | 'a' | 'b': na tela de escolha do A–B, o próximo toque marca esse ponto
   abTocava: false, // o vídeo tocava quando a tela do A–B abriu
@@ -1100,6 +1103,7 @@ function mostrarPreparandoVideo(sim) {
 }
 
 function encerrarPlayer() {
+  S.segurandoFala = null;
   gravarTempoAssistido();
   voz.desligar();
   $('#video-carregando').hidden = true;
@@ -3138,6 +3142,16 @@ function logicaRepeticao(t) {
     if (fim && t >= fim.e - 0.05 && t < fim.e + 1) irParaIndice(a);
     return;
   }
+  if (S.segurandoFala) {
+    const sf = S.segurandoFala;
+    if (sf.alvo === null) {
+      const i = falaNoTempo(U, t).indice;
+      sf.alvo = i >= 0 ? i : null;
+    }
+    const alvoS = U[sf.alvo];
+    if (alvoS && t >= alvoS.e - 0.05 && t < alvoS.e + 1) irParaIndice(sf.alvo);
+    return;
+  }
   if (!S.loop.ligado) return;
   const atual = falaNoTempo(U, t).indice;
   let alvo = U[S.loop.alvo];
@@ -3944,6 +3958,12 @@ function segurarLegenda() {
   if (!S.player || !S.unidades.length || S.anuncio.ativo) return;
   fecharCartao();
   navegarAcao('repetir');
+  // Continua segurando: a mesma fala volta ao começo cada vez que termina, até soltar o dedo.
+  S.segurandoFala = { alvo: null };
+}
+
+function soltarLegenda() {
+  S.segurandoFala = null;
 }
 
 // ============================================================ liberar o toque no vídeo (anúncios)
@@ -4869,6 +4889,7 @@ function ligarEventos() {
     toque: (alvo) => toqueNaCaixa(alvo),
     // P07: segurar a legenda (350 ms) volta ao início da fala atual (com a folga), sem ligar o loop.
     segurar: () => segurarLegenda(),
+    soltar: () => soltarLegenda(), // fim da repetição enquanto segura
     tempoSegurar: TEMPO_SEGURAR_LEGENDA,
   });
 

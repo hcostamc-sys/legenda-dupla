@@ -152,14 +152,34 @@ export function descreverAnalise(a, analisando = false) {
 }
 
 /**
- * Régua da nota feita pelo app (ServicoVoz.VERSAO_ANALISE). Nota guardada com régua antiga (sem "versao", v0.27)
- * é pedida de novo uma vez: a régua 2 (APK 28) mede só enquanto há fala (falha 4 do teste da v0.27).
+ * Régua da nota feita pelo app (ServicoVoz.VERSAO_ANALISE). Nota guardada com régua antiga é pedida de novo uma
+ * vez: a régua 2 (APK 28) mede só enquanto há fala; a 3 (APK 29) é menos severa com fundo bem abaixo da voz.
  */
-export const VERSAO_ANALISE = 2;
+export const VERSAO_ANALISE = 3;
 
 /** A análise guardada já é da régua atual? (erro conta como "não": o app tenta de novo) */
 export function analiseAtual(a) {
   return !!a && (a.nota !== undefined || !!a.semFala) && (Number(a.versao) || 1) >= VERSAO_ANALISE;
+}
+
+/**
+ * As três medidas de 0 a 10 numa linha curta, para a janela de idiomas (diagnóstico pedido em 29/11/2026).
+ * '' se não há nota.
+ */
+export function textoSubnotas(a) {
+  if (!a || a.semFala || !Number.isFinite(Number(a.nota))) return '';
+  return `Voz sobre o fundo ${umaCasa(a.fundo)} · eco ${umaCasa(a.eco)} · ruído ${umaCasa(a.ruido)} (de 0 a 10)`;
+}
+
+/** Texto para copiar e mandar ao Claude: notas, medidas em dB, fala, tempo e régua. */
+export function textoDiagnosticoAnalise(a) {
+  if (!a) return '';
+  const db = (x) => (Number.isFinite(Number(x)) ? `${umaCasa(x)} dB` : '?');
+  const pct = Number.isFinite(Number(a.fala)) ? `${Math.round(Number(a.fala) * 100)}%` : '?';
+  const comum = `fala ${pct} · ${umaCasa(a.segundos)} s analisados · régua ${a.versao || 1}`;
+  if (a.semFala) return `Qualidade do áudio: sem nota (pouca fala) · ${comum}`;
+  return `Qualidade do áudio: nota ${umaCasa(a.nota)} · fundo ${umaCasa(a.fundo)} (${db(a.dbFundo)}) · eco ${umaCasa(a.eco)} `
+    + `(${db(a.dbEco)}) · ruído ${umaCasa(a.ruido)} (${db(a.dbRuido)}) · ${comum}`;
 }
 
 /** P10: nota igual ou abaixo disso = áudio ruim, a caixa "Aprimorar o áudio" vem marcada. */
@@ -431,6 +451,13 @@ export function criarVoz(ctx) {
     const nota = cartao.querySelector('.audio-nota-texto');
     nota.textContent = textoNotaJanela(an);
     cartao.dataset.nota = an.estado === 'pronta' ? rotuloNota(an.nota) : '';
+    // Diagnóstico: as três medidas e o botão de copiar (com os dB) enquanto calibramos a régua com vídeos reais
+    const bruta = an.estado === 'pronta' || an.estado === 'semFala' ? e?.analises?.[reg.id] : null;
+    const detalhe = cartao.querySelector('.audio-detalhe');
+    if (detalhe) {
+      detalhe.hidden = !bruta;
+      cartao.querySelector('.audio-detalhe-texto').textContent = textoSubnotas(bruta);
+    }
     const est = cartao.querySelector('.pm-estado');
     const txt = cartao.querySelector('.pm-texto');
     const barra = cartao.querySelector('.pm-barra');
@@ -798,6 +825,12 @@ export function criarVoz(ctx) {
     $('#cartao-audio .audio-baixar')?.addEventListener('click', () => ctx.mandar({ acao: 'vozBaixarModelo' }));
     $('#cartao-audio .audio-cancelar')?.addEventListener('click', () => ctx.mandar({ acao: 'vozCancelarModelo' }));
     $('#audio-aprimorar')?.addEventListener('change', () => { V.janela.mexeu = true; });
+    $('#cartao-audio .audio-copiar')?.addEventListener('click', async () => {
+      const reg = ctx.registro();
+      const texto = textoDiagnosticoAnalise(reg ? V.estado?.analises?.[reg.id] : null);
+      if (!texto) return;
+      try { await navigator.clipboard.writeText(texto); ctx.toast?.('Detalhes copiados.'); } catch { ctx.toast?.(texto, 8000); }
+    });
     $('#voz-copiar')?.addEventListener('click', async () => {
       const v = videoAtual();
       try { await navigator.clipboard.writeText(`Tratamento do áudio: ${v?.erro || ''}\n${v?.detalhe || ''}`); ctx.toast?.('Diagnóstico copiado.'); } catch { /* nada */ }
