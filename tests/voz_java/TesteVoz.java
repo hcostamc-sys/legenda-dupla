@@ -323,6 +323,16 @@ public class TesteVoz {
         public void close() {}
     }
 
+    /** Modelo que tira quase tudo (−60 dB), como o DeepFilterNet3 faz numa música sem voz. */
+    static final class ModeloMudo implements ModeloLimpeza {
+        public void rodar(float[] fe, float[] fs, int t, float[] m, float[] c) {
+            java.util.Arrays.fill(m, 0.001f);
+            java.util.Arrays.fill(c, 0f);
+        }
+
+        public void close() {}
+    }
+
     static void testeLimpadorIdentidade() throws Exception {
         int n = 48000 * 3 + 123;
         Random r = new Random(5);
@@ -454,12 +464,22 @@ public class TesteVoz {
         AnaliseAudio.Resultado a = AnaliseAudio.medir(x, x, s, n);
         conferir(a != null && Math.abs(a.dbFundo - 20) < 1, "análise: fundo deveria ser ~20 dB; veio " + a);
         conferir(a != null && a.dbEco >= 79, "análise: sem eco deveria dar 80 dB; veio " + a);
-        conferir(a != null && Math.abs(a.dbRuido - 20) < 1.5, "análise: ruído nas pausas deveria ser ~20 dB; veio " + a);
+        conferir(a != null && Math.abs(a.dbRuido - 20) < 1.5, "análise: ruído sob a fala deveria ser ~20 dB; veio " + a);
         conferir(a != null && Math.abs(a.fala - 0.6) < 0.05, "análise: fala deveria ocupar ~60%; veio " + a);
         // Sem ruído nenhum: nota máxima
         AnaliseAudio.Resultado b = AnaliseAudio.medir(s, s, s, n);
         conferir(b != null && b.nota == 10, "análise: sinal limpo deveria ter nota 10; veio " + b);
         conferir(a != null && b != null && a.nota < b.nota, "análise: com ruído a nota deveria cair");
+        // Revisão de 29/11/2026: barulho só nas pausas (trilha ou ambiente entre as falas) não baixa a nota
+        float[] p = s.clone();
+        for (int i = 0; i < n; i++) if (s[i] == 0) p[i] = (float) (0.05 * r.nextGaussian());
+        AnaliseAudio.Resultado c = AnaliseAudio.medir(p, p, s, n);
+        conferir(c != null && c.nota == 10, "análise: barulho só nas pausas não deveria baixar a nota; veio " + c);
+        // Trecho sem fala (a limpeza tirou quase tudo, como numa música): sem nota, em vez de nota ~0
+        float[] quase = new float[n];
+        for (int i = 0; i < n; i++) quase[i] = 0.001f * x[i];
+        AnaliseAudio.Resultado d = AnaliseAudio.medir(x, x, quase, n);
+        conferir(d != null && d.semFala && d.nota < 0, "análise: trecho sem fala deveria dar semFala; veio " + d);
         // Silêncio e trecho curto: sem nota
         conferir(AnaliseAudio.medir(new float[n], new float[n], new float[n], n) == null, "análise: silêncio deveria dar null");
         conferir(AnaliseAudio.medir(s, s, s, 48000 * 2) == null, "análise: trecho curto deveria dar null");
@@ -478,11 +498,17 @@ public class TesteVoz {
         AnaliseAudio.Resultado a = AnaliseAudio.analisar(s, s, n, 44100, new ModeloIdentidade(), 2);
         conferir(a != null && a.nota >= 8, "análise completa: rajadas limpas deveriam ter nota alta; veio " + a);
         conferir(a != null && Math.abs(a.segundos - 20) < 0.1, "análise completa: duração " + (a == null ? "?" : a.segundos));
-        float[] c = s.clone();
-        for (int i = 0; i < n; i++) c[i] += (float) (0.02 * r.nextGaussian());
-        AnaliseAudio.Resultado b = AnaliseAudio.analisar(c, c, n, 44100, new ModeloIdentidade(), 2);
-        conferir(a != null && b != null && b.ruido < a.ruido && b.nota < a.nota,
-                "análise completa: ruído nas pausas deveria baixar a nota; " + a + " × " + b);
+        // Sem fala (modelo que tira tudo): segue pelos pedaços seguintes (até TRECHO_MAX_SEG) e não dá nota
+        int n3 = 44100 * 45;
+        float[] longo = new float[n3];
+        for (int i = 0; i < n3; i++) if ((i % 22050) < 13230) longo[i] = (float) (0.1 * r.nextGaussian());
+        AnaliseAudio.Resultado b = AnaliseAudio.analisar(longo, longo, n3, 44100, new ModeloMudo(), 2);
+        conferir(b != null && b.semFala && Math.abs(b.segundos - 45) < 0.2,
+                "análise completa: sem fala deveria analisar os 45 s e dar semFala; veio " + b);
+        // Com fala logo no 1º pedaço: para nele (não gasta tempo com os outros)
+        AnaliseAudio.Resultado c = AnaliseAudio.analisar(longo, longo, n3, 44100, new ModeloIdentidade(), 2);
+        conferir(c != null && !c.semFala && Math.abs(c.segundos - 20) < 0.2,
+                "análise completa: com fala deveria parar no 1º pedaço; veio " + c);
         conferir(AnaliseAudio.analisar(s, s, 44100 * 2, 44100, new ModeloIdentidade(), 1) == null,
                 "análise completa: 2 s é curto demais");
     }

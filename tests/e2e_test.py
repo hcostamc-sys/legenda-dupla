@@ -479,7 +479,8 @@ def t_extras(page):
     pal.nth(1).click()
     expect(page.locator('#caixa-l1 .palavra.tocada')).to_have_count(1)
     page.click('#cp-fechar')
-    # P07: segurar a legenda 1,5 s volta ao início da fala (com a folga), sem ligar o loop e sem abrir o cartão
+    # P07: segurar a legenda volta ao início da fala (com a folga), sem ligar o loop e sem abrir o cartão.
+    # Desde o teste da v0.27: repete na hora, logo que deixa de ser toque (350 ms), ainda com o dedo na tela.
     U = page.evaluate('window.__ld.S.unidades.map((u) => [u.s, u.e])')
     j = exibida(page)
     meio = (U[j][0] + U[j][1]) / 2
@@ -488,11 +489,11 @@ def t_extras(page):
     caixa = page.locator('#caixa-legenda').bounding_box()
     page.mouse.move(caixa['x'] + caixa['width'] / 2, caixa['y'] + caixa['height'] - 6)
     page.mouse.down()
-    time.sleep(0.8)
-    assert abs(tempo(page) - meio) < 0.05, 'segurar por menos de 1,5 s não faz nada'
-    time.sleep(0.9)
+    time.sleep(0.15)
+    assert abs(tempo(page) - meio) < 0.05, 'antes de 350 ms ainda pode ser toque: não faz nada'
+    time.sleep(0.45)
+    destino = page.evaluate(f'window.__ld.S.player.tempo()')  # ainda segurando: já repetiu
     page.mouse.up()
-    destino = page.evaluate(f'window.__ld.S.player.tempo()')
     assert U[j][0] - 0.31 <= destino < U[j][0], (destino, U[j][0])
     assert page.evaluate('window.__ld.S.loop.ligado') is False
     expect(page.locator('#cartao-palavra')).to_be_hidden()

@@ -353,8 +353,11 @@ public class ServicoVoz extends Service {
                     case "vozAnalisar": {
                         if (!ID.matcher(id).matches()) break;
                         JSONObject a = estado.getJSONObject("analises").optJSONObject(id);
-                        // Já tem nota: não recalcula (erro: tenta de novo)
-                        analisar = a == null || !a.has("nota") || o.optBoolean("refazer", false);
+                        // Já tem nota da régua atual: não recalcula (erro ou régua antiga: analisa de novo)
+                        // "Sem fala" também é resultado (não adianta analisar o mesmo trecho de novo)
+                        analisar = a == null || (!a.has("nota") && !a.optBoolean("semFala"))
+                                || a.optInt("versao", 1) != VERSAO_ANALISE
+                                || o.optBoolean("refazer", false);
                         break;
                     }
                     default:
@@ -376,6 +379,8 @@ public class ServicoVoz extends Service {
     /** Vídeo em análise agora ("" = nenhum) e o próximo pedido (só o último vale). */
     private static volatile String analisando = "";
     private static String proximaAnalise = "";
+    /** Régua da nota: 2 = revisão de 29/11/2026 (só quadros com fala). Nota de régua antiga é refeita. */
+    static final int VERSAO_ANALISE = 2;
     /** Quantas análises guardar (as mais antigas saem). */
     static final int MAX_ANALISES = 100;
 
@@ -410,7 +415,7 @@ public class ServicoVoz extends Service {
     }
 
     /**
-     * Baixa só o começo do áudio (até o fim do trecho de AnaliseAudio.TRECHO_SEG segundos, a ~20% do vídeo),
+     * Baixa só o começo do áudio (até AnaliseAudio.TRECHO_MAX_SEG segundos depois do início do trecho, a ~20% do vídeo),
      * decodifica e mede. Se o áudio original já está no celular (vídeo tratado), usa ele.
      */
     private static void analisarVideo(Context c, String id) {
@@ -430,7 +435,7 @@ public class ServicoVoz extends Service {
                 double ini = AnaliseAudio.inicioTrecho(duracao);
                 double bps = esc.tamanho > 0 && esc.duracaoSeg > 0 ? esc.tamanho / (double) esc.duracaoSeg
                         : esc.bitrate > 0 ? esc.bitrate / 8.0 : 20_000;
-                long bytes = (long) ((ini + AnaliseAudio.TRECHO_SEG + 3) * bps * 1.2) + 128 * 1024;
+                long bytes = (long) ((ini + AnaliseAudio.TRECHO_MAX_SEG + 3) * bps * 1.2) + 128 * 1024;
                 if (esc.tamanho > 0) bytes = Math.min(bytes, esc.tamanho);
                 baixado = baixarInicio(esc, tmp, bytes);
                 arquivo = tmp;
@@ -453,6 +458,13 @@ public class ServicoVoz extends Service {
                 res = AnaliseAudio.analisar(trecho[0], trecho[1], n, TAXA, m, 2);
             }
             if (res == null) throw new ObterAudio.Aviso("O trecho analisado não tem som suficiente para dar uma nota.", null);
+            if (res.semFala) {
+                r.put("semFala", true);
+                r.put("versao", VERSAO_ANALISE);
+                r.put("fala", Math.round(res.fala * 100) / 100.0);
+                r.put("segundos", Math.round(res.segundos * 10) / 10.0);
+                throw new ObterAudio.Aviso("Quase não há fala no começo do vídeo (só música ou outros sons): sem nota.", null);
+            }
             r.put("nota", res.nota);
             r.put("fundo", res.fundo);
             r.put("eco", res.eco);
@@ -464,6 +476,7 @@ public class ServicoVoz extends Service {
             r.put("segundos", Math.round(res.segundos * 10) / 10.0);
             r.put("bytes", baixado);
             r.put("local", orig != null);
+            r.put("versao", VERSAO_ANALISE);
         } catch (Throwable e) {
             try {
                 r.put("erro", mensagemAnalise(e));
@@ -510,7 +523,7 @@ public class ServicoVoz extends Service {
 
     /** Decodifica o arquivo e devolve o trecho a analisar (estéreo, 44,1 kHz). Arquivo cortado: lê até onde der. */
     private static float[][] lerTrecho(File arquivo, double duracaoSeg) throws IOException {
-        int tam = AnaliseAudio.TRECHO_SEG * TAXA;
+        int tam = AnaliseAudio.TRECHO_MAX_SEG * TAXA; // até 3 pedaços (a análise para antes se já há fala)
         float[] e = new float[tam], d = new float[tam];
         int n = 0;
         try (DecodificadorAudio dec = new DecodificadorAudio(arquivo, TAXA)) {

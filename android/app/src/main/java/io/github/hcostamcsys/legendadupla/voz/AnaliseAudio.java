@@ -5,22 +5,36 @@ import java.util.Arrays;
 /**
  * P09: nota da qualidade do áudio (0 a 10; 10 = voz limpa), a partir de um trecho curto, sem o modelo grande.
  * Passa o trecho pela mesma limpeza do tratamento (eco com o WPE, depois ruído com o DeepFilterNet3, que vem
- * no APK) e mede, em quadros de 20 ms, quanto cada etapa tirou:
- *   - fundo sob a voz: nos quadros com fala, a voz que o DeepFilterNet3 deixou × o que ele tirou (música,
- *     barulho, outras vozes ao fundo);
- *   - eco: nos quadros com som, o que o WPE deixou × o que ele tirou (cauda de reverberação);
- *   - ruído de fundo: energia dos quadros com fala × energia dos 10% de quadros mais baixos do original
- *     (o "chão" de ruído que fica nas pausas).
+ * no APK) e mede, em quadros de 20 ms, quanto cada etapa tirou — só nos quadros com fala:
+ *   - fundo sob a voz: a voz que o DeepFilterNet3 deixou × o que ele tirou (música, barulho, outras vozes, eco);
+ *   - eco: o que o WPE deixou × o que ele tirou (cauda de reverberação);
+ *   - ruído de fundo: nível da fala × o "chão" do que o DeepFilterNet3 tirou (os 10% de quadros de fala com
+ *     menos coisa tirada = o chiado/zumbido constante sob a voz).
  * Cada medida em dB vira uma nota de 0 a 10 por uma reta entre dois limites (LIMITES); a nota final é a média
- * ponderada, limitada a no máximo 3 pontos acima da pior das três (um defeito grave puxa a nota para baixo).
- * Os limites foram calibrados com sinais de teste (fala sintetizada limpa, com música, com eco e com ruído);
- * a calibração com vídeos de verdade é feita pelo Heric no celular.
+ * ponderada, limitada a no máximo TETO pontos acima da pior das três.
+ *
+ * Revisão de 29/11/2026 (falha 4 do teste da v0.27: documentário com narração excelente levou 3/10).
+ * Causas achadas rodando esta mesma classe com fala gravada de verdade (LibriSpeech) e música de orquestra:
+ *   1) trecho sem narração (abertura só com música ou som da natureza) dava nota ~0: a "fala" era achada só
+ *      pelo nível da saída do DeepFilterNet3, e numa música ele deixa passar −35 a −55 dB, que ainda viravam
+ *      "fala". Agora quadro de fala = saída a menos de 20 dB do topo E o DeepFilterNet3 deixou a maior parte do
+ *      quadro (no máximo PROPRIA_DB tirados). Se o trecho tem pouca fala, a análise segue pelos 20 s seguintes
+ *      (até TRECHO_MAX_SEG); sem fala suficiente, não dá nota (semFala) em vez de uma nota errada;
+ *   2) o "ruído" e o "eco" eram medidos também nas pausas: a trilha e o som ambiente entre as falas (normais
+ *      num documentário) viravam ruído. Agora tudo é medido só enquanto há fala;
+ *   3) uma medida ruim travava a nota em 3 (pior + 3). Agora TETO = 4.
+ * Limites e pesos ajustados (mínimos quadrados) para estas notas-alvo, com fala gravada: limpa 10; trilha 20 dB
+ * abaixo 9, 15 dB 8, 10 dB 6,5, 5 dB 4,5, mesmo nível 2,5; narração com trilha que sobe nas pausas 9; ruído rosa
+ * 25 dB abaixo 9, 15 dB 7, 5 dB 3,5; entrevista em sala (direto 10 dB acima da reverberação) 8,5, 5 dB 7,
+ * 0 dB 5; voz distante em sala grande 2 a 3. Erro médio 0,6 ponto (notas em notas-dev/pacotes/P09).
  * Java puro (sem Android).
  */
 public final class AnaliseAudio {
 
-    /** Duração do trecho analisado, em segundos. */
+    /** Duração de cada pedaço analisado, em segundos. */
     public static final int TRECHO_SEG = 20;
+    /** Até onde a análise pode ir, a partir do início do trecho, quando falta fala (3 pedaços). */
+    public static final int TRECHO_MAX_SEG = 60;
 
     /**
      * Onde começa o trecho (segundos): a 20% do vídeo (passa da vinheta de abertura; quase sempre há fala),
@@ -34,32 +48,72 @@ public final class AnaliseAudio {
 
     /** Quadro de medida: 20 ms a 48 kHz. */
     static final int QUADRO = 960;
-    /** Começo do trecho ignorado nas medidas (a limpeza ainda está se ajustando): 1 s. */
+    /** Começo de cada pedaço ignorado nas medidas (a limpeza ainda está se ajustando): 1 s. */
     static final int IGNORAR = 48000;
-    /** Fala: quadro da voz limpa a menos de 20 dB do nível alto da fala (percentil 95). */
+    /** Fala: quadro da voz limpa a menos de 20 dB do nível alto da fala (percentil 95)... */
     static final double FALA_DB = 20;
-    /** Som: quadro do original a menos de 40 dB do nível alto. */
-    static final double SOM_DB = 40;
+    /** ...e de que o DeepFilterNet3 tirou no máximo 20 dB (música sem voz: ele tira 35 a 55 dB). */
+    static final double PROPRIA_DB = 20;
+    /** Fala mínima para dar nota (quadros de 20 ms): 4 s. */
+    static final int FALA_MIN = 200;
+    /** Fala que basta (não analisa o pedaço seguinte): 8 s. */
+    static final int FALA_BASTA = 400;
 
     /** dB que dão nota 0 e nota 10, na ordem fundo, eco, ruído. */
-    static final double[][] LIMITES = {{2, 22}, {8, 25}, {5, 35}};
-    static final double[] PESOS = {0.45, 0.25, 0.30};
+    static final double[][] LIMITES = {{-2, 22}, {6, 26}, {10, 32}};
+    static final double[] PESOS = {0.4, 0.2, 0.4};
+    /** A nota fica no máximo TETO pontos acima da pior medida (um defeito grave puxa a nota para baixo). */
+    static final double TETO = 4;
 
     public static final class Resultado {
-        /** Notas de 0 a 10 (uma casa decimal). */
+        /** Notas de 0 a 10 (uma casa decimal). nota = −1 quando semFala. */
         public double nota, fundo, eco, ruido;
         /** Medidas em dB (para calibrar). */
         public double dbFundo, dbEco, dbRuido;
         /** Fração dos quadros com fala (0 a 1). */
         public double fala;
-        /** Segundos de áudio medidos. */
+        /** Segundos de áudio analisados (somando os pedaços). */
         public double segundos;
+        /** Pouca fala no trecho (menos de FALA_MIN quadros): sem nota. */
+        public boolean semFala;
 
         @Override
         public String toString() {
+            if (semFala) {
+                return String.format(java.util.Locale.ROOT, "sem fala suficiente (fala %.0f%%, %.1f s)", 100 * fala, segundos);
+            }
             return String.format(java.util.Locale.ROOT,
                     "nota %.1f (fundo %.1f = %.1f dB, eco %.1f = %.1f dB, ruído %.1f = %.1f dB, fala %.0f%%, %.1f s)",
                     nota, fundo, dbFundo, eco, dbEco, ruido, dbRuido, 100 * fala, segundos);
+        }
+    }
+
+    /** Energias por quadro de 20 ms: original (x), depois do eco (w), depois do ruído (y), tirado em cada etapa. */
+    static final class Quadros {
+        double[] ex, ew, ey, ee, er;
+        int q;
+        double segundos;
+
+        Quadros(int q) {
+            this.q = q;
+            ex = new double[q];
+            ew = new double[q];
+            ey = new double[q];
+            ee = new double[q];
+            er = new double[q];
+        }
+
+        static Quadros juntar(Quadros a, Quadros b) {
+            if (a == null) return b;
+            if (b == null) return a;
+            Quadros c = new Quadros(a.q + b.q);
+            for (double[][] p : new double[][][]{{a.ex, b.ex, c.ex}, {a.ew, b.ew, c.ew}, {a.ey, b.ey, c.ey},
+                    {a.ee, b.ee, c.ee}, {a.er, b.er, c.er}}) {
+                System.arraycopy(p[0], 0, p[2], 0, a.q);
+                System.arraycopy(p[1], 0, p[2], a.q, b.q);
+            }
+            c.segundos = a.segundos + b.segundos;
+            return c;
         }
     }
 
@@ -67,12 +121,28 @@ public final class AnaliseAudio {
     }
 
     /**
-     * Analisa n amostras estéreo (esq, dir, de −1 a 1) na taxa dada. modelo: DeepFilterNet3 (obrigatório).
-     * Devolve null se o trecho for curto demais (menos de 3 s) ou silencioso.
+     * Analisa n amostras estéreo (esq, dir, de −1 a 1) na taxa dada, em pedaços de TRECHO_SEG segundos: para no
+     * primeiro pedaço em que a fala somada já basta (FALA_BASTA). modelo: DeepFilterNet3 (obrigatório).
+     * Devolve null se o trecho for curto demais (menos de 3 s) ou silencioso; semFala se quase não há fala.
      */
     public static Resultado analisar(float[] esq, float[] dir, int n, int taxa, ModeloLimpeza modelo, int threads)
             throws Exception {
         if (modelo == null) throw new IllegalArgumentException("modelo");
+        int pedaco = TRECHO_SEG * taxa;
+        Quadros total = null;
+        for (int ini = 0; ini < n; ini += pedaco) {
+            int k = Math.min(pedaco, n - ini);
+            if (ini > 0 && k < 5 * taxa) break; // sobra curta demais para mudar o resultado
+            float[] e = Arrays.copyOfRange(esq, ini, ini + k), d = Arrays.copyOfRange(dir, ini, ini + k);
+            total = Quadros.juntar(total, limparEMedir(e, d, k, taxa, modelo, threads));
+            if (total != null && quadrosDeFala(total) >= FALA_BASTA) break;
+        }
+        return total == null ? null : medir(total);
+    }
+
+    /** Um pedaço pela limpeza (eco, depois ruído) e as energias por quadro. null se curto demais. */
+    private static Quadros limparEMedir(float[] esq, float[] dir, int n, int taxa, ModeloLimpeza modelo, int threads)
+            throws Exception {
         float[][] x = para48k(esq, dir, n, taxa);
         int m = x[0].length;
         if (m < 3 * LimpadorVoz.TAXA) return null;
@@ -94,14 +164,15 @@ public final class AnaliseAudio {
             eco.terminar();
             ruido.terminar();
         }
-        return medir(xm, wm, ym, m);
+        return quadros(xm, wm, ym, m);
     }
 
-    /** As medidas a partir do original (x), depois do eco (w) e depois do ruído (y), mono a 48 kHz. */
-    public static Resultado medir(float[] x, float[] w, float[] y, int m) {
+    /** Energias por quadro a partir do original (x), depois do eco (w) e depois do ruído (y), mono a 48 kHz. */
+    static Quadros quadros(float[] x, float[] w, float[] y, int m) {
         int q = (m - IGNORAR) / QUADRO;
         if (q < 100) return null; // menos de 2 s medidos
-        double[] ex = new double[q], ew = new double[q], ey = new double[q], ee = new double[q], er = new double[q];
+        Quadros r = new Quadros(q);
+        r.segundos = m / (double) LimpadorVoz.TAXA;
         for (int k = 0; k < q; k++) {
             int a = IGNORAR + k * QUADRO;
             double sx = 0, sw = 0, sy = 0, se = 0, sr = 0;
@@ -113,49 +184,74 @@ public final class AnaliseAudio {
                 se += de * de;
                 sr += dr * dr;
             }
-            ex[k] = sx;
-            ew[k] = sw;
-            ey[k] = sy;
-            ee[k] = se;
-            er[k] = sr;
+            r.ex[k] = sx;
+            r.ew[k] = sw;
+            r.ey[k] = sy;
+            r.ee[k] = se;
+            r.er[k] = sr;
         }
-        double refY = percentil(ey, 0.95), refX = percentil(ex, 0.95);
-        if (refX < 1e-7 * QUADRO) return null; // silêncio (abaixo de −70 dBFS)
-        double limFala = refY * Math.pow(10, -FALA_DB / 10), limSom = refX * Math.pow(10, -SOM_DB / 10);
-        double fy = 0, fr = 0, fx = 0, sw = 0, se = 0;
+        return r;
+    }
+
+    /** Quadros com fala (ver FALA_DB e PROPRIA_DB). */
+    static boolean[] fala(Quadros f) {
+        double limFala = percentil(f.ey, 0.95) * Math.pow(10, -FALA_DB / 10), propria = Math.pow(10, -PROPRIA_DB / 10);
+        boolean[] r = new boolean[f.q];
+        for (int k = 0; k < f.q; k++) r[k] = f.ey[k] > 0 && f.ey[k] >= limFala && f.ey[k] >= f.ex[k] * propria;
+        return r;
+    }
+
+    static int quadrosDeFala(Quadros f) {
+        int n = 0;
+        for (boolean b : fala(f)) if (b) n++;
+        return n;
+    }
+
+    /** As medidas a partir do original (x), depois do eco (w) e depois do ruído (y), mono a 48 kHz. */
+    public static Resultado medir(float[] x, float[] w, float[] y, int m) {
+        Quadros f = quadros(x, w, y, m);
+        return f == null ? null : medir(f);
+    }
+
+    static Resultado medir(Quadros f) {
+        int q = f.q;
+        if (percentil(f.ex, 0.95) < 1e-7 * QUADRO) return null; // silêncio (abaixo de −70 dBFS)
+        boolean[] fala = fala(f);
+        double fx = 0, fy = 0, fr = 0, sw = 0, se = 0;
         int nFala = 0;
         for (int k = 0; k < q; k++) {
-            if (refY > 0 && ey[k] >= limFala) {
-                fy += ey[k];
-                fr += er[k];
-                fx += ex[k];
-                nFala++;
-            }
-            if (ex[k] >= limSom) {
-                sw += ew[k];
-                se += ee[k];
-            }
+            if (!fala[k]) continue;
+            fx += f.ex[k];
+            fy += f.ey[k];
+            fr += f.er[k];
+            sw += f.ew[k];
+            se += f.ee[k];
+            nFala++;
         }
         Resultado r = new Resultado();
-        r.segundos = m / (double) LimpadorVoz.TAXA;
+        r.segundos = umaCasa(f.segundos);
         r.fala = nFala / (double) q;
-        // Sem fala que a limpeza reconheça: tudo foi tirado (fundo péssimo)
-        r.dbFundo = nFala == 0 ? -20 : db(fy, fr);
+        if (nFala < FALA_MIN) {
+            r.semFala = true;
+            r.nota = -1;
+            return r;
+        }
+        r.dbFundo = db(fy, fr);
         r.dbEco = db(sw, se);
-        double[] ord = ex.clone();
-        Arrays.sort(ord);
-        int n10 = Math.max(1, q / 10);
+        // Chão do que o DeepFilterNet3 tirou enquanto há fala: os 10% de quadros de fala com menos coisa tirada
+        double[] tirado = new double[nFala];
+        for (int k = 0, j = 0; k < q; k++) if (fala[k]) tirado[j++] = f.er[k];
+        Arrays.sort(tirado);
+        int n10 = Math.max(1, nFala / 10);
         double chao = 0;
-        for (int k = 0; k < n10; k++) chao += ord[k];
-        chao /= n10;
-        double nivel = nFala == 0 ? refX : fx / nFala;
-        r.dbRuido = db(nivel, chao);
+        for (int k = 0; k < n10; k++) chao += tirado[k];
+        r.dbRuido = db(fx / nFala, chao / n10);
         r.fundo = escala(r.dbFundo, LIMITES[0]);
         r.eco = escala(r.dbEco, LIMITES[1]);
         r.ruido = escala(r.dbRuido, LIMITES[2]);
         double media = PESOS[0] * r.fundo + PESOS[1] * r.eco + PESOS[2] * r.ruido;
         double pior = Math.min(r.fundo, Math.min(r.eco, r.ruido));
-        r.nota = umaCasa(Math.min(media, pior + 3));
+        r.nota = umaCasa(Math.min(media, pior + TETO));
         r.fundo = umaCasa(r.fundo);
         r.eco = umaCasa(r.eco);
         r.ruido = umaCasa(r.ruido);

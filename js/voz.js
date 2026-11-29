@@ -138,6 +138,10 @@ const umaCasa = (x) => (Math.round((Number(x) || 0) * 10) / 10).toLocaleString('
 export function descreverAnalise(a, analisando = false) {
   if (analisando) return { estado: 'analisando', nota: null, texto: 'Qualidade do áudio: analisando…' };
   if (!a) return { estado: 'nada', nota: null, texto: '' };
+  if (a.semFala) {
+    // Régua 2: trecho só com música ou outros sons (abertura, montagem) não ganha nota errada.
+    return { estado: 'semFala', nota: null, texto: 'Qualidade do áudio: sem nota, porque quase não há fala no começo do vídeo (só música ou outros sons).' };
+  }
   if (a.erro || !Number.isFinite(Number(a.nota))) {
     return { estado: 'erro', nota: null, texto: `Qualidade do áudio: não foi possível analisar. ${a.erro || ''}`.trim() };
   }
@@ -145,6 +149,17 @@ export function descreverAnalise(a, analisando = false) {
   const partes = `fundo sob a voz ${umaCasa(a.fundo)}, eco ${umaCasa(a.eco)}, ruído de fundo ${umaCasa(a.ruido)}`;
   const tempo = Number(a.ms) > 0 ? `; analisado em ${umaCasa(Number(a.ms) / 1000)} s` : '';
   return { estado: 'pronta', nota, texto: `Qualidade do áudio: ${nota}/10 (${partes}${tempo}).` };
+}
+
+/**
+ * Régua da nota feita pelo app (ServicoVoz.VERSAO_ANALISE). Nota guardada com régua antiga (sem "versao", v0.27)
+ * é pedida de novo uma vez: a régua 2 (APK 28) mede só enquanto há fala (falha 4 do teste da v0.27).
+ */
+export const VERSAO_ANALISE = 2;
+
+/** A análise guardada já é da régua atual? (erro conta como "não": o app tenta de novo) */
+export function analiseAtual(a) {
+  return !!a && (a.nota !== undefined || !!a.semFala) && (Number(a.versao) || 1) >= VERSAO_ANALISE;
 }
 
 /** P10: nota igual ou abaixo disso = áudio ruim, a caixa "Aprimorar o áudio" vem marcada. */
@@ -161,6 +176,7 @@ export function rotuloNota(nota) {
 export function textoNotaJanela(an) {
   if (an?.estado === 'pronta') return `Qualidade do áudio: ${an.nota}/10 · ${rotuloNota(an.nota)}`;
   if (an?.estado === 'erro') return 'Qualidade do áudio: não foi possível analisar';
+  if (an?.estado === 'semFala') return 'Qualidade do áudio: sem nota (quase não há fala no começo do vídeo)';
   return 'Qualidade do áudio: analisando…';
 }
 
@@ -380,7 +396,7 @@ export function criarVoz(ctx) {
   function pedirAnaliseDoAtual() {
     const reg = ctx.registro();
     if (!reg || !V.estado || V.analisePedida.has(reg.id)) return;
-    if (V.estado.analises?.[reg.id]?.nota !== undefined) {
+    if (analiseAtual(V.estado.analises?.[reg.id])) {
       V.analisePedida.add(reg.id); // já tem nota guardada no app
       return;
     }
@@ -400,7 +416,7 @@ export function criarVoz(ctx) {
     cartao.hidden = !J.aberta;
     if (!J.aberta) return;
     if (!V.estado) pedirEstado();
-    if (V.estado?.analises?.[reg.id]?.nota === undefined) analisar(reg.id);
+    if (!analiseAtual(V.estado?.analises?.[reg.id])) analisar(reg.id);
     renderJanela();
   }
 
@@ -410,7 +426,7 @@ export function criarVoz(ctx) {
     if (!cartao || !V.janela.aberta || !reg) return;
     const e = V.estado;
     const an = analise(reg.id);
-    const analisando = an.estado !== 'pronta' && an.estado !== 'erro';
+    const analisando = an.estado !== 'pronta' && an.estado !== 'erro' && an.estado !== 'semFala';
     cartao.querySelector('.audio-nota-roda').hidden = !analisando;
     const nota = cartao.querySelector('.audio-nota-texto');
     nota.textContent = textoNotaJanela(an);

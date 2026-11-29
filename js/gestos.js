@@ -3,7 +3,7 @@
 
 const TEMPO_SEGURAR = 500;
 const TOLERANCIA_PX = 10;
-const TOQUE_MAX_MS = 350;
+export const TOQUE_MAX_MS = 350; // toque mais longo que isso não é toque (o segurar da legenda usa o mesmo valor)
 const ARRASTE_MAX_MS = 800;
 
 /**

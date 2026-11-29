@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   tempoDoRelogio, decidirSincronia, textoMinutos, descreverVideo, descreverAnalise, MARGENS, MARGEM_PADRAO,
-  ZONA_MORTA, PULO, CORRECAO_MAX,
+  ZONA_MORTA, PULO, CORRECAO_MAX, analiseAtual,
 } from '../js/voz.js';
 
 test('relógio: tocando, anda com a velocidade; parado ou esperando, fica', () => {
@@ -146,4 +146,16 @@ test('P10: caixa marcada com nota baixa; sem nota segue o "Tratar sozinho"; esco
   assert.equal(decidirAprimorar({ nota: null, vozAuto: false }), false);
   assert.equal(decidirAprimorar({ nota: 2, mexeu: true, marcada: false }), false);
   assert.equal(decidirAprimorar({ nota: 9, mexeu: true, marcada: true }), true);
+});
+
+test('nota do áudio: régua antiga (v0.27, sem versao) é pedida de novo; erro também', () => {
+  assert.equal(analiseAtual({ nota: 3, fundo: 1 }), false);
+  assert.equal(analiseAtual({ nota: 8.5, versao: 2 }), true);
+  assert.equal(analiseAtual({ erro: 'Sem internet', versao: 2 }), false);
+  assert.equal(analiseAtual(null), false);
+  assert.equal(analiseAtual({ erro: 'Quase não há fala', semFala: true, versao: 2 }), true);
+  const d = descreverAnalise({ erro: 'Quase não há fala', semFala: true, versao: 2 });
+  assert.equal(d.estado, 'semFala');
+  assert.equal(d.nota, null);
+  assert.match(textoNotaJanela(d), /sem nota/);
 });

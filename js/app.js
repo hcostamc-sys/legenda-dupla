@@ -20,7 +20,7 @@ import { iniciarI18n, t } from './i18n.js';
 import { criarPlayer, MSG_API } from './player.js';
 import { lerTimedText, infoUrl, faixaSugerida } from './timedtext.js';
 import { urlBusca, misturarFiltros, OPCOES_FILTROS } from './busca.js';
-import { ligarGestos } from './gestos.js';
+import { ligarGestos, TOQUE_MAX_MS } from './gestos.js';
 import { criarVoz } from './voz.js';
 import {
   carregarAjustes, salvarAjustes, salvarVideo, AJUSTES_PADRAO, obterVideo, listarVideos,
@@ -3933,9 +3933,12 @@ function toqueNaCaixa(alvo) {
   if (vizinha && !vizinha.hidden) irParaVizinha(vizinha);
 }
 
-// P07: segurar o dedo na legenda por 1,5 s volta ao início da fala atual (mesmo destino do "repetir",
-// com a folga antes da fala). Não liga o loop nem muda o estado dele; pausado continua pausado.
-const TEMPO_SEGURAR_LEGENDA = 1500;
+// P07: segurar o dedo na legenda volta ao início da fala atual (mesmo destino do "repetir", com a folga antes
+// da fala). Não liga o loop nem muda o estado dele; pausado continua pausado.
+// Pedido do Heric (teste da v0.27): repetir na hora, sem esperar 1,5 s. O tempo é o mínimo que separa o segurar
+// do toque que abre o cartão da palavra: um toque dura menos de TOQUE_MAX_MS (350 ms, js/gestos.js); passou
+// disso com o dedo parado, já não é toque, então repete.
+const TEMPO_SEGURAR_LEGENDA = TOQUE_MAX_MS;
 
 function segurarLegenda() {
   if (!S.player || !S.unidades.length || S.anuncio.ativo) return;
@@ -4864,7 +4867,7 @@ function ligarEventos() {
   ligarGestos($('#caixa-legenda'), {
     arrastar: (dir) => navegarAcao(direcaoDoArraste(dir)),
     toque: (alvo) => toqueNaCaixa(alvo),
-    // P07: segurar a legenda 1,5 s volta ao início da fala atual (com a folga), sem ligar o loop.
+    // P07: segurar a legenda (350 ms) volta ao início da fala atual (com a folga), sem ligar o loop.
     segurar: () => segurarLegenda(),
     tempoSegurar: TEMPO_SEGURAR_LEGENDA,
   });
