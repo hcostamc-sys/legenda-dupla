@@ -1878,3 +1878,20 @@ html[data-troca="volta"]::view-transition-old(root) { animation-name: vt-recua-d
 .avisos-ia { padding-left: 20px; margin: 4px 0 14px; font-size: 14px; line-height: 1.45; color: var(--texto-2); }
 .avisos-ia li { margin: 0 0 6px; }
 .tutorial-ia-abrir { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 48px; text-decoration: none; }
+
+/* P08: "Tempo assistido" em Meus vídeos */
+.cabecalho-meus { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+.cabecalho-meus h2 { margin: 0; }
+.btn-tempo-assistido { gap: 6px; padding: 0 12px; border-radius: 999px; font-size: 14px; }
+.btn-tempo-assistido svg { width: 18px; height: 18px; fill: currentColor; flex: none; }
+.caixa-tempo h2 { margin: 0 0 6px; font-size: 19px; }
+.lista-tempo { margin: 0 0 12px; padding: 0; }
+.lista-tempo > div {
+  display: flex; justify-content: space-between; align-items: baseline; gap: 12px;
+  padding: 10px 2px; border-bottom: 1px solid var(--borda);
+}
+.lista-tempo > div:last-child { border-bottom: 0; }
+.lista-tempo dt { font-weight: 600; }
+.lista-tempo dd { margin: 0; font-variant-numeric: tabular-nums; }
+.lista-tempo .tempo-total dt, .lista-tempo .tempo-total dd { font-size: 18px; }
+.lista-tempo .tempo-total dd { font-weight: 700; }

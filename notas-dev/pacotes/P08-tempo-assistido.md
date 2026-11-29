@@ -1,5 +1,5 @@
 # P08 — "Tempo assistido" (horímetro) em Meus vídeos
-Status: pendente
+Status: testar
 Modelo sugerido: Sonnet
 Depende de: P02
 

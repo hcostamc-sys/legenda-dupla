@@ -9,7 +9,7 @@
 | P06 | Chave do Tradutor com IA: campo, tutorial e estado (parte A) | 4a + pedido de 28/11 | 4 | Sonnet | P01 | testar |
 | P11 | Tradutor da palavra com IA: sentidos em ordem com exemplo (parte B) | 4a | 4 | Opus | P06 | testar |
 | P07 | Várias palavras juntas e segurar a legenda 1,5 s | 4b, 6 (log 5) | 4 | Opus | P11 | testar |
-| P08 | "Tempo assistido" em Meus vídeos | 8 (log 7) | 4 | Sonnet | P02 | pendente |
+| P08 | "Tempo assistido" em Meus vídeos | 8 (log 7) | 4 | Sonnet | P02 | testar |
 | P09 | Análise da qualidade do áudio — parte A, app (APK) | 11a (log 10) | 4 | Opus | P05 | pendente |
 | P10 | Nota do áudio e "Aprimorar o áudio" na janela de idiomas — parte B | 11b (log 10) | 4 | Opus | P09, P06 | pendente |
 

@@ -25,6 +25,7 @@ import { criarVoz } from './voz.js';
 import {
   carregarAjustes, salvarAjustes, salvarVideo, AJUSTES_PADRAO, obterVideo, listarVideos,
   apagarVideo, montarBackup, importarBackup, estaSoNaMemoria, carregarChaveIA, salvarChaveIA, apagarChaveIA,
+  carregarTempoAssistido, somarTempoAssistido, totaisPorPeriodo, formatarTempoAssistido,
 } from './armazenamento.js';
 
 const $ = (sel) => document.querySelector(sel);
@@ -106,6 +107,7 @@ const S = {
   memoriaNav: null,
   alvoNav: null,
   saltoEm: 0,
+  assistido: { pendente: 0, ultimo: 0 }, // P08: ms tocando ainda não gravados; último quadro que contou
   loop: { ligado: false, alvo: null }, // loop da fala atual
   ab: { a: null, b: null }, // trecho A–B (índices das falas)
   marcandoAB: null, // null | 'a' | 'b': na tela de escolha do A–B, o próximo toque marca esse ponto
@@ -1097,6 +1099,7 @@ function mostrarPreparandoVideo(sim) {
 }
 
 function encerrarPlayer() {
+  gravarTempoAssistido();
   voz.desligar();
   $('#video-carregando').hidden = true;
   pararAceleracao();
@@ -2399,6 +2402,7 @@ function aoMudarEstado(st) {
   if (st === 1 && S.yt.estado === 'pegando' && S.yt.faixa) S.player?.pedirLegenda?.(S.yt.faixa);
   if (st === 1 && !S.yt.preparando && !S.yt.fase && !S.anuncio.ativo) avisarHistorico('inicio');
   if (st === 2 || st === 0) avisarHistorico('progresso', true);
+  if (st !== 1 && st !== 3) gravarTempoAssistido(); // P08: pausou ou acabou
   if (st === 2 || st === 0) S.rede.abrindoDesde = 0; // pausado: não espera mais o vídeo começar
   if (st === 1 && !S.ajustouVelInicio && S.pronto) {
     S.ajustouVelInicio = true;
@@ -2840,6 +2844,7 @@ function tique() {
   if (st === 1) logicaRepeticao(t);
   renderLegenda(false);
   const agora = performance.now();
+  contarTempoAssistido(st, agora);
   if (agora - S.ultimoProgresso >= 250) {
     S.ultimoProgresso = agora;
     atualizarProgresso();
@@ -2852,6 +2857,41 @@ function tique() {
     if (!S.anuncio.ativo) avisarHistorico('progresso');
   }
   voz.tique();
+}
+
+// ============================================================ tempo assistido (P08)
+
+/**
+ * Soma na memória o tempo de relógio com o vídeo de fato tocando (sem anúncio, sem a espera da legenda e
+ * sem a janela de idioma). A 2×, 1 min real conta 1 min. Grava a cada 10 s e ao pausar, fechar ou sair.
+ */
+function contarTempoAssistido(st, agora) {
+  const a = S.assistido;
+  const conta = st === 1 && !S.anuncio.ativo && !S.yt.preparando && !S.yt.fase && !document.hidden;
+  if (conta && a.ultimo) a.pendente += Math.min(agora - a.ultimo, 1000); // quadro longo (app travou): no máximo 1 s
+  a.ultimo = conta ? agora : 0;
+  if (a.pendente >= 10000) gravarTempoAssistido(false);
+}
+
+/** Grava o tempo pendente no dia de hoje. `parar` = o vídeo parou (o próximo quadro recomeça a contar do zero). */
+function gravarTempoAssistido(parar = true) {
+  const a = S.assistido;
+  if (parar) a.ultimo = 0;
+  if (a.pendente <= 0) return;
+  somarTempoAssistido(a.pendente / 1000);
+  a.pendente = 0;
+}
+
+function abrirTempoAssistido() {
+  gravarTempoAssistido(false);
+  const r = totaisPorPeriodo(carregarTempoAssistido());
+  for (const k of ['total', 'hoje', 'semana', 'mes', 'ano']) $(`#assistido-${k}`).textContent = formatarTempoAssistido(r[k]);
+  $('#tela-tempo').hidden = false;
+  $('#tempo-fechar').focus();
+}
+
+function fecharTempoAssistido() {
+  $('#tela-tempo').hidden = true;
 }
 
 /** Vai para o início de uma unidade, um pouco antes, dentro do silêncio que a separa da anterior. */
@@ -4382,6 +4422,7 @@ window.ldVoltar = () => {
   if (!$('#dialogo').hidden) { $('#dialogo-cancelar').click(); return 'ok'; }
   if (!$('#tela-tutorial-ia').hidden) { fecharTutorialIA(); return 'ok'; }
   if (!$('#tela-chave-ia').hidden) { fecharJanelaChave(); return 'ok'; }
+  if (!$('#tela-tempo').hidden) { fecharTempoAssistido(); return 'ok'; }
   if (!$('#tela-carregando').hidden) { cancelarCarregando(); return 'ok'; }
   if (!$('#tela-idioma').hidden) { $('#idioma-cancelar').click(); return 'ok'; }
   if (aberto($('#painel-ajustes')) || aberto($('#ajuda'))) { fecharPaineis(); return 'ok'; }
@@ -4583,6 +4624,10 @@ function ligarEventos() {
     receberArquivos(ev.dataTransfer?.files, null);
   });
   $('#btn-exportar').addEventListener('click', exportar);
+  $('#btn-tempo-assistido').addEventListener('click', abrirTempoAssistido); // P08
+  $('#tempo-fechar').addEventListener('click', fecharTempoAssistido);
+  $('#tela-tempo').addEventListener('click', (ev) => { if (ev.target === ev.currentTarget) fecharTempoAssistido(); });
+  $('#tela-tempo').addEventListener('keydown', (ev) => { if (ev.key === 'Escape') fecharTempoAssistido(); });
   $('#btn-importar').addEventListener('click', importar);
   $('#arq-importar').addEventListener('change', (ev) => { aoEscolherBackup(ev.target.files?.[0]); ev.target.value = ''; });
   $('#btn-ajuda').addEventListener('click', () => abrirPainel('#ajuda'));
@@ -4760,6 +4805,7 @@ function ligarEventos() {
       soltarAceleracao(); // saiu do app segurando o dedo no vídeo: volta à velocidade normal
       voz.desligar(); // o laço para: o áudio tratado também (volta ao tocar no app de novo)
       salvarPosicao();
+      gravarTempoAssistido(); // P08
       cancelAnimationFrame(S.raf);
       S.raf = 0;
     } else {
@@ -4768,7 +4814,7 @@ function ligarEventos() {
       if (S.player?.estado() === 1) pedirTelaLigada();
     }
   });
-  window.addEventListener('pagehide', salvarPosicao);
+  window.addEventListener('pagehide', () => { salvarPosicao(); gravarTempoAssistido(); });
 }
 
 async function iniciar() {

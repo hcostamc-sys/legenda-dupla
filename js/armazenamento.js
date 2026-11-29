@@ -294,3 +294,68 @@ export function salvarChaveIA(chave, ok) {
 export function apagarChaveIA() {
   try { localStorage.removeItem(CHAVE_IA); } catch { /* nada */ }
 }
+
+// ---------------------------------------------------------------- tempo assistido (P08)
+// localStorage `ld.tempoAssistido` = { 'AAAA-MM-DD': segundos }, pelo dia do celular. Fica fora de `ld.ajustes`:
+// "Restaurar ajustes padrão" não zera.
+const CHAVE_TEMPO = 'ld.tempoAssistido';
+
+/** 'AAAA-MM-DD' do dia local da data. */
+export function chaveDia(data) {
+  const d2 = (n) => String(n).padStart(2, '0');
+  return `${data.getFullYear()}-${d2(data.getMonth() + 1)}-${d2(data.getDate())}`;
+}
+
+export function carregarTempoAssistido() {
+  try {
+    const d = JSON.parse(localStorage.getItem(CHAVE_TEMPO) || '{}');
+    const dias = {};
+    if (d && typeof d === 'object') {
+      for (const [k, v] of Object.entries(d)) {
+        if (/^\d{4}-\d{2}-\d{2}$/.test(k) && Number.isFinite(v) && v > 0) dias[k] = v;
+      }
+    }
+    return dias;
+  } catch {
+    return {};
+  }
+}
+
+/** Soma segundos ao dia de `quando` (padrão: agora) e grava. */
+export function somarTempoAssistido(segundos, quando = new Date()) {
+  if (!Number.isFinite(segundos) || segundos <= 0) return;
+  const dias = carregarTempoAssistido();
+  const k = chaveDia(quando);
+  dias[k] = Math.round(((dias[k] || 0) + segundos) * 10) / 10;
+  try { localStorage.setItem(CHAVE_TEMPO, JSON.stringify(dias)); } catch { /* nada */ }
+}
+
+/** PURO: total, hoje, semana atual (segunda a domingo), mês atual e ano atual, em segundos. */
+export function totaisPorPeriodo(dias, agora = new Date()) {
+  const hoje = chaveDia(agora);
+  const seg = new Date(agora.getFullYear(), agora.getMonth(), agora.getDate() - ((agora.getDay() + 6) % 7));
+  const dom = new Date(seg.getFullYear(), seg.getMonth(), seg.getDate() + 6);
+  const ini = chaveDia(seg);
+  const fim = chaveDia(dom);
+  const mes = hoje.slice(0, 8); // 'AAAA-MM-'
+  const ano = hoje.slice(0, 5); // 'AAAA-'
+  const r = { total: 0, hoje: 0, semana: 0, mes: 0, ano: 0 };
+  for (const [k, v] of Object.entries(dias || {})) {
+    if (!Number.isFinite(v) || v <= 0) continue;
+    r.total += v;
+    if (k === hoje) r.hoje += v;
+    if (k >= ini && k <= fim) r.semana += v;
+    if (k.startsWith(mes)) r.mes += v;
+    if (k.startsWith(ano)) r.ano += v;
+  }
+  return r;
+}
+
+/** PURO: "2 h 15 min", "3 h", "45 min"; menos de 1 min = "0 min". */
+export function formatarTempoAssistido(segundos) {
+  const min = Math.floor((Number.isFinite(segundos) && segundos > 0 ? segundos : 0) / 60);
+  const h = Math.floor(min / 60);
+  const m = min % 60;
+  if (!h) return `${m} min`;
+  return m ? `${h} h ${m} min` : `${h} h`;
+}

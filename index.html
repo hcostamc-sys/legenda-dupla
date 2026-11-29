@@ -83,7 +83,14 @@
   </section>
 
   <section class="cartao" aria-labelledby="t-continuar">
-    <h2 id="t-continuar"><span class="oculto-no-app">Continuar assistindo</span><span class="so-app">Meus vídeos</span></h2>
+    <div class="cabecalho-meus">
+      <h2 id="t-continuar"><span class="oculto-no-app">Continuar assistindo</span><span class="so-app">Meus vídeos</span></h2>
+      <!-- P08: horímetro (tempo de vídeo tocando por período) -->
+      <button id="btn-tempo-assistido" type="button" class="btn btn-tempo-assistido">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 18a8 8 0 1 1 0-16 8 8 0 0 1 0 16zm.5-13H11v6l5.2 3.2.8-1.3-4.5-2.7z"/></svg>
+        Tempo assistido
+      </button>
+    </div>
     <p id="aviso-memoria" class="msg msg-alerta" hidden>O navegador não deixou salvar. O vídeo funciona, mas não ficará na biblioteca.</p>
     <ul id="lista-biblioteca" class="lista-biblioteca"></ul>
     <p id="biblioteca-vazia" class="msg"><span class="oculto-no-app">Nenhum vídeo ainda. Cole um link e escolha as legendas acima.</span><span class="so-app">Nenhum vídeo ainda. Toque em <b>YouTube</b> e escolha um vídeo para estudar.</span></p>
@@ -646,6 +653,25 @@
       <button id="chave-ia-salvar" type="button" class="btn btn-principal">Salvar e testar</button>
     </div>
     <button id="chave-ia-como" type="button" class="link-ia">Como conseguir a chave</button>
+  </div>
+</div>
+
+<!-- ============================== TEMPO ASSISTIDO (P08) ============================== -->
+<div id="tela-tempo" class="dialogo" hidden role="dialog" aria-modal="true" aria-labelledby="tempo-titulo">
+  <div class="dialogo-caixa caixa-tempo">
+    <h2 id="tempo-titulo">Tempo assistido</h2>
+    <p class="dica">Tempo de vídeo tocando neste celular. Não conta vídeo pausado, carregando nem anúncio.</p>
+    <dl class="lista-tempo">
+      <div class="tempo-total"><dt>Total</dt><dd id="assistido-total">0 min</dd></div>
+      <div><dt>Hoje</dt><dd id="assistido-hoje">0 min</dd></div>
+      <div><dt>Esta semana</dt><dd id="assistido-semana">0 min</dd></div>
+      <div><dt>Este mês</dt><dd id="assistido-mes">0 min</dd></div>
+      <div><dt>Este ano</dt><dd id="assistido-ano">0 min</dd></div>
+    </dl>
+    <p class="dica">A semana vai de segunda a domingo.</p>
+    <div class="dialogo-botoes">
+      <button id="tempo-fechar" type="button" class="btn btn-principal">Fechar</button>
+    </div>
   </div>
 </div>
 
