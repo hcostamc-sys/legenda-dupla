@@ -1,5 +1,5 @@
 # P03 — Falso "tentando reconectar" ao passar falas rápido
-Status: pendente
+Status: em andamento (correção provisória + log no celular; falta o teste do Heric e tirar o log)
 Modelo sugerido: Opus
 Depende de: P02
 

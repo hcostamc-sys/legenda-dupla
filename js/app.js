@@ -83,7 +83,7 @@ const S = {
   // internet: online (último aviso do aparelho), travadoDesde (vídeo querendo tocar e o tempo parado),
   // cutucadas (pedidos do trecho de novo), recarregar (o player deu erro sem internet), reabrir (nem carregou)
   // gracaAte: depois de voltar ao app, um tempo sem aviso (o player retoma e o Android confirma a internet).
-  rede: { online: navigator.onLine !== false, andandoEm: 0, ultimoT: -1, travadoDesde: 0, ultimaCutucada: 0, cutucadas: 0, querTocar: false, recarregar: false, reabrir: null, gracaAte: 0 },
+  rede: { online: navigator.onLine !== false, andandoEm: 0, ultimoT: -1, travadoDesde: 0, ultimaCutucada: 0, cutucadas: 0, querTocar: false, recarregar: false, reabrir: null, gracaAte: 0, aposSalto: false },
   // vídeo aberto
   registro: null,
   unidades: [],
@@ -2538,11 +2538,49 @@ function entradaSuave() {
 const REDE_AVISO_MS = 2500; // carregando por mais que isto: mostra o aviso
 const REDE_CUTUCAR_MS = 8000; // ainda travado: pede o trecho de novo (e a cada 10 s depois disso)
 const REDE_GRACA_MS = 4000; // de volta ao app: tempo sem aviso enquanto o player retoma
+// P03: passar falas rápido por gestos faz o player carregar a cada salto. Antes, o "parado desde" não
+// recomeçava a cada salto e somava o carregamento de vários saltos seguidos: com 2,5 s passando falas, o aviso
+// aparecia com o Wi-Fi perfeito. Agora o tempo parado conta a partir do último salto, e logo depois de um
+// salto o aviso espera mais (o YouTube precisa baixar o trecho novo). Sem internet, o aviso do aparelho
+// (ldRede) continua aparecendo na hora.
+const REDE_AVISO_SALTO_MS = 5000; // parado logo depois de um salto: só mostra o aviso depois disto
+const REDE_SALTO_RECENTE_MS = 1500; // "logo depois de um salto"
 let timerGracaRede = 0;
+
+// ---- LOG TEMPORÁRIO DO P03 (remover depois do teste): decisões do aviso de rede, visível na tela.
+const logRede = [];
+function registrarRede(origem, motivo) {
+  const d = new Date();
+  const hora = d.toTimeString().slice(0, 8) + '.' + String(d.getMilliseconds()).padStart(3, '0');
+  logRede.push(`${hora} ${origem}: ${motivo}`);
+  if (logRede.length > 60) logRede.splice(0, logRede.length - 60);
+  const pre = $('#log-rede-texto');
+  if (pre && !$('#log-rede').hidden) pre.textContent = logRede.join('\n');
+}
+function alternarLogRede() {
+  const painel = $('#log-rede');
+  painel.hidden = !painel.hidden;
+  if (!painel.hidden) $('#log-rede-texto').textContent = logRede.join('\n') || '(vazio)';
+}
+async function copiarLogRede() {
+  const t = logRede.join('\n') || '(vazio)';
+  try {
+    await navigator.clipboard.writeText(t);
+  } catch {
+    const area = document.createElement('textarea');
+    area.value = t;
+    document.body.appendChild(area);
+    area.select();
+    try { document.execCommand('copy'); } catch { /* nada */ }
+    area.remove();
+  }
+  toast('Log copiado. Cole na conversa com o Claude.', 3500);
+}
+// ---- fim do log temporário
 
 function zerarRede() {
   const r = S.rede;
-  Object.assign(r, { andandoEm: 0, ultimoT: -1, travadoDesde: 0, ultimaCutucada: 0, cutucadas: 0, querTocar: false, recarregar: false, reabrir: null });
+  Object.assign(r, { andandoEm: 0, ultimoT: -1, travadoDesde: 0, ultimaCutucada: 0, cutucadas: 0, querTocar: false, recarregar: false, reabrir: null, aposSalto: false });
   atualizarAvisoRede();
 }
 
@@ -2551,7 +2589,7 @@ function atualizarAvisoRede(forcar = false) {
   const r = S.rede;
   const aberto = !!S.registro && !$('#tela-assistir').hidden;
   const agora = performance.now();
-  const travado = !!r.travadoDesde && agora - r.travadoDesde >= REDE_AVISO_MS;
+  const travado = !!r.travadoDesde && agora - r.travadoDesde >= (r.aposSalto ? REDE_AVISO_SALTO_MS : REDE_AVISO_MS);
   // O vídeo está andando: a internet chega, mesmo que o aparelho diga o contrário (rede sem verificação).
   const andando = agora - r.andandoEm < 1500;
   const semInternet = !r.online && !andando;
@@ -2566,7 +2604,14 @@ function atualizarAvisoRede(forcar = false) {
   }
   const mostrar = aberto && (semInternet || travado || r.recarregar || !!r.reabrir || (forcar && semInternet));
   const aviso = $('#aviso-rede');
-  if (!mostrar) { if (!aviso.hidden) aviso.hidden = true; return; }
+  if (!mostrar) {
+    if (!aviso.hidden) { aviso.hidden = true; registrarRede('aviso', 'escondido'); }
+    return;
+  }
+  if (aviso.hidden) {
+    const parado = r.travadoDesde ? `${Math.round(agora - r.travadoDesde)} ms parado${r.aposSalto ? ' após salto' : ''}` : 'sem parada';
+    registrarRede('aviso', `MOSTRADO (online=${r.online}, semInternet=${semInternet}, travado=${travado}, recarregar=${r.recarregar}, reabrir=${!!r.reabrir}, ${parado}, último salto há ${Math.round(agora - S.saltoEm)} ms)`);
+  }
   const titulo = r.online ? 'Internet fraca. Tentando reconectar…' : 'Sem Internet. Tentando reconectar…';
   const texto = r.online
     ? 'Carregando o vídeo. Ele continua sozinho quando a conexão melhorar.'
@@ -2590,6 +2635,7 @@ function conferirRede(st, t) {
     r.ultimoT = t;
     if (r.travadoDesde) {
       if (r.cutucadas) diag(`internet: o vídeo voltou a andar (${Math.round((agora - r.travadoDesde) / 1000)} s parado)`);
+      registrarRede('conferirRede', `andou de novo (st=${st}, ${Math.round(agora - r.travadoDesde)} ms parado)`);
       r.travadoDesde = 0;
       r.cutucadas = 0;
       if (!querTocar || st === 1) r.querTocar = false;
@@ -2598,7 +2644,13 @@ function conferirRede(st, t) {
     atualizarAvisoRede();
     return;
   }
-  if (!r.travadoDesde) r.travadoDesde = agora;
+  // Parado: conta a partir do último salto (passar falas rápido não soma o carregamento de vários saltos).
+  if (!r.travadoDesde || S.saltoEm > r.travadoDesde) {
+    const recomecou = !!r.travadoDesde;
+    r.travadoDesde = agora;
+    r.aposSalto = agora - S.saltoEm < REDE_SALTO_RECENTE_MS;
+    registrarRede('conferirRede', `${recomecou ? 'recomeça a contar (salto novo)' : 'parado'} st=${st} t=${t.toFixed(2)} último salto há ${Math.round(agora - S.saltoEm)} ms`);
+  }
   r.querTocar = true;
   atualizarAvisoRede();
   // Com internet, mas travado: pede o trecho de novo. Depois de 3 tentativas, recarrega o player no mesmo ponto.
@@ -2620,6 +2672,7 @@ function cutucarPlayer() {
   S.rede.ultimaCutucada = performance.now();
   const t = p.tempo();
   diag(`internet: vídeo parado em ${t.toFixed(1)} s, pedindo o trecho de novo`);
+  registrarRede('conferirRede', `cutucou o player em ${t.toFixed(1)} s`);
   try { p.irPara(t, true); } catch { /* nada */ }
   if (S.rede.querTocar) p.tocar();
 }
@@ -2633,6 +2686,7 @@ async function recarregarPlayer() {
   const tocar = S.rede.querTocar || S.tocandoLogico;
   S.rede.recarregar = false;
   S.rede.ultimaCutucada = performance.now();
+  registrarRede('recarregarPlayer', `em ${t.toFixed(1)} s`);
   if (!reg.estudo) { abrirVideo(reg, t, S.origem || 'youtube'); return; } // ainda pegava a legenda: começa de novo
   diag(`internet: recarregando o player em ${t.toFixed(1)} s`);
   $('#erro-player').hidden = true;
@@ -2655,6 +2709,7 @@ async function recarregarPlayer() {
 function recuperarRede() {
   const r = S.rede;
   const reg = S.registro;
+  registrarRede('recuperarRede', `online=${r.online} recarregar=${r.recarregar} querTocar=${r.querTocar}`);
   if (!reg || !r.online) { atualizarAvisoRede(); return; }
   if (r.reabrir && r.reabrir.reg === reg) {
     const { inicio, origem } = r.reabrir;
@@ -2675,6 +2730,7 @@ function recuperarRede() {
 function voltouAoApp() {
   const r = S.rede;
   r.travadoDesde = 0;
+  r.aposSalto = false;
   r.ultimoT = -1;
   r.cutucadas = 0;
   r.gracaAte = performance.now() + REDE_GRACA_MS;
@@ -2686,6 +2742,7 @@ function voltouAoApp() {
 function aoMudarRede(online) {
   const r = S.rede;
   if (r.online === online) return;
+  registrarRede('aoMudarRede', online ? 'online' : 'OFFLINE');
   r.online = online;
   diag(`internet: ${online ? 'voltou' : 'caiu'}`);
   if (!online) {
@@ -2698,9 +2755,9 @@ function aoMudarRede(online) {
   setTimeout(recuperarRede, 800);
 }
 
-window.addEventListener('online', () => aoMudarRede(true));
-window.addEventListener('offline', () => aoMudarRede(false));
-window.ldRede = (v) => aoMudarRede(v === '1' || v === true);
+window.addEventListener('online', () => { registrarRede('página', 'evento online'); aoMudarRede(true); });
+window.addEventListener('offline', () => { registrarRede('página', 'evento offline'); aoMudarRede(false); });
+window.ldRede = (v) => { registrarRede('ldRede', `app mandou ${v}`); aoMudarRede(v === '1' || v === true); };
 
 // ============================================================ histórico do YouTube (app Android 10+)
 // O player embutido não põe o vídeo no histórico da conta. O app avisa o YouTube (com a conta conectada):
@@ -4301,6 +4358,8 @@ function ligarEventos() {
   });
   voz.ligarEventos();
   $('#carregando-diag').addEventListener('click', copiarDiagnostico);
+  $('#btn-log-rede').addEventListener('click', alternarLogRede); // LOG TEMPORÁRIO DO P03
+  $('#log-rede-copiar').addEventListener('click', copiarLogRede); // LOG TEMPORÁRIO DO P03
   $('#btn-pular').addEventListener('click', pularAnuncio);
   $('#carregando-pular').addEventListener('click', pularAnuncio);
   $('#carregando-voltar').addEventListener('click', cancelarCarregando);

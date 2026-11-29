@@ -381,6 +381,12 @@ body.android .tela-ab { padding-top: 0; }
 .aviso-rede-titulo { margin: 4px 0 0; font-size: 16px; font-weight: 700; color: var(--texto); }
 .aviso-rede-texto { margin: 0; font-size: 13px; color: var(--texto-2); max-width: 300px; }
 .toque-nativo .aviso-rede { pointer-events: none !important; }
+/* LOG TEMPORÁRIO DO P03 (remover depois do teste) */
+.btn-log-rede { position: fixed; left: 4px; top: 45%; z-index: 60; padding: 4px 6px; font-size: 11px; color: #fff; background: rgba(0, 0, 0, 0.55); border: 1px solid rgba(255, 255, 255, 0.3); border-radius: 6px; }
+.log-rede { position: fixed; left: 8px; right: 8px; top: 8%; bottom: 8%; z-index: 59; display: flex; flex-direction: column; gap: 6px; padding: 8px; background: rgba(0, 0, 0, 0.9); border-radius: 8px; }
+.log-rede[hidden] { display: none; }
+.btn-log-rede-copiar { align-self: flex-start; padding: 6px 12px; color: #000; background: var(--ambar); border: 0; border-radius: 6px; font-weight: 700; }
+.log-rede-texto { flex: 1; margin: 0; overflow: auto; font-size: 11px; line-height: 1.35; color: #fff; white-space: pre-wrap; word-break: break-word; }
 @media (prefers-reduced-motion: reduce) { .rede-arco-1, .rede-arco-2, .rede-arco-3, .rede-ponto { animation-duration: 3.2s; } }
 
 /* Anúncio do YouTube (app Android) */
