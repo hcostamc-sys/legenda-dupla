@@ -1,4 +1,2 @@
 # HANDOFF
-P09 em andamento (Opus).
-- Feito (etapa 1): `voz/AnaliseAudio.java` (nota 0–10 = fundo sob a voz pelo DeepFilterNet3, eco pelo WPE, ruído de fundo pelo chão de energia; limites calibrados com sinais de teste), ação `vozAnalisar` no `ServicoVoz` (thread própria, baixa só o começo do áudio, guarda em `estado.analises[id]`, `estado.analisando`), MainActivity sem pedir notificação para `vozAnalisar`, versão 27 (build.gradle e VERSAO_APK). Testes Java em `TesteVoz` (`testeAnaliseMedidas`, `testeAnaliseCompleta`), `sinal_teste.py variantes`, `ProvaVoz analise`, passo no voz-ci.yml.
-- Falta: página (`js/voz.js`: pedir a análise com APK ≥ 27 e mostrar "Qualidade do áudio: N/10" em `#voz-video`; `js/app.js`: ctx.analisar), teste node, `CACHE` em sw.js, MAPA, status, push na main e conferir o build.
+Nada em andamento. P06, P11, P07, P08 e P09 em "testar" (o Heric testa no celular depois e reporta falhas). Próximo pela tabela: P10.

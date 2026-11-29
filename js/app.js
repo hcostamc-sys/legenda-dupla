@@ -144,6 +144,7 @@ const S = {
 const PARAMS_VOZ = new URLSearchParams(location.search);
 const voz = criarVoz({
   disponivel: () => (ANDROID && APK >= 24 && !!window.LDNativo) || (MOCK && PARAMS_VOZ.get('mockVoz') === '1'),
+  podeAnalisar: () => ANDROID && APK >= 27 && !!window.LDNativo, // P09: nota da qualidade do áudio
   ajustes: () => S.ajustes,
   salvar: () => salvar(),
   player: () => S.player,

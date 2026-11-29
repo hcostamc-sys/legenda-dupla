@@ -1,5 +1,5 @@
 # P09 — Análise da qualidade do áudio (parte A: app nativo)
-Status: pendente
+Status: testar
 Modelo sugerido: Opus
 Depende de: P05
 
@@ -47,3 +47,9 @@ O app passa a calcular, em poucos segundos, uma nota da qualidade do áudio de u
 
 ## Ao terminar
 Seguir a regra 9 do CLAUDE.md. Gera APK novo.
+
+## Como ficou (29/11/2026)
+- Não havia análise prévia: o tratamento sempre aplicava tudo. Criada em `voz/AnaliseAudio.java`.
+- Trecho: 20 s a 20% do vídeo (no máximo a 45 s). O app baixa só o começo do áudio até o fim do trecho (~1 MB num vídeo comum); vídeo já tratado usa o áudio que está no celular.
+- Três medidas (passando o trecho pela mesma limpeza do tratamento): fundo sob a voz (o que o DeepFilterNet3 tira enquanto há fala), eco (o que o WPE tira) e ruído de fundo (fala × os 10% de quadros mais baixos). Nota = média ponderada (0,45/0,25/0,30), no máximo 3 pontos acima da pior medida.
+- Calibração inicial com sinais de teste (fala sintetizada, 20 s, ~5 s de conta num PC com 2 núcleos): limpa 10; música 15 dB abaixo 5,9; eco 4,1; ruído 5 dB abaixo 3,6; eco + ruído 3,3; música 5 dB acima 0,1. Ajustar `LIMITES` com as notas dos vídeos reais (a linha mostra as três medidas e o tempo gasto).

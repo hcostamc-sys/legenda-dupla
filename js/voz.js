@@ -129,6 +129,24 @@ export function descreverVideo(v, geral = {}) {
 
 const MB = (b) => Math.round((Number(b) || 0) / 1e6);
 
+const umaCasa = (x) => (Math.round((Number(x) || 0) * 10) / 10).toLocaleString('pt-BR');
+
+/**
+ * P09: a nota da qualidade do áudio (estado.analises[id] do app) para mostrar.
+ * Devolve { estado: 'nada' | 'analisando' | 'pronta' | 'erro', nota (0–10, inteira, ou null), texto }.
+ */
+export function descreverAnalise(a, analisando = false) {
+  if (analisando) return { estado: 'analisando', nota: null, texto: 'Qualidade do áudio: analisando…' };
+  if (!a) return { estado: 'nada', nota: null, texto: '' };
+  if (a.erro || !Number.isFinite(Number(a.nota))) {
+    return { estado: 'erro', nota: null, texto: `Qualidade do áudio: não foi possível analisar. ${a.erro || ''}`.trim() };
+  }
+  const nota = Math.max(0, Math.min(10, Math.round(Number(a.nota))));
+  const partes = `fundo sob a voz ${umaCasa(a.fundo)}, eco ${umaCasa(a.eco)}, ruído de fundo ${umaCasa(a.ruido)}`;
+  const tempo = Number(a.ms) > 0 ? `; analisado em ${umaCasa(Number(a.ms) / 1000)} s` : '';
+  return { estado: 'pronta', nota, texto: `Qualidade do áudio: ${nota}/10 (${partes}${tempo}).` };
+}
+
 // ---------------------------------------------------------------------------------------------- controle (DOM)
 
 /**
@@ -137,7 +155,8 @@ const MB = (b) => Math.round((Number(b) || 0) / 1e6);
  *   ajustes(): objeto dos ajustes (vozMargem, vozAuto); salvar(): grava os ajustes;
  *   player(), registro(), salvarRegistro(reg), anuncio(), carregando(): o vídeo está na espera da legenda;
  *   velocidade(): velocidade confirmada do vídeo; mandar(msg): para o app; toast(msg, ms); dialogo(op);
- *   naTelaDoVideo(); urlArquivo(id, arquivo): endereço do áudio tratado; diag(texto)
+ *   naTelaDoVideo(); urlArquivo(id, arquivo): endereço do áudio tratado; diag(texto);
+ *   podeAnalisar(): o app sabe dar a nota da qualidade do áudio (APK 27+, P09)
  * }
  */
 export function criarVoz(ctx) {
@@ -155,6 +174,7 @@ export function criarVoz(ctx) {
     anterior: {}, // estado anterior de cada vídeo (para avisar quando fica pronto)
     mudoEm: 0,
     falhouEm: '', // arquivo que já falhou (para não repetir o aviso)
+    analisePedida: new Set(), // P09: vídeos cuja nota já foi pedida ao app nesta sessão
   };
 
   function elementoAudio() {
@@ -234,8 +254,10 @@ export function criarVoz(ctx) {
         p.silenciar?.(false);
       }
       pedirAuto();
+      pedirAnaliseDoAtual();
       return;
     }
+    pedirAnaliseDoAtual();
     const reg = ctx.registro();
     const v = videoAtual();
     const a = elementoAudio();
@@ -304,6 +326,37 @@ export function criarVoz(ctx) {
     if (V.estado.modelo?.estado !== 'pronto') return;
     V.autoPedido.add(reg.id);
     ctx.mandar({ acao: 'vozTratar', id: reg.id, titulo: reg.titulo || '', margem: margem(), limpeza: limpeza() });
+  }
+
+  // ------------------------------------------------------------------------------ P09: nota do áudio
+
+  /**
+   * Pede ao app a nota da qualidade do áudio do vídeo id (uma vez por sessão; refazer: de novo).
+   * O app responde pelo estado (estado.analises[id], estado.analisando). Devolve false se o app não sabe.
+   */
+  function analisar(id, refazer = false) {
+    if (!id || !ctx.podeAnalisar?.()) return false;
+    if (!refazer && V.analisePedida.has(id)) return true;
+    V.analisePedida.add(id);
+    ctx.mandar({ acao: 'vozAnalisar', id, refazer: !!refazer });
+    return true;
+  }
+
+  /** A nota do vídeo id, como descreverAnalise ({ estado, nota, texto }). */
+  function analise(id) {
+    const e = V.estado;
+    return descreverAnalise(e?.analises?.[id] || null, !!id && e?.analisando === id);
+  }
+
+  /** Pede a nota do vídeo aberto, assim que o estado do app chegou. */
+  function pedirAnaliseDoAtual() {
+    const reg = ctx.registro();
+    if (!reg || !V.estado || V.analisePedida.has(reg.id)) return;
+    if (V.estado.analises?.[reg.id]?.nota !== undefined) {
+      V.analisePedida.add(reg.id); // já tem nota guardada no app
+      return;
+    }
+    analisar(reg.id);
   }
 
   function margem() {
@@ -393,6 +446,12 @@ export function criarVoz(ctx) {
           : 'O app separa a voz do fundo e limpa a voz no celular. Leva mais ou menos o tempo do vídeo; dá para sair dele ou assistir outro enquanto isso (o andamento fica nas notificações).';
       } else {
         txt.textContent = d.texto;
+      }
+      const q = $('#voz-qualidade');
+      if (q) {
+        const an = ctx.podeAnalisar?.() ? analise(reg.id) : { texto: '' };
+        q.textContent = an.texto;
+        q.hidden = !an.texto;
       }
       const antigo = d.estado === 'pronto' && !v?.limpa && !v?.mixando; // tratado na versão 24, sem a limpeza
       $('#voz-tratar').hidden = !(d.estado === 'nada' || d.estado === 'erro' || antigo);
@@ -607,7 +666,7 @@ export function criarVoz(ctx) {
   }
 
   return {
-    tique, aoRelogio, aoEstado, pedirEstado, renderAjustes, ligarEventos, selo, desligar,
+    tique, aoRelogio, aoEstado, pedirEstado, renderAjustes, ligarEventos, selo, desligar, analisar, analise,
     aoApagarVideo: (id) => ctx.mandar({ acao: 'vozApagar', id }),
     estado: () => V.estado,
     tocandoTratado: () => !!V.src && V.mutei,

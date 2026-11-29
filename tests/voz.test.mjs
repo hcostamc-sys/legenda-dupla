@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  tempoDoRelogio, decidirSincronia, textoMinutos, descreverVideo, MARGENS, MARGEM_PADRAO,
+  tempoDoRelogio, decidirSincronia, textoMinutos, descreverVideo, descreverAnalise, MARGENS, MARGEM_PADRAO,
   ZONA_MORTA, PULO, CORRECAO_MAX,
 } from '../js/voz.js';
 
@@ -98,4 +98,19 @@ test('descrição do estado de um vídeo', () => {
   assert.match(descreverVideo({ estado: 'fila' }, { modelo: { estado: 'baixando' } }).texto, /modelo/);
   assert.equal(descreverVideo({ estado: 'erro', erro: 'Sem internet.' }).texto, 'Sem internet.');
   assert.ok(MARGENS.some((m) => m.db === MARGEM_PADRAO));
+});
+
+test('P09: texto da nota da qualidade do áudio', () => {
+  assert.deepEqual(descreverAnalise(null), { estado: 'nada', nota: null, texto: '' });
+  assert.equal(descreverAnalise(null, true).estado, 'analisando');
+  assert.equal(descreverAnalise({ nota: 9 }, true).texto, 'Qualidade do áudio: analisando…');
+  const p = descreverAnalise({ nota: 6.6, fundo: 7.6, eco: 4.7, ruido: 4.2, ms: 8400 });
+  assert.equal(p.estado, 'pronta');
+  assert.equal(p.nota, 7);
+  assert.equal(p.texto, 'Qualidade do áudio: 7/10 (fundo sob a voz 7,6, eco 4,7, ruído de fundo 4,2; analisado em 8,4 s).');
+  const e = descreverAnalise({ erro: 'Sem internet: não deu para analisar o áudio.' });
+  assert.equal(e.estado, 'erro');
+  assert.equal(e.texto, 'Qualidade do áudio: não foi possível analisar. Sem internet: não deu para analisar o áudio.');
+  assert.equal(descreverAnalise({ nota: 12 }).nota, 10);
+  assert.equal(descreverAnalise({}).estado, 'erro');
 });
