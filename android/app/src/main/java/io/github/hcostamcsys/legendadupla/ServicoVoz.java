@@ -9,6 +9,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ServiceInfo;
 import android.graphics.drawable.Icon;
+import android.net.wifi.WifiManager;
 import android.os.Build;
 import android.os.IBinder;
 import android.os.PowerManager;
@@ -29,12 +30,15 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.nio.channels.FileChannel;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -83,6 +87,8 @@ public class ServicoVoz extends Service {
             + "2ef0d757d3e226d0da85fb8c71514f464fcabdd0/htdemucs_ft_vocals.onnx";
     static final long BYTES_MODELO = 316446953L;
     static final String SHA_MODELO = "8c5d5e2da1f27050240bb80236673307ee3b40d4b064066d9350f4d64bfd544d";
+    /** P05: o modelo vem em partes, por várias conexões ao mesmo tempo (uma conexão só era lenta). */
+    static final int CONEXOES = 4;
 
     static final int TAXA = 44100;
     static final int THREADS = 4;
@@ -544,7 +550,7 @@ public class ServicoVoz extends Service {
                     }
                     if (!precisaModelo && proximo == null && fila.length() > 0 && !"pronto".equals(em)) {
                         // O modelo falhou ou foi cancelado: os vídeos da fila não têm como seguir.
-                        String erro = "ausente".equals(em) ? "O modelo de voz não foi baixado." : m.optString("erro", "O modelo de voz não foi baixado.");
+                        String erro = "ausente".equals(em) ? "O modelo de tratamento do áudio não foi baixado." : m.optString("erro", "O modelo de tratamento do áudio não foi baixado.");
                         for (int i = 0; i < fila.length(); i++) {
                             JSONObject v = video(fila.getString(i));
                             if (v != null) {
@@ -569,7 +575,7 @@ public class ServicoVoz extends Service {
                     try {
                         modelo = new ModeloOnnx(arquivoModelo(this).getAbsolutePath(), THREADS);
                     } catch (Throwable t) {
-                        falharVideo(proximo, "Não consegui abrir o modelo de voz. Apague o modelo nos Ajustes e baixe de novo.",
+                        falharVideo(proximo, "Não consegui abrir o modelo de tratamento do áudio. Apague o modelo nos Ajustes e baixe de novo.",
                                 t.getClass().getSimpleName() + ": " + t.getMessage());
                         continue;
                     }
@@ -1110,6 +1116,26 @@ public class ServicoVoz extends Service {
         File parte = new File(p, destino.getName() + ".part");
         String erro = null, detalhe = null;
         boolean cancelado = false;
+        WifiManager.WifiLock travaWifi = null;
+        diagServidor = "";
+        diagModo = "";
+        diagUltimoErro = "";
+        diagErros = 0;
+        diagInicio = 0;
+        diagRetomouDe = 0;
+        try {
+            // Wi‑Fi em alto desempenho durante o download (com a tela apagada, o Android economiza o Wi‑Fi).
+            WifiManager wm = (WifiManager) getApplicationContext().getSystemService(WIFI_SERVICE);
+            if (wm != null) {
+                //noinspection deprecation
+                travaWifi = wm.createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "LegendaDupla:modelo");
+                travaWifi.setReferenceCounted(false);
+                travaWifi.acquire();
+            }
+        } catch (Exception e) {
+            travaWifi = null;
+        }
+        diagWifi = travaWifi != null && travaWifi.isHeld();
         try {
             if (!p.exists() && !p.mkdirs()) throw new ObterAudio.Aviso("Não consegui criar a pasta do modelo no celular.", null);
             synchronized (TRAVA) {
@@ -1122,11 +1148,13 @@ public class ServicoVoz extends Service {
             if (p.getUsableSpace() < BYTES_MODELO - parte.length() + 200_000_000L) throw new ObterAudio.Aviso(MSG_ESPACO, null);
             for (int tentativa = 1; ; tentativa++) {
                 try {
-                    baixarArquivo(URL_MODELO, parte, BYTES_MODELO);
+                    baixarEmPartes(URL_MODELO, parte, BYTES_MODELO);
                     break;
                 } catch (ObterAudio.Parado | ObterAudio.Aviso x) {
                     throw x;
                 } catch (IOException x) {
+                    diagErros++;
+                    diagUltimoErro = x.getClass().getSimpleName() + ": " + x.getMessage();
                     if (tentativa >= 6) throw x;
                     long fim = SystemClock.elapsedRealtime() + Math.min(30000L, 3000L * tentativa);
                     while (SystemClock.elapsedRealtime() < fim) {
@@ -1155,12 +1183,17 @@ public class ServicoVoz extends Service {
                     : "Não consegui terminar o download do modelo. Toque em Tentar de novo: ele continua de onde parou.";
             detalhe = x.getClass().getSimpleName() + ": " + x.getMessage();
         }
+        if (travaWifi != null && travaWifi.isHeld()) travaWifi.release();
         synchronized (TRAVA) {
             try {
                 JSONObject m = estado.getJSONObject("modelo");
+                m.remove("velocidade");
+                m.put("diag", textoDiag(-1));
                 if (cancelado && cancelarModelo) {
                     //noinspection ResultOfMethodCallIgnored
                     parte.delete();
+                    for (int i = 0; i < CONEXOES; i++) //noinspection ResultOfMethodCallIgnored
+                        new File(p, parte.getName() + "." + i).delete();
                     m.put("estado", "ausente");
                     m.remove("feitos");
                 } else if (cancelado) {
@@ -1236,6 +1269,240 @@ public class ServicoVoz extends Service {
         }
     }
 
+    // ------------------------------------------------------------------ download em partes (P05)
+
+    /** Diagnóstico provisório do download (P05): aparece no cartão do modelo, com botão de copiar. */
+    private volatile String diagServidor = "", diagModo = "", diagUltimoErro = "";
+    private volatile boolean diagWifi;
+    private volatile int diagErros;
+    private volatile long diagRetomouDe, diagInicio, diagBytesInicio;
+
+    /** Servidor não aceitou pedir só um pedaço do arquivo: volta para uma conexão só. */
+    private static final class SemPartes extends IOException {
+        SemPartes(String m) {
+            super(m);
+        }
+    }
+
+    /**
+     * Baixa o arquivo em CONEXOES pedaços ao mesmo tempo (pedido Range), cada um no seu arquivo
+     * (parte.0, parte.1…), e junta tudo em "parte" no fim. Cada pedaço continua de onde parou.
+     * Se o servidor não aceitar pedaços, cai no download antigo de uma conexão só.
+     */
+    private void baixarEmPartes(String endereco, File parte, long bytes) throws IOException {
+        if (cancelarModelo || parar) throw new ObterAudio.Parado();
+        File p = parte.getParentFile();
+        int n = CONEXOES;
+        File[] seg = new File[n];
+        long[] ini = new long[n], tam = new long[n];
+        long fatia = (bytes + n - 1) / n;
+        boolean algumSeg = false;
+        for (int i = 0; i < n; i++) {
+            ini[i] = i * fatia;
+            tam[i] = Math.max(0, Math.min(fatia, bytes - ini[i]));
+            seg[i] = new File(p, parte.getName() + "." + i);
+            algumSeg |= seg[i].exists();
+        }
+        if (parte.exists() && parte.length() == bytes && !algumSeg) {
+            diagModo = "já estava baixado";
+            return;
+        }
+        if (parte.exists() && algumSeg) {
+            // Junção interrompida no meio (raro): recomeça do zero para não juntar errado.
+            //noinspection ResultOfMethodCallIgnored
+            parte.delete();
+            for (File f : seg) //noinspection ResultOfMethodCallIgnored
+                f.delete();
+        } else if (parte.exists()) {
+            // Download antigo de uma conexão só: o começo vira o 1º pedaço.
+            if (!parte.renameTo(seg[0])) throw new IOException("não consegui reaproveitar o download anterior");
+            if (seg[0].length() > tam[0]) {
+                try (java.io.RandomAccessFile r = new java.io.RandomAccessFile(seg[0], "rw")) {
+                    r.setLength(tam[0]);
+                }
+            }
+        }
+        for (int i = 0; i < n; i++) {
+            if (seg[i].length() > tam[i]) //noinspection ResultOfMethodCallIgnored
+                seg[i].delete();
+        }
+        long ja = 0;
+        for (File f : seg) ja += f.length();
+        final AtomicLong feitos = new AtomicLong(ja);
+        diagRetomouDe = ja;
+        diagInicio = SystemClock.elapsedRealtime();
+        diagBytesInicio = ja;
+        diagModo = n + " conexões";
+        final AtomicBoolean abortar = new AtomicBoolean(false);
+        final IOException[] falha = new IOException[1];
+        Thread[] ts = new Thread[n];
+        for (int i = 0; i < n; i++) {
+            if (seg[i].length() >= tam[i]) continue;
+            final int k = i;
+            ts[i] = new Thread(() -> {
+                try {
+                    baixarPedacoComTentativas(endereco, seg[k], ini[k], tam[k], feitos, abortar);
+                } catch (IOException x) {
+                    synchronized (falha) {
+                        if (falha[0] == null && !abortar.get()) falha[0] = x;
+                    }
+                    abortar.set(true); // os outros pedaços param; a próxima tentativa continua de onde parou
+                }
+            }, "voz-modelo-" + i);
+            ts[i].start();
+        }
+        // Acompanha: progresso e velocidade na página e na notificação (as conexões não esperam por isso).
+        long[] tempos = new long[12], quantos = new long[12];
+        int amostras = 0;
+        while (true) {
+            boolean vivo = false;
+            for (Thread t : ts) if (t != null && t.isAlive()) vivo = true;
+            if (!vivo) break;
+            if (cancelarModelo || parar) abortar.set(true);
+            SystemClock.sleep(500);
+            long agora = SystemClock.elapsedRealtime(), f = feitos.get();
+            int j = amostras % tempos.length;
+            tempos[j] = agora;
+            quantos[j] = f;
+            amostras++;
+            int velha = amostras >= tempos.length ? amostras % tempos.length : 0;
+            long dt = agora - tempos[velha];
+            long vel = dt > 0 ? (f - quantos[velha]) * 1000 / dt : 0;
+            progressoModelo(f, vel);
+        }
+        for (Thread t : ts) {
+            if (t == null) continue;
+            try {
+                t.join();
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        }
+        if (falha[0] instanceof SemPartes) {
+            // Uma conexão só, como antes: o 1º pedaço é o começo do arquivo.
+            diagModo = "1 conexão (servidor recusou pedaços: " + falha[0].getMessage() + ")";
+            for (int i = 1; i < n; i++) //noinspection ResultOfMethodCallIgnored
+                seg[i].delete();
+            if (seg[0].exists() && !seg[0].renameTo(parte)) throw new IOException("não consegui reaproveitar o download");
+            baixarArquivo(endereco, parte, bytes);
+            return;
+        }
+        if (falha[0] != null) throw falha[0];
+        if (cancelarModelo || parar) throw new ObterAudio.Parado();
+        for (int i = 0; i < n; i++) {
+            if (seg[i].length() != tam[i]) throw new IOException("pedaço " + i + " incompleto (" + seg[i].length() + " de " + tam[i] + ")");
+        }
+        // Junta os pedaços em "parte", apagando cada um logo depois (pouco espaço extra no celular).
+        synchronized (TRAVA) {
+            try {
+                estado.getJSONObject("modelo").put("estado", "verificando");
+            } catch (Exception e) {
+                // nada
+            }
+        }
+        avisar(this);
+        //noinspection ResultOfMethodCallIgnored
+        parte.delete();
+        for (int i = 0; i < n; i++) {
+            try (FileChannel out = new FileOutputStream(parte, true).getChannel();
+                 FileChannel in = new FileInputStream(seg[i]).getChannel()) {
+                long pos = 0, total = in.size();
+                while (pos < total) pos += in.transferTo(pos, total - pos, out);
+            }
+            //noinspection ResultOfMethodCallIgnored
+            seg[i].delete();
+        }
+        if (parte.length() != bytes) throw new IOException("junção incompleta (" + parte.length() + " de " + bytes + ")");
+    }
+
+    private void baixarPedacoComTentativas(String endereco, File f, long inicio, long tamanho, AtomicLong feitos,
+                                           AtomicBoolean abortar) throws IOException {
+        for (int t = 1; ; t++) {
+            try {
+                baixarPedaco(endereco, f, inicio, tamanho, feitos, abortar);
+                return;
+            } catch (ObterAudio.Parado | ObterAudio.Aviso | SemPartes x) {
+                throw x;
+            } catch (IOException x) {
+                diagErros++;
+                diagUltimoErro = x.getClass().getSimpleName() + ": " + x.getMessage();
+                if (t >= 4) throw x;
+                long fim = SystemClock.elapsedRealtime() + 2000L * t;
+                while (SystemClock.elapsedRealtime() < fim) {
+                    if (cancelarModelo || parar || abortar.get()) throw new ObterAudio.Parado();
+                    SystemClock.sleep(250);
+                }
+            }
+        }
+    }
+
+    private void baixarPedaco(String endereco, File f, long inicio, long tamanho, AtomicLong feitos,
+                              AtomicBoolean abortar) throws IOException {
+        long ja = f.length();
+        if (ja >= tamanho) return;
+        long de = inicio + ja, ate = inicio + tamanho - 1;
+        HttpURLConnection c = null;
+        try {
+            c = (HttpURLConnection) new URL(endereco).openConnection();
+            c.setInstanceFollowRedirects(true);
+            c.setConnectTimeout(20000);
+            c.setReadTimeout(30000);
+            c.setRequestProperty("Accept-Encoding", "identity");
+            c.setRequestProperty("User-Agent", "LegendaDupla-Android");
+            c.setRequestProperty("Range", "bytes=" + de + "-" + ate);
+            int st = c.getResponseCode();
+            String host = c.getURL().getHost();
+            if (host != null) diagServidor = host;
+            if (st == 200) throw new SemPartes("respondeu 200");
+            if (st == 416) {
+                //noinspection ResultOfMethodCallIgnored
+                f.delete();
+                throw new IOException("pedaço recusado (416); recomeça");
+            }
+            if (st != 206) throw new ObterAudio.Aviso("O servidor do modelo respondeu " + st + ". Tente mais tarde.", null);
+            String cr = c.getHeaderField("Content-Range");
+            if (cr == null || !cr.trim().startsWith("bytes " + de + "-")) throw new SemPartes("pedaço diferente do pedido: " + cr);
+            long escritos = ja;
+            try (InputStream in = c.getInputStream(); OutputStream out = new FileOutputStream(f, true)) {
+                byte[] buf = new byte[65536];
+                int lidos;
+                while ((lidos = in.read(buf)) > 0) {
+                    if (cancelarModelo || parar || abortar.get()) throw new ObterAudio.Parado();
+                    if (escritos + lidos > tamanho) throw new IOException("o pedaço veio maior que o esperado");
+                    out.write(buf, 0, lidos);
+                    escritos += lidos;
+                    feitos.addAndGet(lidos);
+                }
+            }
+            if (f.length() != tamanho) throw new IOException("pedaço incompleto (" + f.length() + " de " + tamanho + ")");
+        } finally {
+            if (c != null) c.disconnect();
+        }
+    }
+
+    /** Texto do diagnóstico provisório (P05). vel: bytes/s agora (-1: terminou). */
+    private String textoDiag(long vel) {
+        long dt = SystemClock.elapsedRealtime() - diagInicio;
+        long media = 0;
+        try {
+            long f = estado.getJSONObject("modelo").optLong("feitos", 0);
+            media = dt > 0 ? (f - diagBytesInicio) * 1000 / dt : 0;
+        } catch (Exception e) {
+            // nada
+        }
+        StringBuilder b = new StringBuilder();
+        b.append("Modo: ").append(diagModo.isEmpty() ? "?" : diagModo);
+        b.append(" · servidor: ").append(diagServidor.isEmpty() ? "?" : diagServidor);
+        if (vel >= 0) b.append(" · agora: ").append(String.format(Locale.ROOT, "%.1f", vel / 1e6)).append(" MB/s");
+        if (diagInicio > 0) b.append(" · média: ").append(String.format(Locale.ROOT, "%.1f", media / 1e6)).append(" MB/s em ").append(dt / 1000).append(" s");
+        b.append(" · retomou de: ").append(diagRetomouDe / 1_000_000).append(" MB");
+        b.append(" · bloco: 64 KB · Wi‑Fi em alto desempenho: ").append(diagWifi ? "sim" : "não");
+        b.append(" · falhas de conexão: ").append(diagErros);
+        if (!diagUltimoErro.isEmpty()) b.append(" (última: ").append(diagUltimoErro).append(")");
+        b.append(" · Android ").append(Build.VERSION.SDK_INT);
+        return b.toString();
+    }
+
     private static String sha256(File f) throws Exception {
         MessageDigest md = MessageDigest.getInstance("SHA-256");
         try (InputStream in = new FileInputStream(f)) {
@@ -1301,12 +1568,20 @@ public class ServicoVoz extends Service {
     }
 
     private void progressoModelo(long feitos) {
+        progressoModelo(feitos, -1);
+    }
+
+    /** vel: bytes por segundo nos últimos segundos (-1: não sabe). */
+    private void progressoModelo(long feitos, long vel) {
         long t = SystemClock.elapsedRealtime();
         if (t - ultimoAviso < 700) return;
         ultimoAviso = t;
         synchronized (TRAVA) {
             try {
-                estado.getJSONObject("modelo").put("feitos", feitos);
+                JSONObject m = estado.getJSONObject("modelo");
+                m.put("feitos", feitos);
+                if (vel >= 0) m.put("velocidade", vel);
+                m.put("diag", textoDiag(vel));
             } catch (Exception e) {
                 // nada
             }
@@ -1325,7 +1600,8 @@ public class ServicoVoz extends Service {
 
     private void criarCanal() {
         NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
-        if (nm == null || nm.getNotificationChannel(CANAL) != null) return;
+        if (nm == null) return;
+        // Criar de novo só atualiza o nome do canal (P05: "Tratamento do áudio"), sem mexer no resto.
         nm.createNotificationChannel(new NotificationChannel(CANAL, getString(R.string.canal_voz),
                 NotificationManager.IMPORTANCE_LOW));
     }

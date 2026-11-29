@@ -1,5 +1,5 @@
 # P05 — Download lento do modelo de tratamento do áudio
-Status: pendente
+Status: testar
 Modelo sugerido: Opus
 Depende de: P01
 
@@ -49,3 +49,11 @@ Fase 2 — corrigir a causa confirmada, mantendo: retomada após queda, conferê
 
 ## Ao terminar
 Seguir a regra 9 do CLAUDE.md. Gera APK novo (mexe em `android/`).
+
+## O que foi feito (29/11/2026, app v26)
+- Fases 1 e 2 juntas num APK só, para poupar uma ida e volta: o código já tinha bloco de 64 KB, aviso à página a cada 0,7 s, serviço em primeiro plano e WakeLock (hipóteses 1 e 2 descartadas pela leitura). Ficaram as hipóteses 3 e 4, corrigidas ao mesmo tempo:
+  - WifiLock `WIFI_MODE_FULL_HIGH_PERF` durante o download (hipótese 3);
+  - download em 4 pedaços paralelos com Range, cada um retomável (hipótese 4). Servidor que não aceita Range → volta sozinho para uma conexão.
+- Diagnóstico provisório no cartão do modelo (`#voz-modelo-diag` + botão `#voz-copiar-modelo`): modo, servidor final, MB/s agora e média, retomada, Wi‑Fi travado, falhas. A velocidade em MB/s no texto "Baixando…" fica.
+- Textos nativos renomeados para "tratamento do áudio" (canal de notificação, baixando, falhou; en/es/fr/pt) e duas mensagens do Java.
+- Não deu para medir aqui: a rede do ambiente do Claude não alcança o Hugging Face.
