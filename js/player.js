@@ -196,7 +196,7 @@ export class PlayerYouTube extends Emissor {
     this.iframe = iframe;
     this._base = inicio;
     this._marca = performance.now();
-    this._aguardaInicio = inicio >= 2 ? { alvo: inicio, desde: 0 } : null;
+    this._aguardaInicio = inicio >= 2 ? { alvo: inicio, desde: 0, exato: Math.max(0, Number(inicioSeg) || 0) } : null;
     return new Promise((resolve) => {
       this.yt = new window.YT.Player(iframe, {
         events: {
@@ -260,7 +260,9 @@ export class PlayerYouTube extends Emissor {
       // valer o que ele informa.
       const ag = this._aguardaInicio;
       const agora = performance.now();
-      if (atual >= ag.alvo - 1.5) {
+      // P02: ao ir para o ponto salvo, o player às vezes informa a duração (o fim do vídeo) como tempo atual;
+      // leitura muito além do ponto salvo também é falsa e conta como "ainda não chegou".
+      if (atual >= ag.alvo - 1.5 && atual <= ag.alvo + 3) {
         if (this._estado === 1) {
           if (ag.visto == null) ag.visto = atual;
           else if (atual > ag.visto + 0.05) { this._aguardaInicio = null; this.revelar(); }
@@ -289,6 +291,11 @@ export class PlayerYouTube extends Emissor {
       this._marca = performance.now();
     }
     return atual;
+  }
+
+  /** Ponto salvo (exato, em s) enquanto o player ainda não chegou nele; senão null. */
+  pontoAguardado() {
+    return this._aguardaInicio ? this._aguardaInicio.exato : null;
   }
 
   _seekAtivo() {

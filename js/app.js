@@ -1016,9 +1016,14 @@ async function abrirVideo(reg, inicio, origem = 'youtube') {
   esconderParaEntrada(false);
   document.body.classList.remove('gestos-ativos');
   atualizarBotaoPlay();
-  $('#barra-progresso').value = 0;
+  // P02: a barra já nasce no ponto salvo. Enquanto o player não informa a duração, vale a guardada na
+  // última vez (ou o fim da última fala); antes, a barra ficava com o máximo antigo e ia ao fim.
+  S.durProvisoria = Number(reg.duracao) || S.unidades[S.unidades.length - 1]?.e || 0;
+  const barraIni = $('#barra-progresso');
+  barraIni.max = String(Math.max(S.durProvisoria, inicio, 1));
+  barraIni.value = String(inicio);
   $('#tempo-atual').textContent = formatarTempo(inicio);
-  $('#tempo-total').textContent = '0:00';
+  $('#tempo-total').textContent = S.durProvisoria > 0 ? formatarTempo(S.durProvisoria) : '0:00';
 
   mostrarTelaAssistir();
   if (location.hash !== '#assistir') {
@@ -2977,8 +2982,13 @@ function irParaVizinha(el) {
 function atualizarProgresso(forcar = false) {
   const p = S.player;
   if (!p || S.arrastandoBarra) return;
-  const dur = p.duracao() || 0;
-  const t = p.tempo();
+  const durReal = p.duracao() || 0;
+  // P02: sem a duração do player, a barra não mexe (ela já está no ponto salvo, ver abrirVideo).
+  if (durReal <= 0 && !(S.durProvisoria > 0)) return;
+  const dur = durReal || S.durProvisoria;
+  // P02: enquanto o player não chegou ao ponto salvo, o tempo dele não vale para a barra.
+  const aguardado = p.pontoAguardado?.();
+  const t = aguardado ?? p.tempo();
   const barra = $('#barra-progresso');
   if (dur > 0 && (forcar || Number(barra.max) !== dur)) {
     barra.max = String(dur);
@@ -2994,8 +3004,12 @@ function salvarPosicao() {
   if (!reg || !p || !S.pronto) return;
   // Vídeo tocando sem som enquanto a legenda carrega, ou vídeo do app sem legenda: não entra na lista.
   if (S.yt.preparando || (ANDROID && !reg.estudo)) return;
+  // P02: o player ainda não chegou ao ponto salvo (fechou logo depois de abrir): o ponto fica como está.
+  if (p.pontoAguardado?.() != null) return;
   const t = p.tempo();
   if (!Number.isFinite(t)) return;
+  const dur = p.duracao() || 0;
+  if (dur > 0) reg.duracao = dur; // para a barra já nascer no lugar certo na próxima abertura
   reg.posicao = Math.round(t * 10) / 10;
   salvarVideo(reg);
 }
@@ -3675,6 +3689,7 @@ async function copiar(texto) {
 // ============================================================ gestos
 
 function toqueNoVideo() {
+  alternarBotaoTelaCheia();
   if (document.body.classList.contains('imersivo') && !document.body.classList.contains('faixa-visivel')) {
     mostrarFaixa();
     return;
@@ -3741,6 +3756,15 @@ function mostrarFaixa() {
       if (S.tocandoLogico) document.body.classList.remove('faixa-visivel');
     }, 3000);
   }
+}
+
+/** P02: botão de tela cheia no vídeo (em pé): um toque mostra, some sozinho em 3 s ou num segundo toque. */
+function alternarBotaoTelaCheia(mostrar) {
+  const b = $('#btn-tela-cheia');
+  const sim = mostrar ?? !b.classList.contains('visivel');
+  clearTimeout(S.timerBotaoTelaCheia);
+  b.classList.toggle('visivel', sim);
+  if (sim) S.timerBotaoTelaCheia = setTimeout(() => b.classList.remove('visivel'), 3000);
 }
 
 async function alternarTelaCheia() {
@@ -4246,7 +4270,11 @@ function ligarEventos() {
   for (const op of $$('#menu-traducao [data-modo]')) {
     op.addEventListener('click', (ev) => { ev.stopPropagation(); definirModoTraducao(op.dataset.modo); seloTraducao(op.dataset.modo); });
   }
-  $('#btn-tela-cheia').addEventListener('click', alternarTelaCheia);
+  $('#btn-tela-cheia').addEventListener('click', () => {
+    alternarTelaCheia();
+    alternarBotaoTelaCheia(true); // reinicia os 3 s
+    if (document.body.classList.contains('imersivo')) mostrarFaixa();
+  });
   $('#btn-liberar').addEventListener('click', liberarToque);
   $('#btn-ajustes').addEventListener('click', () => {
     // Abrir os Ajustes pausa o vídeo na hora (volta a tocar só pelo play).

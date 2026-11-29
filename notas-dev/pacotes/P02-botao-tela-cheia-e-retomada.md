@@ -1,5 +1,5 @@
 # P02 — Botão de tela cheia no vídeo e retomada sem pulo da barra
-Status: pendente
+Status: testar
 Modelo sugerido: Opus
 Depende de: P01
 

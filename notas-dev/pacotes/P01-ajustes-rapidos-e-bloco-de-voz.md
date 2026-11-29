@@ -1,5 +1,5 @@
 # P01 — Ajustes rápidos: folga, texto da sincronia e bloco de voz
-Status: testar
+Status: concluído
 Modelo sugerido: Sonnet
 Depende de: nada
 
