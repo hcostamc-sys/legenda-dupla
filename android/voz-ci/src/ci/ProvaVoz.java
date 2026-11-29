@@ -1,5 +1,6 @@
 package ci;
 
+import io.github.hcostamcsys.legendadupla.voz.AnaliseAudio;
 import io.github.hcostamcsys.legendadupla.voz.LimpezaVoz;
 import io.github.hcostamcsys.legendadupla.voz.MixadorVoz;
 import io.github.hcostamcsys.legendadupla.voz.ModeloDfn3;
@@ -25,6 +26,7 @@ import java.util.ArrayDeque;
  *        → separa, mede o tempo, mixa com a margem; com PASTA_DFN3, limpa a voz como o app (ServicoVoz.separar)
  *   limpeza PASTA_DFN3 ENTRADA.wav SAIDA.wav [sem-eco|so-eco] → só a limpeza da voz (eco + ruído)
  *   youtube ID [baixar]                                  → lista os áudios do vídeo e (opcional) baixa o escolhido
+ *   analise PASTA_DFN3 ARQ.wav [ARQ2.wav ...]           → P09: nota da qualidade do áudio de cada arquivo (como o app)
  * WAV: PCM 16 bits, 44,1 kHz, estéreo.
  */
 public class ProvaVoz {
@@ -34,10 +36,12 @@ public class ProvaVoz {
             modelo(a[1], a[2], a[3], a[4], Float.parseFloat(a[5]), a.length >= 8 ? a[6] : null, a.length >= 8 ? a[7] : null);
         } else if (a.length >= 4 && a[0].equals("limpeza")) {
             limpeza(a[1], a[2], a[3], a.length > 4 ? a[4] : "");
+        } else if (a.length >= 3 && a[0].equals("analise")) {
+            analise(a[1], java.util.Arrays.copyOfRange(a, 2, a.length));
         } else if (a.length >= 2 && a[0].equals("youtube")) {
             youtube(a[1], a.length > 2 && a[2].equals("baixar"));
         } else {
-            System.out.println("uso: modelo ARQ ENTRADA VOZ MIX MARGEM [DFN3 LIMPA] | limpeza DFN3 ENTRADA SAIDA [sem-eco|so-eco] | youtube ID [baixar]");
+            System.out.println("uso: modelo ARQ ENTRADA VOZ MIX MARGEM [DFN3 LIMPA] | limpeza DFN3 ENTRADA SAIDA [sem-eco|so-eco] | analise DFN3 ARQ... | youtube ID [baixar]");
             System.exit(2);
         }
     }
@@ -72,6 +76,24 @@ public class ProvaVoz {
                 Files.readAllBytes(new File(pasta, "df_dec.onnx").toPath()), 4);
         System.out.printf("DeepFilterNet3 carregado em %.1f s%n", (System.nanoTime() - t0) / 1e9);
         return m;
+    }
+
+    /** P09: o mesmo trecho que o app analisa (TRECHO_SEG segundos a ~20% do áudio), nota e tempo. */
+    static void analise(String pasta, String[] arquivos) throws Exception {
+        try (ModeloLimpeza m = new ModeloDfn3(Files.readAllBytes(new File(pasta, "enc.onnx").toPath()),
+                Files.readAllBytes(new File(pasta, "erb_dec.onnx").toPath()),
+                Files.readAllBytes(new File(pasta, "df_dec.onnx").toPath()), 2)) {
+            for (String arq : arquivos) {
+                float[][] x = lerWav(new File(arq));
+                int n = x[0].length;
+                int ini = (int) (AnaliseAudio.inicioTrecho(n / 44100.0) * 44100);
+                int q = Math.min(n - ini, AnaliseAudio.TRECHO_SEG * 44100);
+                float[] e = java.util.Arrays.copyOfRange(x[0], ini, ini + q), d = java.util.Arrays.copyOfRange(x[1], ini, ini + q);
+                long t0 = System.nanoTime();
+                AnaliseAudio.Resultado r = AnaliseAudio.analisar(e, d, q, 44100, m, 2);
+                System.out.printf("%-20s %s [%.1f s]%n", new File(arq).getName(), r, (System.nanoTime() - t0) / 1e9);
+            }
+        }
     }
 
     /** Só a limpeza: entrada → (eco, ruído) → saída, medindo o tempo. */

@@ -1,3 +1,4 @@
+import io.github.hcostamcsys.legendadupla.voz.AnaliseAudio;
 import io.github.hcostamcsys.legendadupla.voz.Dereverberador;
 import io.github.hcostamcsys.legendadupla.voz.Fft;
 import io.github.hcostamcsys.legendadupla.voz.LimpadorVoz;
@@ -433,6 +434,59 @@ public class TesteVoz {
         conferir(erro < 0.005, "limpeza: ida e volta da reamostragem; erro " + erro);
     }
 
+    /** "Fala" sintética: rajadas de ruído de 300 ms com 200 ms de silêncio, a 48 kHz (n amostras). */
+    static float[] rajadas(int n, Random r) {
+        float[] s = new float[n];
+        for (int i = 0; i < n; i++) if ((i % 24000) < 14400) s[i] = (float) (0.1 * r.nextGaussian());
+        return s;
+    }
+
+    /** P09: medidas da nota com sinais conhecidos (sem rede neural). */
+    static void testeAnaliseMedidas() {
+        int n = 48000 * 20;
+        Random r = new Random(9);
+        float[] s = rajadas(n, r), ruido = new float[n], x = new float[n];
+        for (int i = 0; i < n; i++) {
+            ruido[i] = (float) (0.01 * r.nextGaussian()); // 20 dB abaixo da "fala"
+            x[i] = s[i] + ruido[i];
+        }
+        // A limpeza tirou exatamente o ruído e não havia eco: fundo ≈ 20 dB, eco = 80 dB, chão ≈ 20 dB
+        AnaliseAudio.Resultado a = AnaliseAudio.medir(x, x, s, n);
+        conferir(a != null && Math.abs(a.dbFundo - 20) < 1, "análise: fundo deveria ser ~20 dB; veio " + a);
+        conferir(a != null && a.dbEco >= 79, "análise: sem eco deveria dar 80 dB; veio " + a);
+        conferir(a != null && Math.abs(a.dbRuido - 20) < 1.5, "análise: ruído nas pausas deveria ser ~20 dB; veio " + a);
+        conferir(a != null && Math.abs(a.fala - 0.6) < 0.05, "análise: fala deveria ocupar ~60%; veio " + a);
+        // Sem ruído nenhum: nota máxima
+        AnaliseAudio.Resultado b = AnaliseAudio.medir(s, s, s, n);
+        conferir(b != null && b.nota == 10, "análise: sinal limpo deveria ter nota 10; veio " + b);
+        conferir(a != null && b != null && a.nota < b.nota, "análise: com ruído a nota deveria cair");
+        // Silêncio e trecho curto: sem nota
+        conferir(AnaliseAudio.medir(new float[n], new float[n], new float[n], n) == null, "análise: silêncio deveria dar null");
+        conferir(AnaliseAudio.medir(s, s, s, 48000 * 2) == null, "análise: trecho curto deveria dar null");
+        // Onde começa o trecho
+        conferir(AnaliseAudio.inicioTrecho(600) == 45, "início do trecho (10 min)");
+        conferir(AnaliseAudio.inicioTrecho(100) == 20, "início do trecho (100 s)");
+        conferir(AnaliseAudio.inicioTrecho(15) == 0, "início do trecho (15 s)");
+    }
+
+    /** P09: análise completa (eco WPE + limpeza com modelo neutro), a 44,1 kHz como no app. */
+    static void testeAnaliseCompleta() throws Exception {
+        int n = 44100 * 20;
+        Random r = new Random(11);
+        float[] s = new float[n];
+        for (int i = 0; i < n; i++) if ((i % 22050) < 13230) s[i] = (float) (0.1 * r.nextGaussian());
+        AnaliseAudio.Resultado a = AnaliseAudio.analisar(s, s, n, 44100, new ModeloIdentidade(), 2);
+        conferir(a != null && a.nota >= 8, "análise completa: rajadas limpas deveriam ter nota alta; veio " + a);
+        conferir(a != null && Math.abs(a.segundos - 20) < 0.1, "análise completa: duração " + (a == null ? "?" : a.segundos));
+        float[] c = s.clone();
+        for (int i = 0; i < n; i++) c[i] += (float) (0.02 * r.nextGaussian());
+        AnaliseAudio.Resultado b = AnaliseAudio.analisar(c, c, n, 44100, new ModeloIdentidade(), 2);
+        conferir(a != null && b != null && b.ruido < a.ruido && b.nota < a.nota,
+                "análise completa: ruído nas pausas deveria baixar a nota; " + a + " × " + b);
+        conferir(AnaliseAudio.analisar(s, s, 44100 * 2, 44100, new ModeloIdentidade(), 1) == null,
+                "análise completa: 2 s é curto demais");
+    }
+
     public static void main(String[] a) throws Exception {
         testeReamostrador();
         testeSeparadorExato();
@@ -445,6 +499,8 @@ public class TesteVoz {
         testeEcoPassagem();
         testeEcoReduz();
         testeLimpezaPassagem();
+        testeAnaliseMedidas();
+        testeAnaliseCompleta();
         if (falhas > 0) {
             System.out.println(falhas + " falha(s)");
             System.exit(1);

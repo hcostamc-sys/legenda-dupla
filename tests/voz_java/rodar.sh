@@ -7,7 +7,7 @@ PASTA="$RAIZ/android/app/src/main/java/io/github/hcostamcsys/legendadupla/voz"
 SAIDA=$(mktemp -d)
 javac -encoding UTF-8 -d "$SAIDA" \
   "$PASTA/ModeloSeparacao.java" "$PASTA/SeparadorVoz.java" "$PASTA/MixadorVoz.java" "$PASTA/Reamostrador.java" \
-  "$PASTA/Fft.java" "$PASTA/ModeloLimpeza.java" "$PASTA/LimpadorVoz.java" "$PASTA/Dereverberador.java" "$PASTA/LimpezaVoz.java" \
+  "$PASTA/Fft.java" "$PASTA/ModeloLimpeza.java" "$PASTA/LimpadorVoz.java" "$PASTA/Dereverberador.java" "$PASTA/LimpezaVoz.java" "$PASTA/AnaliseAudio.java" \
   "$RAIZ/tests/voz_java/TesteVoz.java"
 java -cp "$SAIDA" TesteVoz
 rm -rf "$SAIDA"

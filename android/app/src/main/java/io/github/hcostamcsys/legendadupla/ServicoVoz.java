@@ -42,6 +42,7 @@ import java.util.concurrent.atomic.AtomicLong;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import io.github.hcostamcsys.legendadupla.voz.AnaliseAudio;
 import io.github.hcostamcsys.legendadupla.voz.CodificadorAac;
 import io.github.hcostamcsys.legendadupla.voz.DecodificadorAudio;
 import io.github.hcostamcsys.legendadupla.voz.LimpezaVoz;
@@ -148,6 +149,7 @@ public class ServicoVoz extends Service {
             if (!estado.has("fila")) estado.put("fila", new JSONArray());
             if (!estado.has("mixar")) estado.put("mixar", new JSONArray());
             if (!estado.has("modelo")) estado.put("modelo", new JSONObject());
+            if (!estado.has("analises")) estado.put("analises", new JSONObject());
             JSONObject m = estado.getJSONObject("modelo");
             boolean arquivoOk = arquivoModelo(c).length() == BYTES_MODELO;
             String em = m.optString("estado", "");
@@ -200,6 +202,7 @@ public class ServicoVoz extends Service {
                     }
                 }
                 r.put("atual", atual);
+                r.put("analisando", analisando);
                 r.put("rodando", separando || mixando || baixandoModelo);
                 r.put("livre", c.getFilesDir().getUsableSpace());
                 r.put("usado", tamanho(new File(pasta(c), "v")));
@@ -236,14 +239,14 @@ public class ServicoVoz extends Service {
     /**
      * Mensagens da página (pela MainActivity, numa thread de fundo): vozEstado, vozBaixarModelo,
      * vozCancelarModelo, vozApagarModelo, vozTratar {id, titulo, margem}, vozCancelar {id}, vozApagar {id},
-     * vozApagarTodos, vozMixar {id, margem}.
+     * vozApagarTodos, vozMixar {id, margem}, vozAnalisar {id, refazer} (P09: nota da qualidade do áudio).
      */
     static void pedido(Context ctx, JSONObject o) {
         Context c = ctx.getApplicationContext();
         app = c;
         String acao = o.optString("acao");
         String id = o.optString("id", "");
-        boolean iniciar = false;
+        boolean iniciar = false, analisar = false;
         synchronized (TRAVA) {
             carregar(c);
             try {
@@ -347,6 +350,13 @@ public class ServicoVoz extends Service {
                         }
                         break;
                     }
+                    case "vozAnalisar": {
+                        if (!ID.matcher(id).matches()) break;
+                        JSONObject a = estado.getJSONObject("analises").optJSONObject(id);
+                        // Já tem nota: não recalcula (erro: tenta de novo)
+                        analisar = a == null || !a.has("nota") || o.optBoolean("refazer", false);
+                        break;
+                    }
                     default:
                         break; // vozEstado: só responde
                 }
@@ -356,7 +366,205 @@ public class ServicoVoz extends Service {
             }
         }
         if (iniciar) iniciarServico(c);
+        if (analisar) pedirAnalise(c, id);
         avisar(c);
+    }
+
+    // ================================================================== P09: nota da qualidade do áudio
+
+    private static final Object TRAVA_ANALISE = new Object();
+    /** Vídeo em análise agora ("" = nenhum) e o próximo pedido (só o último vale). */
+    private static volatile String analisando = "";
+    private static String proximaAnalise = "";
+    /** Quantas análises guardar (as mais antigas saem). */
+    static final int MAX_ANALISES = 100;
+
+    /** Uma análise por vez, numa thread própria (não usa a fila do tratamento nem o modelo grande). */
+    private static void pedirAnalise(Context c, String id) {
+        synchronized (TRAVA_ANALISE) {
+            if (id.equals(analisando)) return;
+            if (!analisando.isEmpty()) {
+                proximaAnalise = id;
+                return;
+            }
+            analisando = id;
+        }
+        new Thread(() -> {
+            String atualId = id;
+            while (true) {
+                analisarVideo(c, atualId);
+                synchronized (TRAVA_ANALISE) {
+                    if (proximaAnalise.isEmpty() || proximaAnalise.equals(atualId)) {
+                        proximaAnalise = "";
+                        analisando = "";
+                        break;
+                    }
+                    atualId = proximaAnalise;
+                    proximaAnalise = "";
+                    analisando = atualId;
+                }
+                avisar(c);
+            }
+            avisar(c);
+        }, "voz-analise").start();
+    }
+
+    /**
+     * Baixa só o começo do áudio (até o fim do trecho de AnaliseAudio.TRECHO_SEG segundos, a ~20% do vídeo),
+     * decodifica e mede. Se o áudio original já está no celular (vídeo tratado), usa ele.
+     */
+    private static void analisarVideo(Context c, String id) {
+        long t0 = SystemClock.elapsedRealtime();
+        JSONObject r = new JSONObject();
+        File tmp = new File(c.getCacheDir(), "analise-" + id + ".part");
+        try {
+            File orig = arquivoOriginal(pastaVideo(c, id));
+            File arquivo = orig;
+            double duracao = 0;
+            long baixado = 0;
+            ObterAudio.Escolha esc = null;
+            if (arquivo == null) {
+                ObterAudio.iniciar(Locale.getDefault().getCountry());
+                esc = ObterAudio.escolher(id);
+                duracao = esc.duracaoSeg;
+                double ini = AnaliseAudio.inicioTrecho(duracao);
+                double bps = esc.tamanho > 0 && esc.duracaoSeg > 0 ? esc.tamanho / (double) esc.duracaoSeg
+                        : esc.bitrate > 0 ? esc.bitrate / 8.0 : 20_000;
+                long bytes = (long) ((ini + AnaliseAudio.TRECHO_SEG + 3) * bps * 1.2) + 128 * 1024;
+                if (esc.tamanho > 0) bytes = Math.min(bytes, esc.tamanho);
+                baixado = baixarInicio(esc, tmp, bytes);
+                arquivo = tmp;
+            }
+            float[][] trecho;
+            try {
+                trecho = lerTrecho(arquivo, duracao);
+            } catch (Exception ex) {
+                // O começo do arquivo não deu para ler sozinho: baixa o áudio inteiro, se for pequeno
+                if (esc == null || esc.tamanho <= 0 || esc.tamanho > 25_000_000L) throw ex;
+                //noinspection ResultOfMethodCallIgnored
+                tmp.delete();
+                baixado = baixarInicio(esc, tmp, esc.tamanho);
+                trecho = lerTrecho(tmp, duracao);
+            }
+            int n = trecho[0].length;
+            AnaliseAudio.Resultado res;
+            try (ModeloLimpeza m = new ModeloDfn3(lerAsset(c, "dfn3/enc.onnx"), lerAsset(c, "dfn3/erb_dec.onnx"),
+                    lerAsset(c, "dfn3/df_dec.onnx"), 2)) {
+                res = AnaliseAudio.analisar(trecho[0], trecho[1], n, TAXA, m, 2);
+            }
+            if (res == null) throw new ObterAudio.Aviso("O trecho analisado não tem som suficiente para dar uma nota.", null);
+            r.put("nota", res.nota);
+            r.put("fundo", res.fundo);
+            r.put("eco", res.eco);
+            r.put("ruido", res.ruido);
+            r.put("dbFundo", Math.round(res.dbFundo * 10) / 10.0);
+            r.put("dbEco", Math.round(res.dbEco * 10) / 10.0);
+            r.put("dbRuido", Math.round(res.dbRuido * 10) / 10.0);
+            r.put("fala", Math.round(res.fala * 100) / 100.0);
+            r.put("segundos", Math.round(res.segundos * 10) / 10.0);
+            r.put("bytes", baixado);
+            r.put("local", orig != null);
+        } catch (Throwable e) {
+            try {
+                r.put("erro", mensagemAnalise(e));
+                r.put("detalhe", e.getClass().getSimpleName() + ": " + e.getMessage());
+            } catch (Exception x) {
+                // nada
+            }
+        } finally {
+            //noinspection ResultOfMethodCallIgnored
+            tmp.delete();
+        }
+        try {
+            r.put("ms", SystemClock.elapsedRealtime() - t0);
+            r.put("em", System.currentTimeMillis());
+        } catch (Exception x) {
+            // nada
+        }
+        synchronized (TRAVA) {
+            carregar(c);
+            try {
+                JSONObject as = estado.getJSONObject("analises");
+                as.put(id, r);
+                podarAnalises(as);
+                salvar(c);
+            } catch (Exception x) {
+                // nada
+            }
+        }
+    }
+
+    /** Baixa os primeiros "bytes" do áudio (para no meio do pedido). Devolve quantos bytes ficaram no arquivo. */
+    private static long baixarInicio(ObterAudio.Escolha esc, File destino, long bytes) throws IOException {
+        //noinspection ResultOfMethodCallIgnored
+        destino.delete();
+        try {
+            ObterAudio.baixar(esc, destino, (feitos, total) -> feitos < bytes);
+        } catch (ObterAudio.Parado p) {
+            // chegou ao tamanho pedido
+        }
+        long b = destino.length();
+        if (b <= 0) throw new IOException("nada baixado");
+        return b;
+    }
+
+    /** Decodifica o arquivo e devolve o trecho a analisar (estéreo, 44,1 kHz). Arquivo cortado: lê até onde der. */
+    private static float[][] lerTrecho(File arquivo, double duracaoSeg) throws IOException {
+        int tam = AnaliseAudio.TRECHO_SEG * TAXA;
+        float[] e = new float[tam], d = new float[tam];
+        int n = 0;
+        try (DecodificadorAudio dec = new DecodificadorAudio(arquivo, TAXA)) {
+            double dur = duracaoSeg > 0 ? duracaoSeg : dec.duracaoUs() / 1e6;
+            long pular = (long) (AnaliseAudio.inicioTrecho(dur) * TAXA);
+            float[] lixoE = new float[TAXA], lixoD = new float[TAXA];
+            try {
+                while (pular > 0) {
+                    int k = dec.ler(lixoE, lixoD, (int) Math.min(pular, TAXA));
+                    if (k <= 0) break;
+                    pular -= k;
+                }
+                while (n < tam) {
+                    int k = dec.ler(e, d, n, tam - n);
+                    if (k <= 0) break;
+                    n += k;
+                }
+            } catch (RuntimeException | IOException ex) {
+                // Fim do pedaço baixado no meio de um quadro: fica com o que já leu
+                if (n < 5 * TAXA) throw ex instanceof IOException ? (IOException) ex : new IOException(ex);
+            }
+        }
+        if (n < 5 * TAXA) throw new IOException("trecho curto: " + n + " amostras");
+        return new float[][]{java.util.Arrays.copyOf(e, n), java.util.Arrays.copyOf(d, n)};
+    }
+
+    private static String mensagemAnalise(Throwable e) {
+        if (e instanceof ObterAudio.Aviso) return e.getMessage();
+        if (e instanceof java.net.UnknownHostException || e instanceof java.net.SocketException
+                || e instanceof java.io.InterruptedIOException || e instanceof javax.net.ssl.SSLException) {
+            return "Sem internet: não deu para analisar o áudio.";
+        }
+        if (e instanceof OutOfMemoryError) return "Faltou memória no celular para analisar o áudio.";
+        return "Não deu para analisar o áudio deste vídeo.";
+    }
+
+    /** Guarda só as MAX_ANALISES mais recentes. */
+    private static void podarAnalises(JSONObject as) {
+        while (as.length() > MAX_ANALISES) {
+            String velho = null;
+            long menor = Long.MAX_VALUE;
+            Iterator<String> it = as.keys();
+            while (it.hasNext()) {
+                String k = it.next();
+                JSONObject a = as.optJSONObject(k);
+                long em = a == null ? 0 : a.optLong("em", 0);
+                if (em < menor) {
+                    menor = em;
+                    velho = k;
+                }
+            }
+            if (velho == null) break;
+            as.remove(velho);
+        }
     }
 
     static int margemValida(int m) {

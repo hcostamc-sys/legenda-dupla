@@ -12,6 +12,9 @@
     python3 sinal_teste.py avaliar_limpeza ALVO.wav SUJO.wav LIMPO.wav [OUTRO.wav ...]
         SI-SDR em relação ao alvo, ruído que sobra nos silêncios e cauda do eco nas pausas da fala.
         Sai com erro se LIMPO.wav melhorar pouco.
+    python3 sinal_teste.py variantes FALA.wav PASTA
+        P09 (nota da qualidade do áudio): grava em PASTA a fala limpa e versões com música alta (5 dB acima),
+        música baixa (15 dB abaixo), só eco (RT60 0,6 s), só ruído (5 dB abaixo) e eco + ruído.
 """
 import os
 import sys
@@ -190,6 +193,37 @@ def sujar(caminho_fala, caminho_sujo, caminho_alvo):
     print(f'sujo: eco RT60 0,6 s, ruído 5 dB abaixo da fala; {n / TAXA:.1f} s')
 
 
+def variantes(caminho_fala, pasta):
+    fala, _ = ler(caminho_fala)
+    mono = fala[0]
+    n = len(mono)
+    rng = np.random.default_rng(3)
+    ativo = np.abs(mono) > 0
+    nivel = np.sqrt(np.mean(mono[ativo] ** 2))
+    r, _ = sala(rng)
+    com_eco = convolver(mono, r)
+    m = 1 << (n - 1).bit_length()
+    espectro = np.fft.rfft(rng.standard_normal(m))
+    f = np.fft.rfftfreq(m, 1 / TAXA)
+    espectro /= np.sqrt(np.maximum(f, 50.0))
+    rosa = np.fft.irfft(espectro, m)[:n]
+    rosa *= nivel / np.std(rosa) / 10 ** (5 / 20)
+    mus = musica(n, np.random.default_rng(1))
+    mus *= nivel / np.sqrt(np.mean(mus[:, ativo] ** 2))
+    casos = {
+        'limpa': np.vstack([mono, mono]),
+        'musica_alta': np.vstack([mono, mono]) + mus * 10 ** (5 / 20),
+        'musica_baixa': np.vstack([mono, mono]) + mus * 10 ** (-15 / 20),
+        'eco': np.vstack([com_eco, com_eco]),
+        'ruido': np.vstack([mono + rosa, mono + rosa]),
+        'eco_ruido': np.vstack([com_eco + rosa, com_eco + rosa]),
+    }
+    os.makedirs(pasta, exist_ok=True)
+    for nome, x in casos.items():
+        escrever(os.path.join(pasta, nome + '.wav'), x * (0.9 / np.max(np.abs(x))))
+    print('variantes:', ', '.join(casos))
+
+
 def si_sdr(ref, est):
     a = np.dot(est, ref) / np.dot(ref, ref)
     s = a * ref
@@ -234,5 +268,7 @@ if __name__ == '__main__':
         avaliar(*sys.argv[2:7])
     elif sys.argv[1] == 'sujar':
         sujar(*sys.argv[2:5])
+    elif sys.argv[1] == 'variantes':
+        variantes(*sys.argv[2:4])
     elif sys.argv[1] == 'avaliar_limpeza':
         avaliar_limpeza(*sys.argv[2:])

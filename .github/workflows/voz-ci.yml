@@ -82,6 +82,13 @@ jobs:
           $B limpeza android/app/src/main/assets/dfn3 sujo.wav limpo_so_eco.wav so-eco
           python3 tests/voz_java/sinal_teste.py avaliar_limpeza alvo.wav sujo.wav limpo.wav limpo_sem_eco.wav limpo_so_eco.wav
 
+      - name: Nota da qualidade do áudio (P09) — só informativo
+        run: |
+          python3 tests/voz_java/sinal_teste.py variantes fala.wav variantes
+          android/voz-ci/build/install/voz-ci/bin/voz-ci analise android/app/src/main/assets/dfn3 \
+            variantes/limpa.wav variantes/musica_baixa.wav variantes/eco.wav variantes/ruido.wav \
+            variantes/eco_ruido.wav variantes/musica_alta.wav
+
       - name: YouTube (NewPipe Extractor) — só informativo
         if: always()
         continue-on-error: true

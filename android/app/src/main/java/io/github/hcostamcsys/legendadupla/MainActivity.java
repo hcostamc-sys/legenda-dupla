@@ -132,7 +132,7 @@ public class MainActivity extends Activity {
 
     private static final String ORIGEM_APP = "https://hcostamc-sys.github.io";
     private static final String PAGINA = ORIGEM_APP + "/legenda-dupla/";
-    private static final int VERSAO_APK = 26; // a página usa para saber o que o app sabe fazer
+    private static final int VERSAO_APK = 27; // a página usa para saber o que o app sabe fazer
     private static final int PEDIDO_NOTIFICACAO = 7;
     private static final String INICIO_YOUTUBE = "https://m.youtube.com/";
 
@@ -1150,7 +1150,7 @@ public class MainActivity extends Activity {
             }
             if (acao.startsWith("voz")) {
                 // Voz mais clara: pede a permissão de notificações (o andamento aparece nelas), sem bloquear.
-                if (!"vozEstado".equals(acao) && !"vozMixar".equals(acao)) runOnUiThread(this::pedirNotificacaoUmaVez);
+                if (!"vozEstado".equals(acao) && !"vozMixar".equals(acao) && !"vozAnalisar".equals(acao)) runOnUiThread(this::pedirNotificacaoUmaVez);
                 vozExec.execute(() -> ServicoVoz.pedido(this, o));
                 return;
             }
