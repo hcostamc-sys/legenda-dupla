@@ -14,9 +14,9 @@
 | P10 | Nota do áudio e "Aprimorar o áudio" na janela de idiomas — parte B | 11b (log 10) | 4 | Opus | P09, P06 | testar |
 | P12 | Tela cheia à direita e botões de baixo sem o loop da fala | 3, 4a (log 07/12) | 3 | Sonnet | nada | pendente |
 | P13 | Menu de configurações em quadros arredondados | 5 (log 07/12) | 2 | Sonnet | P12 | pendente |
-| P14 | Áudio: bancada de validação da nota e da correção | 1 (log 07/12) | 4 | Opus | decisão do Heric | aguardando decisão |
-| P15 | Áudio: aplicar o resultado da bancada (ou remover) | 1 (log 07/12) | 4 | Opus | P14 | aguardando decisão |
-| P16 | Aparência de "Tratamento do áudio" na janela de idiomas | 2 (log 07/12) | 2 | Sonnet | P15, P13 | aguardando decisão |
+| P14 | Áudio: bancada de validação da nota e da correção | 1 (log 07/12) | 4 | Opus | nada | pendente |
+| P15 | Áudio: aplicar o resultado da bancada (ou remover) | 1 (log 07/12) | 4 | Opus | P14 | pendente |
+| P16 | Aparência de "Tratamento do áudio" na janela de idiomas | 2 (log 07/12) | 2 | Sonnet | P15, P13 | pendente |
 | P17 | Comentários do vídeo — parte A, app (APK) | 4b (log 07/12) | 4 | Opus | nada | pendente |
 | P18 | Comentários do vídeo — parte B, botão com número e janela | 4b (log 07/12) | 4 | Sonnet | P17, P12 | pendente |
 
@@ -40,7 +40,7 @@
 Observação: a ordem de execução é a ordem das linhas desta tabela (o P11 vem logo depois do P06).
 
 ## Lista normalizada (log de 07/12/2026)
-1. Desconfiança da nota e da correção do áudio; nível profissional ou remover → P14 (bancada com gabarito e DNSMOS, sem mexer no app) e P15 (aplicar ou remover). Conferido na triagem: a régua 3 mudou só limites e pesos; as notas-alvo eram do próprio Claude. Aguardando a escolha do Heric (validar antes ou remover).
+1. Desconfiança da nota e da correção do áudio; nível profissional ou remover → P14 (bancada com gabarito e DNSMOS, sem mexer no app) e P15 (aplicar ou remover). Conferido na triagem: a régua 3 mudou só limites e pesos; as notas-alvo eram do próprio Claude. Decisão do Heric (07/12): validar antes; se reprovar, remover.
 2. Aparência e organização do "Tratamento do áudio" na janela de idiomas → P16 (depois do P15, porque os itens podem mudar ou sair).
 3. Tela cheia no canto inferior direito (o P02 tinha posto à esquerda a pedido) → P12.
 4. a) tirar o botão de loop da fala e encostar A–B, tradução e lista à esquerda → P12; b) botão de comentários com o número, lista de todos e, se der, escrever → P17 (app) e P18 (tela). Suposição: escrever = abrir o vídeo no YouTube do app, onde já há login.

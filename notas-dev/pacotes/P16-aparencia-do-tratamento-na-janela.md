@@ -1,5 +1,5 @@
 # P16 — Aparência e organização de "Tratamento do áudio" na janela de idiomas
-Status: aguardando decisão
+Status: pendente
 Modelo sugerido: Sonnet
 Depende de: P15 (se o tratamento for removido, este pacote é descartado), P13 (mesmo estilo de quadros)
 

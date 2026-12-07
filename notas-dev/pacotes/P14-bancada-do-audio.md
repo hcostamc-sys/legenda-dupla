@@ -1,7 +1,7 @@
 # P14 — Áudio: bancada de validação da nota e da correção (sem mexer no app)
-Status: aguardando decisão
+Status: pendente
 Modelo sugerido: Opus
-Depende de: nada (decisão do Heric no item 1: validar antes, ou remover)
+Depende de: nada (decisão do Heric em 07/12/2026: validar antes; remover se reprovar)
 
 ## Objetivo
 Saber de verdade se a nota do áudio e o tratamento do áudio prestam, com áudio de referência e uma régua treinada com notas de ouvintes, antes de mexer de novo no app. Sai um relatório com números e amostras para o Heric ouvir.
