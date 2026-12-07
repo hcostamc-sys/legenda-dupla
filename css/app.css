@@ -458,12 +458,12 @@ body.android .tela-ab { padding-top: 0; }
 .toque-livre .area-video { outline: 3px solid var(--ambar); outline-offset: -3px; }
 .btn-liberar { font-variant-numeric: tabular-nums; }
 
-/* P02: botão de tela cheia no canto inferior esquerdo do vídeo. Escondido (sem pegar toque) até tocar no
+/* P12: botão de tela cheia no canto inferior direito do vídeo (no P02 era à esquerda). Escondido (sem pegar toque) até tocar no
    vídeo; some sozinho em ~3 s. Deitado ou em tela cheia acompanha a barra do tempo (fica logo acima dela). */
 .btn-tela-cheia {
   position: absolute;
   z-index: 4;
-  left: 6px;
+  right: 6px;
   bottom: 6px;
   background: rgba(0, 0, 0, 0.55);
   opacity: 0;
@@ -471,7 +471,7 @@ body.android .tela-ab { padding-top: 0; }
   transition: opacity 0.2s;
 }
 .btn-tela-cheia.visivel { opacity: 1; pointer-events: auto; }
-.imersivo .btn-tela-cheia { left: calc(8px + env(safe-area-inset-left)); bottom: calc(134px + env(safe-area-inset-bottom)); }
+.imersivo .btn-tela-cheia { right: calc(8px + env(safe-area-inset-right)); bottom: calc(134px + env(safe-area-inset-bottom)); }
 .imersivo .btn-tela-cheia.visivel { opacity: 0; pointer-events: none; }
 .imersivo.faixa-visivel .btn-tela-cheia { opacity: 1; pointer-events: auto; }
 /* Com o botão à mostra deitado, a legenda sobre o vídeo abre espaço dos dois lados (continua centrada) */
@@ -610,7 +610,7 @@ body.android .tela-ab { padding-top: 0; }
   padding: 4px 14px 2px;
   flex: none;
 }
-/* Botões embaixo da legenda (perto do polegar): loop, A–B, tradução e lista à esquerda; play na ponta direita */
+/* Botões embaixo da legenda (perto do polegar): A–B, tradução e lista à esquerda; play na ponta direita */
 .barra-botoes {
   flex: none;
   padding: 4px 14px calc(8px + env(safe-area-inset-bottom));

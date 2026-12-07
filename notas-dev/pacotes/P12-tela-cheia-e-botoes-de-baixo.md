@@ -1,5 +1,5 @@
 # P12 — Tela cheia à direita e botões de baixo sem o loop da fala
-Status: pendente
+Status: testar
 Modelo sugerido: Sonnet
 Depende de: nada
 

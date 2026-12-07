@@ -3163,8 +3163,6 @@ function falaAtual() {
 }
 
 function atualizarBotoesRepeticao() {
-  const bl = $('#btn-loop');
-  bl.setAttribute('aria-pressed', String(S.loop.ligado));
   const { a, b } = S.ab;
   const ab = $('#btn-ab');
   const completo = a !== null && b !== null;
@@ -3184,13 +3182,16 @@ function atualizarBotoesRepeticao() {
   ajustarEscala();
 }
 
+// P12: o botão do loop saiu da barra; o selo da tecla L leva o mesmo ícone
+const ICONE_LOOP = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h10v3l4-4-4-4v3H5v6h2V7zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2v4zm-4-2V9h-1l-2 1v1h1.5v4H13z"/></svg>';
+
 function alternarLoop() {
   if (!S.unidades.length) return;
   S.loop.ligado = !S.loop.ligado;
   S.loop.alvo = S.loop.ligado ? (falaAtual() >= 0 ? falaAtual() : null) : null;
   if (S.loop.ligado) S.ab = { a: null, b: null }; // um modo de repetição por vez
   atualizarBotoesRepeticao();
-  selo(S.loop.ligado ? 'Loop da fala ligado' : 'Loop da fala desligado', 1300, '#btn-loop', !S.loop.ligado);
+  selo(S.loop.ligado ? 'Loop da fala ligado' : 'Loop da fala desligado', 1300, ICONE_LOOP, !S.loop.ligado);
 }
 
 /** Botão A–B: abre a tela de escolha do trecho; com o trecho repetindo, desliga. */
@@ -4765,7 +4766,6 @@ function ligarEventos() {
     alternarPlay();
     if (document.body.classList.contains('imersivo')) mostrarFaixa();
   });
-  $('#btn-loop').addEventListener('click', alternarLoop);
   $('#btn-ab').addEventListener('click', tocarAB);
   $('#ab-cancelar').addEventListener('click', () => cancelarTelaAB());
   $('#bloqueio-voltar').addEventListener('click', sairDoBloqueio);

@@ -283,6 +283,12 @@ def t_toque(page):
     esperar(lambda: estado(page) == 1, msg='tocando antes do toque')
     tocar_rapido(page, '#camada-gestos')
     esperar(lambda: estado(page) == 2, msg='pausou com toque')
+    # P12: o toque mostra o botão de tela cheia no canto inferior direito do vídeo
+    expect(page.locator('#btn-tela-cheia')).to_have_class(re.compile(r'\bvisivel\b'))
+    v, b = page.locator('#area-video').bounding_box(), page.locator('#btn-tela-cheia').bounding_box()
+    assert b['x'] + b['width'] > v['x'] + v['width'] - 20 and b['x'] > v['x'] + v['width'] / 2, (b, v)
+    assert b['y'] + b['height'] > v['y'] + v['height'] - 20, (b, v)
+    page.screenshot(path=os.path.join(CAPTURAS, 'p12-tela-cheia-direita.png'))
     tocar_rapido(page, '#camada-gestos')
     esperar(lambda: estado(page) == 1, msg='voltou a tocar com toque')
     time.sleep(1.0)
@@ -547,8 +553,9 @@ def t_repeticao(page):
     if estado(page) != 1:
         page.click('#btn-play')
     esperar(lambda: estado(page) == 1, msg='tocando')
-    # botões: loop, A–B, tradução e modo lista à esquerda; play na ponta direita; nada além disso
-    assert page.locator('.controles button').count() == 5
+    # botões: A–B, tradução e modo lista à esquerda (P12: sem o botão do loop); play na ponta direita
+    assert page.locator('.controles button').count() == 4
+    assert page.locator('#btn-loop').count() == 0
     xs = page.evaluate("""() => [...document.querySelectorAll('.controles button')].map(b => b.getBoundingClientRect().right)""")
     play_dir = page.evaluate("document.querySelector('#btn-play').getBoundingClientRect().right")
     assert play_dir == max(xs), (play_dir, xs)
@@ -556,8 +563,8 @@ def t_repeticao(page):
     assert play_dir > larg - 40, (play_dir, larg)  # encostado na direita (polegar direito)
     page.evaluate('window.__ld.S.player.irPara(9.3)')  # fala 5 (8,9 a 10,9)
     esperar(lambda: exibida(page) == 4, msg='fala 5')
-    page.click('#btn-loop')
-    expect(page.locator('#btn-loop')).to_have_attribute('aria-pressed', 'true')
+    page.keyboard.press('l')  # P12: o loop da fala segue pela tecla L
+    esperar(lambda: page.evaluate('window.__ld.S.loop.ligado'), msg='loop ligado')
     voltas, ultimo, fim_t = 0, tempo(page), time.time() + 6
     while time.time() < fim_t and voltas < 2:
         t = tempo(page)
@@ -567,8 +574,8 @@ def t_repeticao(page):
         time.sleep(0.03)
     assert voltas == 2, voltas
     assert exibida(page) == 4, exibida(page)
-    page.click('#btn-loop')
-    expect(page.locator('#btn-loop')).to_have_attribute('aria-pressed', 'false')
+    page.keyboard.press('l')
+    esperar(lambda: not page.evaluate('window.__ld.S.loop.ligado'), msg='loop desligado')
     esperar(lambda: exibida(page) == 5, limite=4, msg='seguiu sem loop')
     # A–B: o botão abre a lista das falas na tela inteira, centrada na fala atual, e pausa
     esperar(lambda: exibida(page) == 5, limite=4, msg='chegou na fala 6')

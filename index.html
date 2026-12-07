@@ -121,7 +121,7 @@
   <div id="area-video" class="area-video">
     <div id="player-host" class="player-host"></div>
     <div id="camada-gestos" class="camada-gestos" aria-hidden="true"></div>
-    <!-- P02: tela cheia no canto inferior esquerdo do vídeo; aparece ao tocar no vídeo e some sozinho -->
+    <!-- P12: tela cheia no canto inferior direito do vídeo; aparece ao tocar no vídeo e some sozinho -->
     <button id="btn-tela-cheia" type="button" class="btn-icone btn-tela-cheia" aria-label="Tela cheia" title="Tela cheia">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 14H5v5h5v-2H7zm-2-4h2V7h3V5H5zm12 7h-3v2h5v-5h-2zM14 5v2h3v3h2V5z"/></svg>
     </button>
@@ -208,14 +208,11 @@
     <button id="btn-tentar-traducao" type="button" class="btn-link" hidden>Tentar de novo</button>
   </div>
 
-  <!-- Botões embaixo da legenda, perto do polegar: loop, A–B, tradução e lista à esquerda; play na direita -->
+  <!-- Botões embaixo da legenda, perto do polegar: A–B, tradução e lista à esquerda; play na direita (P12: sem o botão do loop da fala; o loop segue pela tecla L e ao segurar a legenda) -->
   <div id="barra-botoes" class="barra-botoes">
     <div class="controles">
       <!-- Play/pausa fica na ponta direita, perto do polegar direito -->
       <div class="ctrl-grupo">
-        <button id="btn-loop" type="button" class="btn-ctrl" aria-pressed="false" aria-label="Repetir a fala atual (loop)" title="Loop da fala">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h10v3l4-4-4-4v3H5v6h2V7zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2v4zm-4-2V9h-1l-2 1v1h1.5v4H13z"/></svg>
-        </button>
         <button id="btn-ab" type="button" class="btn-ctrl btn-ab" aria-pressed="false" aria-label="Repetir um trecho de A até B" title="Loop do trecho A–B">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9.5V5h12V2l4 4-4 4V7H7v2.5zM19 14.5V19H7v3l-4-4 4-4v3h10v-2.5z"/><text x="12" y="14.1" text-anchor="middle" font-size="5.6" font-weight="800" font-family="system-ui, Roboto, sans-serif" letter-spacing="-0.15">A-B</text></svg>
         </button>
