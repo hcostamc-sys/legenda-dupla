@@ -1,2 +1,3 @@
 # HANDOFF
-Nada em andamento. P06 a P13 em "testar". Próximo da fila: P14 (bancada do áudio). Áudio (P14 a P16): o Heric escolheu validar antes; se reprovar, remover.
+P14 em andamento (bancada do áudio). Feito: critérios fixados em notas-dev/bancada-audio.md (commit antes de medir).
+Falta: scripts em tests/bancada_audio/ (gerar misturas, nota Java, DNSMOS, tratamento no Actions), medir, relatório e amostras.
