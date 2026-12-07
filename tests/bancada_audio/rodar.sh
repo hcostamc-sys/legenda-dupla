@@ -1,17 +1,18 @@
 #!/bin/sh
 # Bancada do áudio (P14), do começo ao fim. Uso, na raiz do projeto:
-#   sh tests/bancada_audio/rodar.sh PASTA ONNXRUNTIME.jar [HTDEMUCS.onnx]
+#   sh tests/bancada_audio/rodar.sh PASTA ONNXRUNTIME.jar [HTDEMUCS.onnx] [extra]
+# extra: só as vozes e o ruído de fora da amostra (validação), em PASTA/saida e PASTA/tratado do mesmo jeito.
 # Sem o modelo grande (HT-Demucs, 316 MB, só no Actions) mede só a nota do app e o DNSMOS.
 # Resultado: PASTA/saida/resultado.md e resultado.json; com o modelo, também PASTA/tratado/ e PASTA/amostras/.
 set -e
 RAIZ=$(cd "$(dirname "$0")/../.." && pwd)
 B="$RAIZ/tests/bancada_audio"
-P=$1; JAR=$2; HT=$3
+P=$1; JAR=$2; HT=$3; EXTRA=$4
 DFN3="$RAIZ/android/app/src/main/assets/dfn3"
 mkdir -p "$P"
 P=$(cd "$P" && pwd)
 sh "$B/baixar.sh" "$P/material"
-python3 -I "$B/gerar.py" "$P/material" "$P/saida"
+python3 -I "$B/gerar.py" "$P/material" "$P/saida" $EXTRA
 sh "$B/compilar.sh" "$JAR" "$P/classes"
 J="java -Xmx6g -Dfile.encoding=UTF-8 -cp $P/classes:$JAR Bancada"
 CASOS=$(ls "$P"/saida/casos/*.wav)

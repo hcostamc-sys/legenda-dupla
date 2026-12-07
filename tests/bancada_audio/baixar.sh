@@ -12,6 +12,13 @@ for p in 5703-47212-0000 3436-172162-0000 198-209-0000 Kevin_MacLeod_-_Vibe_Ace 
 done
 [ -s "$D/clean_freesound_33711.wav" ] || curl -sSfL --retry 3 -o "$D/clean_freesound_33711.wav" \
   https://raw.githubusercontent.com/Rikorose/DeepFilterNet/main/assets/clean_freesound_33711.wav
+# Validação fora da amostra (vozes e ruído que não entraram em nenhuma calibração): CMU ARCTIC e ruído de cozinha
+# (Speech Commands), do repositório do pyroomacoustics
+R=https://raw.githubusercontent.com/LCAV/pyroomacoustics/master/examples/input_samples
+for p in cmu_arctic_us_aew_a0001 cmu_arctic_us_aew_a0002 cmu_arctic_us_aew_a0003 cmu_arctic_us_axb_a0004 \
+  cmu_arctic_us_axb_a0005 cmu_arctic_us_axb_a0006 doing_the_dishes; do
+  [ -s "$D/$p.wav" ] || curl -sSfL --retry 3 -o "$D/$p.wav" "$R/$p.wav"
+done
 # DNSMOS P.835 (Microsoft, CC BY 4.0): só o modelo SIG/BAK/OVRL
 [ -s "$D/sig_bak_ovr.onnx" ] || curl -sSfL --retry 3 -o "$D/sig_bak_ovr.onnx" \
   https://raw.githubusercontent.com/microsoft/DNS-Challenge/master/DNSMOS/DNSMOS/sig_bak_ovr.onnx

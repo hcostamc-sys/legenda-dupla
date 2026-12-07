@@ -86,8 +86,10 @@ def main(saida, tratado=None):
     def criterio_ordem(chave):
         res = {}
         for v in vozes:
-            for tipo in ('musica', 'ruido', 'eco'):
+            for tipo in ('musica', 'ruido', 'cozinha', 'eco'):
                 s, g = serie(v, tipo)
+                if len(s) < 2:
+                    continue
                 x = [c[chave] if c.get(chave) is not None else -1 for c in s]
                 res[f'{v} {tipo}'] = rho(x, g)
         return res
@@ -103,7 +105,7 @@ def main(saida, tratado=None):
     c4 = all(c['nota'] is not None and c['nota'] <= 4 for c in eco_ruim)
     conc = {}
     for v in vozes:
-        s = [c for c in casos if c['voz'] == v and c['tipo'] in ('limpa', 'ruido', 'eco', 'eco+ruido')]
+        s = [c for c in casos if c['voz'] == v and c['tipo'] in ('limpa', 'ruido', 'cozinha', 'eco', 'eco+ruido')]
         conc[v] = rho([c['nota'] if c['nota'] is not None else -1 for c in s], [c['ovrl'] for c in s])
     c5 = all(r >= 0.8 for r in conc.values())
     veredito['nota'] = {'ordem': c1, 'alto>=8': c2, 'igual<=5': c3, 'eco<=4': c4, 'dnsmos>=0.8': c5,
@@ -132,7 +134,7 @@ def main(saida, tratado=None):
 
     # ---- Tratamento
     if tratado:
-        alvo = [c for c in casos if c['tipo'] in ('musica', 'ruido') and c['nivel'] <= 10 and 'sisdr_t' in c]
+        alvo = [c for c in casos if c['tipo'] in ('musica', 'ruido', 'cozinha') and c['nivel'] <= 10 and 'sisdr_t' in c]
         ganho = [c['sisdr_t'] - c['sisdr'] for c in alvo]
         t1 = len(ganho) > 0 and float(np.mean(ganho)) >= 3
         com = [c for c in casos if c.get('ovrl_t') is not None]
@@ -161,7 +163,7 @@ def main(saida, tratado=None):
         cab += ' | SI-SDR depois | Só a voz limpa | OVRL depois | Nota depois'
     linhas.append(cab + ' |')
     linhas.append('|' + '---|' * cab.count('|'))
-    ordem_tipo = {'limpa': 0, 'musica': 1, 'ruido': 2, 'eco': 3, 'documentario': 4, 'eco+ruido': 5}
+    ordem_tipo = {'limpa': 0, 'musica': 1, 'ruido': 2, 'cozinha': 3, 'eco': 4, 'documentario': 5, 'eco+ruido': 6}
     for c in sorted(casos, key=lambda c: (c['voz'], ordem_tipo[c['tipo']], -(c['nivel'] if c['nivel'] is not None else 0))):
         nt = 'sem fala' if c['semFala'] else f(c['nota'])
         l = (f"| {c['voz']} | {c['caso']} | {nt} | {f(c['dbFundo'])} | "

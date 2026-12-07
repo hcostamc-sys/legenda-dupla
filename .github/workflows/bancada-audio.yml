@@ -4,6 +4,11 @@ name: Bancada do áudio (P14)
 
 on:
   workflow_dispatch:
+    inputs:
+      conjunto:
+        description: 'vazio = conjunto principal; extra = vozes e ruído de fora da amostra'
+        required: false
+        default: ''
   push:
     branches: ['voz-bancada*']
 
@@ -46,7 +51,7 @@ jobs:
           echo "8c5d5e2da1f27050240bb80236673307ee3b40d4b064066d9350f4d64bfd544d  modelo/htdemucs_ft_vocals.onnx" | sha256sum -c -
 
       - name: Bancada
-        run: sh tests/bancada_audio/rodar.sh bancada onnxruntime-1.20.0.jar modelo/htdemucs_ft_vocals.onnx
+        run: sh tests/bancada_audio/rodar.sh bancada onnxruntime-1.20.0.jar modelo/htdemucs_ft_vocals.onnx ${{ inputs.conjunto }}
 
       - name: Resultado
         if: always()
@@ -56,7 +61,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: bancada-audio
+          name: bancada-audio${{ inputs.conjunto }}
           path: |
             bancada/saida/resultado.md
             bancada/saida/resultado.json

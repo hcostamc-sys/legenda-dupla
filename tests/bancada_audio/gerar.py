@@ -1,9 +1,10 @@
 """Bancada do áudio (P14): monta as misturas com gabarito.
 
-    python3 -I gerar.py MATERIAL SAIDA
+    python3 -I gerar.py MATERIAL SAIDA [extra]
 
 MATERIAL: pasta do baixar.sh. Em SAIDA: casos/<id>.wav (o que o app recebe: 44,1 kHz, estéreo, 16 bits),
 vozes/<voz>.wav (a voz limpa e seca de cada caso, mesmo tamanho, para o SI-SDR) e casos.json (o gabarito).
+extra: só as vozes e o ruído de fora da amostra (validação; nada disso entrou na calibração da régua 3).
 Tudo com semente fixa: rodar de novo dá os mesmos arquivos.
 """
 import json
@@ -27,6 +28,14 @@ VOZES = [  # (nome, arquivo, música usada com ela)
     ('v3-homem', '3436-172162-0000.hq.ogg', 'admiralbob77_-_Choice_-_Drum-bass.hq.ogg'),
     ('v4-48k', 'clean_freesound_33711.wav', 'Hungarian_Dance_number_5_-_Allegro_in_F_sharp_minor_(string_orchestra).hq.ogg'),
 ]
+# Fora da amostra (extra): vozes do CMU ARCTIC (3 frases juntas) e ruído real de cozinha
+VOZES_EXTRA = [
+    ('e1-arctic-aew', ['cmu_arctic_us_aew_a0001.wav', 'cmu_arctic_us_aew_a0002.wav', 'cmu_arctic_us_aew_a0003.wav'],
+     'admiralbob77_-_Choice_-_Drum-bass.hq.ogg'),
+    ('e2-arctic-axb', ['cmu_arctic_us_axb_a0004.wav', 'cmu_arctic_us_axb_a0005.wav', 'cmu_arctic_us_axb_a0006.wav'],
+     'Kevin_MacLeod_-_Vibe_Ace.hq.ogg'),
+]
+COZINHA = 'doing_the_dishes.wav'
 PASSARO = '456440__inspectorj__bird-whistling-robin-single-13.hq.ogg'
 
 
@@ -116,14 +125,19 @@ def envelope(ativo, abaixo, pausa):
     return 10 ** (g / 20)
 
 
-def main(material, saida):
-    rng = np.random.default_rng(14)
+def main(material, saida, extra=False):
+    rng = np.random.default_rng(14 if not extra else 15)
     os.makedirs(os.path.join(saida, 'casos'), exist_ok=True)
     os.makedirs(os.path.join(saida, 'vozes'), exist_ok=True)
     passaro = ler(os.path.join(material, PASSARO))
     casos = []
-    for nome, arq_voz, arq_mus in VOZES:
-        v = ler(os.path.join(material, arq_voz))
+    cozinha = ler(os.path.join(material, COZINHA)) if extra else None
+    for nome, arq_voz, arq_mus in (VOZES_EXTRA if extra else VOZES):
+        if extra:
+            pausa = np.zeros((2, int(0.4 * TAXA)))
+            v = np.hstack([np.hstack([ler(os.path.join(material, a)), pausa]) for a in arq_voz])
+        else:
+            v = ler(os.path.join(material, arq_voz))
         v = np.vstack([v.mean(axis=0)] * 2)  # voz no centro (como num vídeo)
         p, ativo = potencia_ativa(v)
         v *= np.sqrt(10 ** (NIVEL_VOZ / 10) / p)
@@ -138,6 +152,10 @@ def main(material, saida):
             itens.append((f'musica{s:+d}', 'musica', s, v + no_nivel(mus, p, s), None))
         for s in SNRS:
             itens.append((f'ruido{s:+d}', 'ruido', s, v + no_nivel(ruido, p, s), None))
+        if extra:
+            coz = recortar(cozinha, n, 10 * TAXA)
+            for s in SNRS:
+                itens.append((f'cozinha{s:+d}', 'cozinha', s, v + no_nivel(coz, p, s), None))
         for nome_sala, rt60, drr, pos in SALAS:
             itens.append((f'eco-{nome_sala}', 'eco', pos, convoluir(v, sala(rt60, drr, rng)), {'rt60': rt60, 'drr': drr}))
         # Documentário: trilha 20 dB abaixo sob a fala e 8 dB abaixo nas pausas + floresta 25 dB abaixo
@@ -152,7 +170,7 @@ def main(material, saida):
         itens.append(('eco-medio+ruido+10', 'eco+ruido', None,
                       convoluir(v, sala(0.7, 2.0, rng)) + no_nivel(ruido, p, 10), None))
         escrever(os.path.join(saida, 'vozes', nome + '.wav'), v)
-        for ident, tipo, nivel, x, extra in itens:
+        for ident, tipo, nivel, x, info in itens:
             pico = np.abs(x).max()
             if pico > 0.98:
                 x = x * 0.98 / pico
@@ -160,8 +178,8 @@ def main(material, saida):
             escrever(os.path.join(saida, 'casos', arq), x)
             c = {'arquivo': arq, 'voz': nome, 'caso': ident, 'tipo': tipo, 'nivel': nivel,
                  'segundos': round(n / TAXA, 2), 'ref': nome + '.wav'}
-            if extra:
-                c.update(extra)
+            if info:
+                c.update(info)
             casos.append(c)
         print(nome, f'{n / TAXA:.1f} s', len(itens), 'casos')
     with open(os.path.join(saida, 'casos.json'), 'w', encoding='utf-8') as f:
@@ -169,4 +187,4 @@ def main(material, saida):
 
 
 if __name__ == '__main__':
-    main(sys.argv[1], sys.argv[2])
+    main(sys.argv[1], sys.argv[2], len(sys.argv) > 3 and sys.argv[3] == 'extra')
