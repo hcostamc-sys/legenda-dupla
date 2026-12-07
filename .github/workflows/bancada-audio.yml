@@ -1,0 +1,62 @@
+# P14: bancada do áudio. Mede a nota do app e o tratamento completo (com o modelo grande, que só o Actions
+# alcança) em misturas com gabarito; DNSMOS P.835 como régua de ouvintes. Não mexe no app nem gera APK.
+name: Bancada do áudio (P14)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['voz-bancada*']
+
+jobs:
+  bancada:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Ferramentas
+        run: |
+          sudo apt-get install -y -qq ffmpeg >/dev/null
+          pip install --quiet numpy scipy soundfile onnxruntime
+          curl -sSfL --retry 3 -o onnxruntime-1.20.0.jar \
+            https://repo1.maven.org/maven2/com/microsoft/onnxruntime/onnxruntime/1.20.0/onnxruntime-1.20.0.jar
+
+      - name: Guardar o modelo entre execuções
+        uses: actions/cache@v4
+        with:
+          path: modelo
+          key: htdemucs-ft-vocals-onnx-v1
+
+      - name: Baixar o modelo (mesma revisão do app)
+        run: |
+          mkdir -p modelo
+          if [ ! -s modelo/htdemucs_ft_vocals.onnx ]; then
+            curl -sSL --retry 3 -o modelo/htdemucs_ft_vocals.onnx \
+              https://huggingface.co/StemSplitio/htdemucs-ft-vocals-onnx/resolve/2ef0d757d3e226d0da85fb8c71514f464fcabdd0/htdemucs_ft_vocals.onnx
+          fi
+          echo "8c5d5e2da1f27050240bb80236673307ee3b40d4b064066d9350f4d64bfd544d  modelo/htdemucs_ft_vocals.onnx" | sha256sum -c -
+
+      - name: Bancada
+        run: sh tests/bancada_audio/rodar.sh bancada onnxruntime-1.20.0.jar modelo/htdemucs_ft_vocals.onnx
+
+      - name: Resultado
+        if: always()
+        run: cat bancada/saida/resultado.md || true
+
+      - name: Guardar resultado e amostras
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: bancada-audio
+          path: |
+            bancada/saida/resultado.md
+            bancada/saida/resultado.json
+            bancada/saida/*.csv
+            bancada/tratado/*.csv
+            bancada/amostras/
+          if-no-files-found: ignore
