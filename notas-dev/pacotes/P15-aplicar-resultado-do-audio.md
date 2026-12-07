@@ -1,0 +1,34 @@
+# P15 — Áudio: aplicar o resultado da bancada (trocar a nota e ajustar a correção, ou remover)
+Status: aguardando decisão
+Modelo sugerido: Opus
+Depende de: P14 (relatório aprovado ou reprovado pelo Heric)
+
+## Objetivo
+Levar ao app o que a bancada decidir. Este pacote só começa depois do relatório do P14; o caminho é escolhido pelo resultado e pela resposta do Heric.
+
+## Itens do log
+- 1 (ver P14).
+
+## Onde mexer (do MAPA)
+- `voz/AnaliseAudio.java` — `analisar`, `LIMITES`, `PESOS`, `TETO`; `ServicoVoz.java` — `analisarVideo`, `VERSAO_ANALISE`; `js/voz.js` — `VERSAO_ANALISE`, `descreverAnalise`, `textoNotaJanela`, `rotuloNota`, `decidirAprimorar`, `textoSubnotas`/`textoDiagnosticoAnalise` (diagnóstico provisório: sai aqui em qualquer caminho); `android/app/src/main/assets/` (modelo DNSMOS, se for o caminho A).
+- Caminho de remoção: `index.html` (`#grupo-voz`, `#voz-video`, `#voz-modelo`, `#cartao-audio`, `#audio-aprimorar`), `js/voz.js`, `js/app.js` (`criarVoz`, `ctx.podeAnalisar`, chamadas em `perguntarIdioma` e `tique`), `ServicoVoz.java`, `MainActivity` (ações de voz), ajustes `vozMargem`/`vozLimpeza`/`vozAuto` em `AJUSTES_PADRAO`/`OPCOES`, `files/voz/` no celular (apagar o modelo de 316 MB na primeira abertura).
+
+## O que fazer (o caminho fica escolhido no fim do P14)
+- A) Nota nova: trocar o cálculo da nota pelo DNSMOS (SIG/OVRL, com a regra que o P14 aprovou), subir `VERSAO_ANALISE` nos dois lados (notas antigas são refeitas), tirar o diagnóstico provisório.
+- B) Correção: aplicar só os ajustes que a bancada mostrou que melhoram (ex.: margem, limpeza, ordem das etapas), com os números do relatório no comentário.
+- C) Remoção: tirar a nota e/ou o tratamento por inteiro, inclusive o modelo baixado, e os ajustes salvos (migração: chaves `voz*` descartadas por `misturarAjustes`).
+- Este pacote provavelmente vai precisar de parte A/B (APK e página) quando o caminho estiver escolhido: dividir na hora, cada parte deixando o app funcionando.
+
+## Critérios de aceitação
+- [ ] Definidos no fim do P14 (números do relatório). Mínimo: o vídeo-documentário que deu 5/10 e o com trilha e floresta ficam ≥ 8; um vídeo com música alta por cima da voz fica ≤ 5.
+
+## Não mexer / regressões a vigiar
+- `CACHE` em `sw.js`; `versionCode`/`versionName`/`VERSAO_APK`.
+- `ld.ajustes`: valores `voz*` antigos.
+
+## Testes
+- Automático: `node --test` (`tests/voz.test.mjs`), `sh tests/voz_java/rodar.sh`, script da bancada.
+- Manual: abrir 3 vídeos (documentário com trilha, entrevista, vídeo com música alta) → nota coerente; Aprimorar o áudio → som melhor que o original.
+
+## Ao terminar
+Regra 9 do CLAUDE.md.
