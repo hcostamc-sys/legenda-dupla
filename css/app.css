@@ -1194,6 +1194,17 @@ body.imersivo:not(.faixa-visivel) .barra-botoes { opacity: 0; pointer-events: no
 .grupo h3 { font-size: 15px; color: var(--ambar); margin: 6px 0; }
 /* bloco Controles (versão 15): partes dentro do mesmo bloco */
 .grupo .subtitulo { font-size: 14px; font-weight: 600; color: var(--texto); margin: 14px 0 6px; }
+/* P13: grupos dos Ajustes em quadros com cantos arredondados (só no painel de Ajustes) */
+#painel-ajustes .painel-conteudo { padding-top: 12px; }
+#painel-ajustes .grupo {
+  background: var(--fundo-3);
+  border: 1px solid var(--borda);
+  border-radius: 14px;
+  padding: 6px 14px 14px;
+  margin: 0 0 14px;
+}
+#painel-ajustes .grupo:last-child { border-bottom: 1px solid var(--borda); margin-bottom: 0; }
+#painel-ajustes .grupo .pm-bloco { background: var(--fundo-2); }
 .subgrupo { margin-top: 4px; }
 .subgrupo[hidden] { display: none; }
 /* Restaurar ajustes padrão: largura toda, contorno âmbar (ação importante, mas não a principal) */
