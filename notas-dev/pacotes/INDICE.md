@@ -15,7 +15,7 @@
 | P12 | Tela cheia à direita e botões de baixo sem o loop da fala | 3, 4a (log 07/12) | 3 | Sonnet | nada | testar |
 | P13 | Menu de configurações em quadros arredondados | 5 (log 07/12) | 2 | Sonnet | P12 | testar |
 | P14 | Áudio: bancada de validação da nota e da correção | 1 (log 07/12) | 4 | Opus | nada | concluído |
-| P15 | Áudio: aplicar o resultado da bancada (ou remover) | 1 (log 07/12) | 4 | Opus | P14 | em andamento |
+| P15 | Áudio: aplicar o resultado da bancada (ou remover) | 1 (log 07/12) | 4 | Opus | P14 | testar |
 | P16 | Aparência de "Tratamento do áudio" na janela de idiomas | 2 (log 07/12) | 2 | Sonnet | P15, P13 | pendente |
 | P17 | Comentários do vídeo — parte A, app (APK) | 4b (log 07/12) | 4 | Opus | nada | pendente |
 | P18 | Comentários do vídeo — parte B, botão com número e janela | 4b (log 07/12) | 4 | Sonnet | P17, P12 | pendente |

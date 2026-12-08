@@ -7,14 +7,15 @@ Para ouvir no celular (14 pares antes/depois): https://claude.ai/artifact/E7i9x2
 
 ## P15 (08/12/2026): depois dos ajustes (caminho A, escolhido pelo Heric)
 Medido do mesmo jeito, nos dois conjuntos. A separação e a limpeza não mudaram; a mixagem foi refeita a partir das faixas
-separadas do P14 (`Bancada misturar`, release `bancada-audio`, `estemas*.tar`) e conferida de novo no Actions.
+separadas do P14 (`Bancada misturar`, release `bancada-audio`, `estemas*.tar`) e conferida de novo no Actions
+(runs 47965156552 principal, 47965159503 fora da amostra, 47965172504 amostras x-).
 
 | | Conjunto principal | Fora da amostra | Antes (P14) |
 |---|---|---|---|
 | Nota (régua 4) | passa nos 5 critérios (folga mínima 0,8 ponto) | passa (folga 1,6) | reprovada por 4 casos |
 | SI-SDR, música e ruído de +10 a −5 dB | +6,6 dB | +5,4 dB | +5,2 e +4,7 |
-| DNSMOS não piora, todos os casos | 87% (pior −0,12: Brahms 20 dB abaixo, nota 10) | 88% (pior −0,03) | 89% (pior −0,27) e 93% |
-| DNSMOS não piora, só onde o app oferece (nota ≤ 5) | 100% de 32 (pior +0,35) | 100% de 23 (pior +0,13) | — |
+| DNSMOS não piora, todos os casos | 88% (pior −0,12: Brahms 20 dB abaixo, nota 10) | 88% (pior −0,03) | 89% (pior −0,27) e 93% |
+| DNSMOS não piora, só onde o app oferece (nota ≤ 5) | 100% de 32 (pior +0,34) | 100% de 23 (pior +0,13) | — |
 | Volume em onda (desvio do que não é voz, depois − antes, ruído até +10 dB) | +0,7 dB | +1,5 dB | +2,8 e +3,6 |
 | Documentário, voz de banda cheia (OVRL) | 2,64 → 2,64 | — | 2,64 → 2,37 |
 

@@ -1,5 +1,5 @@
 # P15 — Áudio: aplicar o resultado da bancada (trocar a nota e ajustar a correção, ou remover)
-Status: em andamento
+Status: testar (régua 4 da nota, mixagem sem onda, tratamento só com nota ≤ 5; APK 0.30; números em notas-dev/bancada-audio.md)
 Modelo sugerido: Opus
 Depende de: P14 (relatório aprovado ou reprovado pelo Heric)
 
