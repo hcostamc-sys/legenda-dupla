@@ -3,6 +3,7 @@
 Medido em 08/12/2026 com as classes do app como estão (régua 3 da nota; tratamento com margem 12 e limpeza 100).
 Scripts: `tests/bancada_audio/` (ver LEIAME.md). Execuções no Actions: `bancada-audio.yml`, runs 47948918932 e 47952853350
 (principal) e 47949208147 e 47952849514 (fora da amostra). Resultado completo e amostras: release `bancada-audio`.
+Para ouvir no celular (14 pares antes/depois): https://claude.ai/artifact/E7i9x2zSbektt8nMRFXo7s (página privada do Heric).
 
 ## Resposta curta
 | | Conjunto principal (4 vozes, 84 casos) | Fora da amostra (2 vozes novas e ruído real, 56 casos) | Veredito pelos critérios fixados |
@@ -40,7 +41,8 @@ Scripts: `tests/bancada_audio/` (ver LEIAME.md). Execuções no Actions: `bancad
   eco forte, de 1,1–1,8 para 2,7–3,1.
 - Onde reprova: a voz de banda cheia (48 kHz) com fundo já baixo piora no DNSMOS (documentário 2,64 → 2,37; música a
   +15 dB 2,61 → 2,37; a +20 dB 2,85 → 2,68), embora o SI-SDR melhore. É justamente o tipo de vídeo do Heric
-  (documentário com trilha baixa), então este ponto pesa.
+  (documentário com trilha baixa), então este ponto pesa. O que cai é a própria voz (SIG 3,58 → 3,38 no documentário;
+  3,54 → 3,38 com música a +15 dB), não o fundo.
 - Outro ponto fraco: ruído de cozinha 5 dB acima da voz piora o SI-SDR (−6 → −10 e −11). Caso extremo, raro em vídeo.
 - Com a voz já limpa, quase nada muda (DNSMOS igual ou um pouco melhor).
 

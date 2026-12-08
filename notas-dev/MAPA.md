@@ -14,6 +14,7 @@
   - `python3 tests/e2e_test.py` (interface com Playwright + player falso `?mock=1`; instalar com `pip install --break-system-packages playwright` e `python3 -m playwright install chromium`);
   - `python3 tests/youtube_aba_test.py` e `tests/youtube_aba_inicio_test.py` (troca de aba do YouTube);
   - `sh tests/voz_java/rodar.sh` (Java da voz mais clara; P09: `testeAnaliseMedidas`/`testeAnaliseCompleta`);
+  - P14: bancada do áudio `tests/bancada_audio/` (nota e tratamento do app contra gabarito e DNSMOS P.835; workflow manual `bancada-audio.yml`, resultado e amostras na release `bancada-audio`; relatório `notas-dev/bancada-audio.md`). Do ambiente do Claude os artefatos do Actions não baixam; logs e releases sim;
   - Actions: `voz-ci.yml` (modelos de voz de verdade, só em branches `voz-*`), `pontuacao.yml` (modelos de pontuação de verdade).
 - Checagem rápida: `node --test` e, para cada arquivo JS mexido, `node --input-type=module --check < js/ARQUIVO.js`. Java: só o Actions compila.
 - Documentação longa: `PLANO.md` (seções numeradas por versão; 22 = voz mais clara v24, 23 = limpeza v25) e `README.md`.
