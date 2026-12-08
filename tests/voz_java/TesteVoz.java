@@ -164,9 +164,10 @@ public class TesteVoz {
         double qps = taxa / 1024.0;
         int k = 2000;
         int de = 600, ate = 1200; // fala de ~13,9 s a ~27,9 s
-        // Fundo alto (−20 dB) e voz em −15 dB: com margem 12, o fundo tem de ir a −27 dB (−7 dB).
+        // Fundo alto (−20 dB) e voz em −15 dB: com margem 12, o fundo tem de ir a −27 dB (−7 dB). P15: fundo
+        // constante (chiado) fica mais EXTRA_CONSTANTE abaixo, num volume só: −13 dB.
         float[] g = MixadorVoz.ganhos(niveis(k, -15f, -20f, de, ate), 12f, taxa);
-        conferir(Math.abs(g[900] + 7f) < 0.05, "meio da fala: " + g[900]);
+        conferir(Math.abs(g[900] + 7f + MixadorVoz.EXTRA_CONSTANTE) < 0.05, "meio da fala: " + g[900]);
         conferir(Math.abs(g[100]) < 1e-3, "antes da fala: " + g[100]);
         conferir(Math.abs(g[1900]) < 0.05, "bem depois da fala: " + g[1900]);
         // Antecipa: 150 ms antes da fala já está abaixando (alvo vale desde 200 ms antes)
@@ -175,6 +176,14 @@ public class TesteVoz {
         // Segura: 200 ms depois do fim da fala (com a voz "continuando" 250 ms) ainda baixo
         int depois = ate + (int) Math.round(0.2 * qps);
         conferir(g[depois] < -6.5f, "200 ms depois da fala: " + g[depois]);
+        // P15: música (fundo que varia) a −20 dB: segue a regra comum (−7 dB na fala) e segura nas pausas curtas
+        MixadorVoz.Niveis mus = niveis(k, -15f, -20f, de, ate);
+        for (int i = 0; i < k; i++) mus.fundo[i] = (i / 20) % 2 == 0 ? -17f : -27f; // ~0,5 s alto, 0,5 s baixo
+        for (int i = 800; i < 850; i++) mus.voz[i] = -90f; // pausa de ~1,2 s no meio da fala
+        float[] gm = MixadorVoz.ganhos(mus, 12f, taxa);
+        float gmMax = -100, gmMin = 100;
+        for (int i = de + 20; i < ate - 5; i++) { gmMax = Math.max(gmMax, gm[i]); gmMin = Math.min(gmMin, gm[i]); }
+        conferir(gmMin < -6f && gmMax - gmMin < 1.5f, "música: ganho na fala de " + gmMin + " a " + gmMax);
         // Fundo já baixo (−40 dB): não mexe
         float[] g2 = MixadorVoz.ganhos(niveis(k, -15f, -40f, de, ate), 12f, taxa);
         float minimo = 0;
@@ -208,6 +217,25 @@ public class TesteVoz {
             menor = Math.min(menor, g[i]);
         }
         conferir(maior - menor < 0.3f, "ganho oscilou entre sílabas: " + menor + " a " + maior);
+    }
+
+    /** P15: chiado constante e voz que sobe e desce de palavra em palavra: o ganho não pode fazer "onda". */
+    static void testeChiadoSemOnda() {
+        int taxa = 44100;
+        int k = 3000;
+        float[] v = new float[k], f = new float[k];
+        java.util.Random r = new java.util.Random(5);
+        for (int i = 0; i < k; i++) {
+            f[i] = -22f + (float) r.nextGaussian() * 0.7f; // chiado: quase constante
+            int palavra = i / 15; // ~0,35 s por palavra
+            boolean fala = i >= 300 && i < 2700 && palavra % 5 != 4; // uma pausa a cada 5 palavras
+            v[i] = fala ? -12f - 12f * (float) Math.abs(Math.sin(palavra * 1.7)) : -85f;
+        }
+        float[] g = MixadorVoz.ganhos(new MixadorVoz.Niveis(v, f), 12f, taxa);
+        float maior = -100, menor = 100;
+        for (int i = 400; i < 2600; i++) { maior = Math.max(maior, g[i]); menor = Math.min(menor, g[i]); }
+        conferir(menor < -3f, "chiado: deveria abaixar; veio " + menor);
+        conferir(maior - menor < 1f, "chiado: ganho em onda, de " + menor + " a " + maior);
     }
 
     static void testeMedidorEAplicador() {
@@ -519,6 +547,7 @@ public class TesteVoz {
         testeSeparadorPassagem();
         testeGanhos();
         testeSilabas();
+        testeChiadoSemOnda();
         testeMedidorEAplicador();
         testeFft();
         testeLimpadorIdentidade();

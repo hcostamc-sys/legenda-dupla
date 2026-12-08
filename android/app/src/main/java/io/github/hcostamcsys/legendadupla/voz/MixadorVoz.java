@@ -17,9 +17,10 @@ import java.util.Arrays;
  *    em dB, só na faixa de 250 Hz a 4 kHz (onde a música mais atrapalha entender a fala; os graves
  *    pesam muito no volume e pouco no entendimento).
  * 2) Ganho do fundo (offline, com o arquivo inteiro): enquanto alguém fala, o fundo tem de ficar pelo menos
- *    "margem" dB abaixo da voz; se já está, não muda nada. O fundo abaixa um pouco antes de a fala começar e
- *    só volta devagar depois que ela termina (sem "bombear" entre as sílabas), e nunca some de vez
- *    (no máximo REDUCAO_MAX dB a menos). Sem fala, o fundo fica no volume original.
+ *    "margem" dB abaixo do nível típico da voz; se já está, não muda nada. O fundo abaixa um pouco antes de a
+ *    fala começar, fica abaixado nas pausas curtas e só volta devagar depois (sem "bombear"), e nunca some de vez
+ *    (no máximo REDUCAO_MAX dB a menos). Sem fala, o fundo fica no volume original; fundo constante (chiado) fica
+ *    num volume só (ver ganhos, P15).
  * 3) Mixagem: voz + ganho × fundo. Onde o ganho é 1, sai exatamente o áudio original.
  * Java puro (sem Android).
  */
@@ -159,9 +160,31 @@ public final class MixadorVoz {
 
     // ------------------------------------------------------------------ ganho do fundo
 
+    /** P15: pausa que não solta o fundo (s): entre frases o fundo continua abaixado. */
+    static final double PAUSA_SEGURA_S = 1.5;
+    /** P15: bloco em que se decide se o fundo é constante (chiado, zumbido, ventilador) (s). */
+    static final double BLOCO_S = 5;
+    /** P15: fundo constante = nível (média de 0,4 s) variando menos que isso dentro do bloco (p90 − p10, dB). */
+    static final float VARIACAO_CONSTANTE_DB = 6f;
+    /**
+     * P15: fundo constante fica mais isso abaixo da voz (dB): chiado não é trilha, e um volume só não "bombeia".
+     * Medido na bancada (conjunto de fora da amostra): com 6, SI-SDR médio +5,4 dB (era +4,8).
+     */
+    public static final float EXTRA_CONSTANTE = 6f;
+
     /**
      * Ganho do fundo por quadro (dB, de −REDUCAO_MAX a 0). taxa: amostras por segundo.
      * margem: quanto o fundo tem de ficar abaixo da voz enquanto alguém fala (dB).
+     *
+     * P15 (08/12/2026): antes o quanto abaixar seguia a voz quadro a quadro (pouco nas sílabas fortes, muito nas
+     * fracas e nas bordas das frases); com um chiado constante, o chiado subia e descia 10 a 15 dB a cada segundo
+     * (o "volume em onda" que o Heric ouviu nos pares 5 e 8 da bancada; medido com as faixas separadas: o fundo
+     * separado fica constante, só o ganho variava). Agora:
+     *  - a conta usa o nível típico da fala do vídeo (mediana dos quadros com voz), não o de cada sílaba, e o fundo
+     *    médio de 0,4 s (não segue cada batida);
+     *  - pausas de até PAUSA_SEGURA_S não soltam o fundo; o ganho abaixa em ~0,1 s e volta em ~0,6 s;
+     *  - fundo constante no bloco de BLOCO_S (chiado): um ganho só para o bloco inteiro, com ou sem fala, igual
+     *    à mediana do que a fala dos blocos vizinhos pede. Sem fala por perto, fica no volume original.
      */
     public static float[] ganhos(Niveis nv, float margem, int taxa) {
         int k = nv.quadros();
@@ -169,11 +192,11 @@ public final class MixadorVoz {
         if (k == 0) return g;
         double qps = taxa / (double) QUADRO; // quadros por segundo
         int segurarVoz = (int) Math.round(0.25 * qps);  // a voz "continua" 250 ms depois de cada sílaba
-        int vizFundo = (int) Math.round(0.05 * qps);    // picos do fundo (batidas) em ±50 ms
+        int meiaMedia = (int) Math.round(0.2 * qps);    // fundo médio em ±200 ms
         int antes = (int) Math.round(0.20 * qps);       // abaixa 200 ms antes de a fala começar
-        int depois = (int) Math.round(0.30 * qps);      // espera 300 ms depois de a fala terminar
+        int depois = (int) Math.round(PAUSA_SEGURA_S * qps);
 
-        // Nível típico da fala neste vídeo (percentil 90 dos quadros com algum som na faixa da voz).
+        // Nível alto da fala neste vídeo (percentil 90 dos quadros com algum som na faixa da voz) e o limiar de fala.
         float[] validos = new float[k];
         int nv2 = 0;
         for (float x : nv.voz) if (x > -70f) validos[nv2++] = x;
@@ -181,24 +204,44 @@ public final class MixadorVoz {
         Arrays.sort(validos, 0, nv2);
         float referencia = validos[Math.min(nv2 - 1, (int) (0.9 * nv2))];
         float limiar = Math.max(referencia - 22f, -60f);
+        // Nível típico da fala: mediana dos quadros acima do limiar.
+        int ini = 0;
+        while (ini < nv2 && validos[ini] < limiar) ini++;
+        float tipica = validos[ini + (nv2 - ini) / 2];
 
         float[] envVoz = maxJanela(nv.voz, segurarVoz, 0);
-        float[] envFundo = maxJanela(nv.fundo, vizFundo, vizFundo);
+        float[] fundoMedio = mediaDb(nv.fundo, meiaMedia);
+        boolean[] fala = new boolean[k];
         float[] alvo = new float[k];
         for (int i = 0; i < k; i++) {
-            float a = 0f;
-            if (envVoz[i] >= limiar) {
-                a = Math.min(0f, (envVoz[i] - margem) - envFundo[i]);
-                if (a > -1f) a = 0f; // diferença pequena: não mexe
-                a = Math.max(a, -REDUCAO_MAX);
-            }
-            alvo[i] = a;
+            fala[i] = envVoz[i] >= limiar;
+            alvo[i] = fala[i] ? alvoDe(tipica - margem - fundoMedio[i]) : 0f;
         }
-        // Antecipa e segura: o menor alvo entre "antes" quadros à frente e "depois" quadros atrás.
+        // Pausas curtas seguram o fundo abaixado; antecipa o começo da fala.
         float[] g1 = minJanela(alvo, depois, antes);
-        // Suaviza: abaixa rápido (40 ms) e sobe devagar (350 ms).
-        double desce = 1 - Math.exp(-1 / (0.04 * qps));
-        double sobe = 1 - Math.exp(-1 / (0.35 * qps));
+
+        // Fundo constante: um ganho só por bloco (mediana do que a fala dos blocos vizinhos pede).
+        int bloco = Math.max(1, (int) Math.round(BLOCO_S * qps));
+        int nb = (k + bloco - 1) / bloco;
+        float[] porBloco = new float[nb];
+        boolean[] constante = new boolean[nb];
+        for (int b = 0; b < nb; b++) {
+            int a0 = b * bloco, a1 = Math.min(k, a0 + bloco);
+            constante[b] = variacao(fundoMedio, a0, a1) < VARIACAO_CONSTANTE_DB;
+            if (!constante[b]) continue;
+            int v0 = Math.max(0, a0 - bloco), v1 = Math.min(k, a1 + bloco);
+            float[] pedidos = new float[v1 - v0];
+            int np = 0;
+            for (int i = v0; i < v1; i++) if (fala[i]) pedidos[np++] = alvoDe(tipica - margem - EXTRA_CONSTANTE - fundoMedio[i]);
+            if (np < Math.round(0.5 * qps)) continue; // menos de meio segundo de fala por perto: segue a regra comum
+            Arrays.sort(pedidos, 0, np);
+            porBloco[b] = pedidos[np / 2];
+            for (int i = a0; i < a1; i++) g1[i] = porBloco[b];
+        }
+
+        // Suaviza: abaixa em ~0,1 s e sobe em ~0,6 s.
+        double desce = 1 - Math.exp(-1 / (0.1 * qps));
+        double sobe = 1 - Math.exp(-1 / (0.6 * qps));
         double atual = 0;
         for (int i = 0; i < k; i++) {
             double a = g1[i];
@@ -206,6 +249,36 @@ public final class MixadorVoz {
             g[i] = (float) atual;
         }
         return g;
+    }
+
+    /** Quanto abaixar para a diferença dada (fundo − limite, negativa = abaixar); pouca diferença não mexe. */
+    private static float alvoDe(float a) {
+        a = Math.min(0f, a);
+        if (a > -1f) return 0f;
+        return Math.max(a, -REDUCAO_MAX);
+    }
+
+    /** Média de potência de x (dB) em x[i-meia .. i+meia], de volta em dB. */
+    static float[] mediaDb(float[] x, int meia) {
+        int n = x.length;
+        double[] acum = new double[n + 1];
+        for (int i = 0; i < n; i++) acum[i + 1] = acum[i] + Math.pow(10, x[i] / 10.0);
+        float[] r = new float[n];
+        for (int i = 0; i < n; i++) {
+            int a = Math.max(0, i - meia), b = Math.min(n, i + meia + 1);
+            r[i] = db((acum[b] - acum[a]) / (b - a));
+        }
+        return r;
+    }
+
+    /** p90 − p10 de x[a..b) ignorando silêncio (abaixo de −70 dB); bloco quase mudo = 99 (não é constante). */
+    static float variacao(float[] x, int a, int b) {
+        float[] v = new float[b - a];
+        int n = 0;
+        for (int i = a; i < b; i++) if (x[i] > -70f) v[n++] = x[i];
+        if (n < Math.max(5, (b - a) / 2)) return 99f;
+        Arrays.sort(v, 0, n);
+        return v[(int) (0.9 * (n - 1))] - v[(int) (0.1 * (n - 1))];
     }
 
     /** Máximo de x[i-atras .. i+frente]. */
