@@ -3,6 +3,14 @@ Status: pendente
 Modelo sugerido: Opus
 Depende de: P14 (relatório aprovado ou reprovado pelo Heric)
 
+## Decisão do Heric (07/12/2026, depois de ouvir as amostras do P14)
+Caminho A, "Manter e ajustar": a nota vira só aviso de áudio ruim, com o eco pesando mais; o tratamento só é oferecido
+quando a nota é baixa. Todo ajuste é medido de novo na bancada (`tests/bancada_audio/`, inclusive o conjunto extra, fora
+da amostra) antes de ir para o app; números em `notas-dev/bancada-audio.md`.
+Achado dele ao ouvir: nos pares 5 e 8 (chiado 5 dB abaixo; eco médio + chiado) o volume fica "em onda", subindo e
+descendo de forma estranha. Provável causa (hipótese, conferir): o `MixadorVoz` abaixa o fundo (que ali é o chiado)
+durante a fala e solta nas pausas, e o chiado constante "bombeia". Corrigir isso no P15 e conferir ouvindo os mesmos pares.
+
 ## Objetivo
 Levar ao app o que a bancada decidir. Este pacote só começa depois do relatório do P14; o caminho é escolhido pelo resultado e pela resposta do Heric.
 
