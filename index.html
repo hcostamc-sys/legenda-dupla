@@ -223,6 +223,11 @@
         <button id="btn-modo-legenda" type="button" class="btn-ctrl" aria-pressed="false" aria-label="Mostrar as falas em lista (anterior, atual e próxima)" title="Lista de falas">
           <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3.5" width="14" height="2.2" rx="1.1" opacity="0.5"/><rect x="3" y="9.6" width="18" height="4.8" rx="1.6"/><rect x="5" y="18.3" width="14" height="2.2" rx="1.1" opacity="0.5"/></svg>
         </button>
+        <!-- P18: balão com o número de comentários do vídeo (só no app 31+, que busca os comentários) -->
+        <button id="btn-comentarios" type="button" class="btn-ctrl btn-comentarios" hidden aria-haspopup="dialog" aria-label="Comentários do vídeo" title="Comentários">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M6 3h12a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H8l-4 4V5a2 2 0 0 1 2-2zM7 7v2h10V7zm0 4v2h7v-2z"/></svg>
+          <span id="comentarios-numero" class="comentarios-numero"></span>
+        </button>
       </div>
       <button id="btn-play" type="button" class="btn-play" aria-label="Tocar">
         <svg class="ico-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg>
@@ -688,6 +693,25 @@
     <p class="dica">A semana vai de segunda a domingo.</p>
     <div class="dialogo-botoes">
       <button id="tempo-fechar" type="button" class="btn btn-principal">Fechar</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============================== COMENTÁRIOS DO VÍDEO (P18) ============================== -->
+<div id="tela-comentarios" class="dialogo" hidden role="dialog" aria-modal="true" aria-labelledby="comentarios-titulo">
+  <div class="dialogo-caixa caixa-comentarios">
+    <header class="comentarios-topo">
+      <h2 id="comentarios-titulo">Comentários</h2>
+      <button id="comentarios-fechar" type="button" class="btn-topo" aria-label="Fechar os comentários">✕</button>
+    </header>
+    <div id="comentarios-rolagem" class="comentarios-rolagem">
+      <ul id="comentarios-lista" class="comentarios-lista"></ul>
+      <p id="comentarios-aviso" class="dica comentarios-aviso" hidden></p>
+      <div id="comentarios-carregando" class="roda roda-mini comentarios-roda" hidden aria-label="Carregando"></div>
+      <button id="comentarios-tentar" type="button" class="btn" hidden>Tentar de novo</button>
+    </div>
+    <div class="dialogo-botoes">
+      <a id="comentarios-escrever" class="btn btn-principal" href="#" target="_blank" rel="noopener">Escrever no YouTube</a>
     </div>
   </div>
 </div>

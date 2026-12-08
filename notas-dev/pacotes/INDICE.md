@@ -18,7 +18,7 @@
 | P15 | Áudio: aplicar o resultado da bancada (ou remover) | 1 (log 07/12) | 4 | Opus | P14 | testar |
 | P16 | Aparência de "Tratamento do áudio" na janela de idiomas | 2 (log 07/12) | 2 | Sonnet | P15, P13 | testar |
 | P17 | Comentários do vídeo — parte A, app (APK) | 4b (log 07/12) | 4 | Opus | nada | testar |
-| P18 | Comentários do vídeo — parte B, botão com número e janela | 4b (log 07/12) | 4 | Sonnet | P17, P12 | pendente |
+| P18 | Comentários do vídeo — parte B, botão com número e janela | 4b (log 07/12) | 4 | Sonnet | P17, P12 | testar |
 
 ## Lista normalizada (log de 28/11/2026)
 1. Folga: opções 0,18 / 0,3 / 0,45, padrão 0,3 → P01

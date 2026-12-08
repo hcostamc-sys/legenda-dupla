@@ -1,5 +1,5 @@
 # P18 — Comentários do vídeo — parte B, tela: botão com número e janela de leitura
-Status: pendente
+Status: testar
 Modelo sugerido: Sonnet
 Depende de: P17, P12
 
@@ -32,6 +32,12 @@ Botão de balão de comentário na barra de baixo, com o número de comentários
 ## Testes
 - Automático: `node --test`; `python3 tests/e2e_test.py` (o player falso não tem comentários: o botão fica escondido).
 - Manual: abrir vídeo → balão com o número → tocar → lista → rolar → carrega mais → "Escrever no YouTube" → abre o vídeo no YouTube do app.
+
+## Feito (08/12/2026, só página, cache ld-v52)
+- `#btn-comentarios` (o próprio botão é um balão, com o número dentro) depois de `#btn-modo-legenda`; só aparece no app 31+ (o P17 saiu como APK 31, não 30) e com id de vídeo válido.
+- Janela `#tela-comentarios`: lista (autor, data, texto, curtidas, coração do criador, fixado), "Ver N respostas" (mesma ação do app com `respostasPagina`), próxima página ao chegar a ~400 px do fim, avisos por estado e "Tentar de novo".
+- Desvio do plano: "Escrever no YouTube" é um link para `https://www.youtube.com/watch?v=ID`, não `mandarAoApp({acao:'youtube'})`. Motivo: o painel do YouTube do app, ao abrir um vídeo, chama `escolherVideo` e devolve o vídeo ao Legenda Dupla (`doUpdateVisitedHistory`), sem dar tempo de comentar. O link vai pelo `shouldOverrideUrlLoading` da página, que abre fora (app oficial do YouTube; sem ele, o navegador). Sem mexer no APK.
+- Partes puras em `js/comentarios.js` (`abreviarNumero`, `tituloComentarios`, `dataRelativa`, `textoEstadoComentarios`), teste `tests/comentarios.test.mjs`.
 
 ## Ao terminar
 Regra 9 do CLAUDE.md.

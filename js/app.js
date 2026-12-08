@@ -22,6 +22,7 @@ import { lerTimedText, infoUrl, faixaSugerida } from './timedtext.js';
 import { urlBusca, misturarFiltros, OPCOES_FILTROS } from './busca.js';
 import { ligarGestos, TOQUE_MAX_MS } from './gestos.js';
 import { criarVoz } from './voz.js';
+import { abreviarNumero, tituloComentarios, dataRelativa, textoEstadoComentarios } from './comentarios.js';
 import {
   carregarAjustes, salvarAjustes, salvarVideo, AJUSTES_PADRAO, obterVideo, listarVideos,
   apagarVideo, montarBackup, importarBackup, estaSoNaMemoria, carregarChaveIA, salvarChaveIA, apagarChaveIA,
@@ -1007,6 +1008,7 @@ async function abrirVideo(reg, inicio, origem = 'youtube') {
   fecharMenuTraducao();
   atualizarBotaoTraducao();
   atualizarBotaoModoLegenda();
+  iniciarComentarios(reg.id); // P18: número do balão
   if (S.modelo) S.modelo.ctrl.abort(); // o modelo trabalhava para o vídeo anterior
   reprocessar();
   pontuarAoFundo(); // vídeo salvo antes do pacote: ganha a pontuação melhorada agora
@@ -1125,6 +1127,7 @@ function fecharVideo() {
   zerarLegendaYoutube();
   zerarAnuncio();
   $('#tela-idioma').hidden = true;
+  fecharComentarios(false);
   encerrarPlayer();
   cancelarToqueLivre();
   cancelarTraducaoAuto();
@@ -2903,6 +2906,219 @@ function fecharTempoAssistido() {
   $('#tela-tempo').hidden = true;
 }
 
+// ============================== COMENTÁRIOS DO VÍDEO (P18) ==============================
+// O app (31+, P17) busca os comentários pelo NewPipe e responde em window.ldComentarios. O número aparece no
+// balão da barra de baixo; a janela mostra a lista e pede a próxima página ao chegar perto do fim.
+const COMENTARIOS_DEMORA_MS = 25000; // pedido sem resposta depois disso pode ser feito de novo
+
+function podeComentarios() {
+  return ANDROID && APK >= 31 && !!window.LDNativo;
+}
+
+const COM = { id: '', total: -1, estado: '', qtd: 0, proxima: '', pedindo: null, pedidoEm: 0, erroMais: '', respostas: new Map(), tocava: false };
+
+/** Vídeo novo: zera a lista e pede a primeira página (traz o número para o balão). */
+function iniciarComentarios(id) {
+  fecharComentarios(false);
+  Object.assign(COM, { id: id || '', total: -1, estado: '', qtd: 0, proxima: '', pedindo: null, pedidoEm: 0, erroMais: '', respostas: new Map() });
+  $('#comentarios-lista').textContent = '';
+  const ok = podeComentarios() && /^[A-Za-z0-9_-]{11}$/.test(COM.id);
+  $('#btn-comentarios').hidden = !ok;
+  atualizarBotaoComentarios();
+  if (ok) pedirPaginaComentarios('');
+}
+
+function pedirPaginaComentarios(pagina) {
+  COM.pedindo = pagina;
+  COM.pedidoEm = Date.now();
+  COM.erroMais = '';
+  mandarAoApp({ acao: 'comentarios', id: COM.id, pagina });
+  desenharEstadoComentarios();
+}
+
+function pedidoComentariosParado() {
+  return COM.pedindo !== null && Date.now() - COM.pedidoEm > COMENTARIOS_DEMORA_MS;
+}
+
+function atualizarBotaoComentarios() {
+  const numero = COM.total >= 0 ? abreviarNumero(COM.total) : '';
+  $('#comentarios-numero').textContent = numero;
+  $('#btn-comentarios').setAttribute('aria-label', numero ? `Comentários do vídeo: ${numero}` : 'Comentários do vídeo');
+}
+
+window.ldComentarios = (json) => {
+  let r;
+  try { r = typeof json === 'string' ? JSON.parse(json) : json; } catch { return; }
+  if (!r || r.id !== COM.id) return; // resposta de um vídeo anterior
+  const pagina = r.pagina || '';
+  const resp = COM.respostas.get(pagina);
+  if (resp) { receberRespostas(resp, pagina, r); return; }
+  if (pagina !== COM.pedindo) return;
+  COM.pedindo = null;
+  if (pagina === '') {
+    COM.estado = r.estado || 'erro';
+    if (Number(r.total) >= 0) COM.total = Number(r.total);
+  } else if (r.estado !== 'ok') {
+    COM.erroMais = r.estado || 'erro';
+  }
+  if (r.estado === 'ok') {
+    const lista = Array.isArray(r.comentarios) ? r.comentarios : [];
+    const frag = document.createDocumentFragment();
+    for (const c of lista) frag.append(elementoComentario(c, true));
+    $('#comentarios-lista').append(frag);
+    COM.qtd += lista.length;
+    COM.proxima = r.proxima || '';
+  }
+  atualizarBotaoComentarios();
+  desenharEstadoComentarios();
+  conferirFimComentarios();
+};
+
+/** Um comentário na lista (respostas: sem o botão de abrir respostas). */
+function elementoComentario(c, comRespostas) {
+  const li = document.createElement('li');
+  li.className = 'comentario';
+  if (c.fixado) {
+    const f = document.createElement('div');
+    f.className = 'comentario-fixado';
+    f.textContent = '📌 Fixado';
+    li.append(f);
+  }
+  const cabeca = document.createElement('div');
+  cabeca.className = 'comentario-cabeca';
+  const autor = document.createElement('span');
+  autor.className = `comentario-autor${c.dono ? ' dono' : ''}`;
+  autor.translate = false;
+  autor.textContent = `${c.autor || ''}${c.verificado ? ' ✓' : ''}`;
+  cabeca.append(autor);
+  const quando = dataRelativa(c.em);
+  if (quando) {
+    const d = document.createElement('span');
+    d.textContent = quando;
+    cabeca.append(d);
+  }
+  const texto = document.createElement('p');
+  texto.className = 'comentario-texto';
+  texto.translate = false;
+  texto.textContent = c.texto || '';
+  const pe = document.createElement('div');
+  pe.className = 'comentario-pe';
+  const curtidas = Number(c.curtidas) >= 0 ? abreviarNumero(c.curtidas) : (c.curtidasTexto || '');
+  if (curtidas && curtidas !== '0') {
+    const s = document.createElement('span');
+    s.textContent = `👍 ${curtidas}`;
+    pe.append(s);
+  }
+  if (c.coracao) {
+    const s = document.createElement('span');
+    s.textContent = '❤️ do criador';
+    pe.append(s);
+  }
+  if (comRespostas && Number(c.respostas) > 0 && c.respostasPagina) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'btn-link';
+    const n = Number(c.respostas);
+    b.textContent = n === 1 ? 'Ver 1 resposta' : `Ver ${abreviarNumero(n)} respostas`;
+    b.addEventListener('click', () => pedirRespostas(c.respostasPagina, li, b));
+    pe.append(b);
+  }
+  li.append(cabeca, texto);
+  if (pe.childElementCount) li.append(pe);
+  return li;
+}
+
+function pedirRespostas(pagina, li, botao) {
+  let ul = li.querySelector('.comentario-respostas');
+  if (!ul) {
+    ul = document.createElement('ul');
+    ul.className = 'comentario-respostas';
+    li.append(ul);
+  }
+  COM.respostas.set(pagina, { ul, botao });
+  botao.disabled = true;
+  botao.textContent = 'Carregando…';
+  mandarAoApp({ acao: 'comentarios', id: COM.id, pagina });
+}
+
+function receberRespostas(resp, pagina, r) {
+  COM.respostas.delete(pagina);
+  const { ul, botao } = resp;
+  const nova = botao.cloneNode(false); // tira o clique antigo
+  nova.disabled = false;
+  if (r.estado === 'ok') {
+    for (const c of (Array.isArray(r.comentarios) ? r.comentarios : [])) ul.append(elementoComentario(c, false));
+    if (!r.proxima) { botao.remove(); return; }
+    nova.textContent = 'Ver mais respostas';
+    nova.addEventListener('click', () => pedirRespostas(r.proxima, ul.parentElement, nova));
+  } else {
+    nova.textContent = 'Tentar de novo';
+    nova.addEventListener('click', () => pedirRespostas(pagina, ul.parentElement, nova));
+  }
+  botao.remove();
+  ul.after(nova); // o botão fica embaixo das respostas
+}
+
+function desenharEstadoComentarios() {
+  $('#comentarios-titulo').textContent = tituloComentarios(COM.total);
+  const pedindo = COM.pedindo !== null;
+  $('#comentarios-carregando').hidden = !pedindo;
+  let aviso = '';
+  let tentar = false;
+  if (!pedindo) {
+    if (COM.estado && COM.estado !== 'ok') {
+      aviso = textoEstadoComentarios(COM.estado);
+      tentar = COM.estado === 'semInternet' || COM.estado === 'erro';
+    } else if (COM.erroMais) {
+      aviso = COM.erroMais === 'semInternet' ? textoEstadoComentarios('semInternet') : 'Não foi possível carregar mais comentários.';
+      tentar = true;
+    } else if (COM.estado === 'ok' && !COM.qtd && !COM.proxima) {
+      aviso = 'Ainda não há comentários neste vídeo.';
+    }
+  }
+  $('#comentarios-aviso').textContent = aviso;
+  $('#comentarios-aviso').hidden = !aviso;
+  $('#comentarios-tentar').hidden = !tentar;
+}
+
+/** Janela aberta e lista perto do fim (ou curta demais para rolar): pede a próxima página. */
+function conferirFimComentarios() {
+  if ($('#tela-comentarios').hidden || !COM.proxima || COM.erroMais) return;
+  if (COM.pedindo !== null && !pedidoComentariosParado()) return;
+  const r = $('#comentarios-rolagem');
+  if (r.scrollTop + r.clientHeight >= r.scrollHeight - 400) pedirPaginaComentarios(COM.proxima);
+}
+
+function tentarComentariosDeNovo() {
+  if (COM.estado !== 'ok') pedirPaginaComentarios('');
+  else if (COM.proxima) pedirPaginaComentarios(COM.proxima);
+}
+
+function abrirComentarios() {
+  if (!S.player || !COM.id) return;
+  fecharCartao();
+  fecharMenuTraducao();
+  fecharPaineis();
+  COM.tocava = S.player.estado() === 1;
+  if (COM.tocava) S.player.pausar();
+  $('#comentarios-escrever').href = `https://www.youtube.com/watch?v=${COM.id}`;
+  $('#tela-comentarios').hidden = false;
+  // A primeira página falhou ou não chegou: pede de novo ao abrir.
+  if ((COM.estado === '' || COM.estado === 'semInternet' || COM.estado === 'erro')
+      && (COM.pedindo === null || pedidoComentariosParado())) pedirPaginaComentarios('');
+  desenharEstadoComentarios();
+  conferirFimComentarios();
+  $('#comentarios-fechar').focus();
+}
+
+/** Fecha a janela; volta a tocar se o vídeo tocava quando ela abriu. */
+function fecharComentarios(voltarATocar = true) {
+  const estavaAberta = !$('#tela-comentarios').hidden;
+  $('#tela-comentarios').hidden = true;
+  if (estavaAberta && voltarATocar && COM.tocava && S.player) S.player.tocar();
+  COM.tocava = false;
+}
+
 /** Vai para o início de uma unidade, um pouco antes, dentro do silêncio que a separa da anterior. */
 function irParaIndice(i) {
   const p = S.player;
@@ -4290,6 +4506,7 @@ function ajustarSincronia(alvo, d) {
 function aoTeclar(ev) {
   if ($('#tela-assistir').hidden || !S.player) return;
   if (!$('#dialogo').hidden || !$('#tela-chave-ia').hidden || !$('#tela-tutorial-ia').hidden) return;
+  if (!$('#tela-comentarios').hidden) { if (ev.key === 'Escape') fecharComentarios(); return; } // P18
   if (ev.key === 'Escape') {
     fecharCartao();
     fecharMenuTraducao();
@@ -4449,6 +4666,7 @@ window.ldVoltar = () => {
   if (!$('#tela-tutorial-ia').hidden) { fecharTutorialIA(); return 'ok'; }
   if (!$('#tela-chave-ia').hidden) { fecharJanelaChave(); return 'ok'; }
   if (!$('#tela-tempo').hidden) { fecharTempoAssistido(); return 'ok'; }
+  if (!$('#tela-comentarios').hidden) { fecharComentarios(); return 'ok'; }
   if (!$('#tela-carregando').hidden) { cancelarCarregando(); return 'ok'; }
   if (!$('#tela-idioma').hidden) { $('#idioma-cancelar').click(); return 'ok'; }
   if (aberto($('#painel-ajustes')) || aberto($('#ajuda'))) { fecharPaineis(); return 'ok'; }
@@ -4777,6 +4995,12 @@ function ligarEventos() {
   window.addEventListener('popstate', () => { if (telaABAberta()) cancelarTelaAB(true); });
   $('#btn-traducao').addEventListener('click', (ev) => { ev.stopPropagation(); abrirMenuTraducao(); });
   $('#btn-modo-legenda').addEventListener('click', alternarModoLegenda);
+  // P18: comentários do vídeo
+  $('#btn-comentarios').addEventListener('click', abrirComentarios);
+  $('#comentarios-fechar').addEventListener('click', () => fecharComentarios());
+  $('#tela-comentarios').addEventListener('click', (ev) => { if (ev.target === ev.currentTarget) fecharComentarios(); });
+  $('#comentarios-rolagem').addEventListener('scroll', conferirFimComentarios, { passive: true });
+  $('#comentarios-tentar').addEventListener('click', tentarComentariosDeNovo);
   window.addEventListener('resize', () => ajustarEscala());
   for (const op of $$('#menu-traducao [data-modo]')) {
     op.addEventListener('click', (ev) => { ev.stopPropagation(); definirModoTraducao(op.dataset.modo); seloTraducao(op.dataset.modo); });

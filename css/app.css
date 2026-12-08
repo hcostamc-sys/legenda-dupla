@@ -1940,3 +1940,43 @@ html[data-troca="volta"]::view-transition-old(root) { animation-name: vt-recua-d
 .lista-tempo dd { margin: 0; font-variant-numeric: tabular-nums; }
 .lista-tempo .tempo-total dt, .lista-tempo .tempo-total dd { font-size: 18px; }
 .lista-tempo .tempo-total dd { font-weight: 700; }
+
+/* P18: balão de comentários na barra de baixo (o próprio botão é o balão, com o número dentro) */
+.btn-ctrl.btn-comentarios {
+  width: auto;
+  min-width: 44px;
+  padding: 0 11px;
+  gap: 5px;
+  border-radius: 22px 22px 22px 6px;
+}
+.btn-comentarios svg { width: 20px; height: 20px; }
+.comentarios-numero { font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.comentarios-numero:empty { display: none; }
+
+/* P18: janela dos comentários */
+.caixa-comentarios {
+  display: flex;
+  flex-direction: column;
+  max-height: min(88vh, 720px);
+  width: min(560px, 100%);
+  padding: 12px 12px 14px;
+}
+.comentarios-topo { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+.comentarios-topo h2 { margin: 0 4px; font-size: 18px; }
+.comentarios-rolagem { flex: 1; min-height: 120px; overflow-y: auto; overscroll-behavior: contain; margin-bottom: 12px; }
+.comentarios-lista { list-style: none; margin: 0; padding: 0; }
+.comentario { padding: 10px 4px; border-top: 1px solid var(--borda); }
+.comentario:first-child { border-top: 0; }
+.comentario-cabeca { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; font-size: 13px; color: var(--texto-2); }
+.comentario-autor { font-weight: 700; color: var(--texto); }
+.comentario-autor.dono { background: var(--fundo-3); border-radius: 8px; padding: 0 6px; }
+.comentario-fixado { font-size: 12px; color: var(--texto-2); margin-bottom: 2px; }
+.comentario-texto { margin: 4px 0 6px; font-size: 15px; line-height: 1.4; white-space: pre-wrap; overflow-wrap: anywhere; }
+.comentario-pe { display: flex; align-items: center; gap: 14px; font-size: 13px; color: var(--texto-2); }
+.comentario-pe .btn-link { font-size: 13px; padding: 0; min-height: 32px; }
+.comentario-respostas { list-style: none; margin: 4px 0 0 18px; padding: 0 0 0 10px; border-left: 2px solid var(--borda); }
+.comentario-respostas .comentario { padding: 8px 2px; }
+.comentarios-aviso { text-align: center; margin: 18px 8px; }
+.comentarios-roda { margin: 14px auto; }
+#comentarios-tentar { display: flex; margin: 0 auto 12px; }
+.caixa-comentarios .dialogo-botoes .btn { width: 100%; }

@@ -554,7 +554,9 @@ def t_repeticao(page):
         page.click('#btn-play')
     esperar(lambda: estado(page) == 1, msg='tocando')
     # botões: A–B, tradução e modo lista à esquerda (P12: sem o botão do loop); play na ponta direita
-    assert page.locator('.controles button').count() == 4
+    # P18: o balão de comentários fica escondido no player falso (só aparece no app 31+)
+    assert page.locator('.controles button:visible').count() == 4
+    assert page.locator('#btn-comentarios').is_hidden()
     assert page.locator('#btn-loop').count() == 0
     xs = page.evaluate("""() => [...document.querySelectorAll('.controles button')].map(b => b.getBoundingClientRect().right)""")
     play_dir = page.evaluate("document.querySelector('#btn-play').getBoundingClientRect().right")
