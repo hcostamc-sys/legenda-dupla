@@ -5,7 +5,38 @@ Scripts: `tests/bancada_audio/` (ver LEIAME.md). Execuções no Actions: `bancad
 (principal) e 47949208147 e 47952849514 (fora da amostra). Resultado completo e amostras: release `bancada-audio`.
 Para ouvir no celular (14 pares antes/depois): https://claude.ai/artifact/E7i9x2zSbektt8nMRFXo7s (página privada do Heric).
 
-## Resposta curta
+## P15 (08/12/2026): depois dos ajustes (caminho A, escolhido pelo Heric)
+Medido do mesmo jeito, nos dois conjuntos. A separação e a limpeza não mudaram; a mixagem foi refeita a partir das faixas
+separadas do P14 (`Bancada misturar`, release `bancada-audio`, `estemas*.tar`) e conferida de novo no Actions.
+
+| | Conjunto principal | Fora da amostra | Antes (P14) |
+|---|---|---|---|
+| Nota (régua 4) | passa nos 5 critérios (folga mínima 0,8 ponto) | passa (folga 1,6) | reprovada por 4 casos |
+| SI-SDR, música e ruído de +10 a −5 dB | +6,6 dB | +5,4 dB | +5,2 e +4,7 |
+| DNSMOS não piora, todos os casos | 87% (pior −0,12: Brahms 20 dB abaixo, nota 10) | 88% (pior −0,03) | 89% (pior −0,27) e 93% |
+| DNSMOS não piora, só onde o app oferece (nota ≤ 5) | 100% de 32 (pior +0,35) | 100% de 23 (pior +0,13) | — |
+| Volume em onda (desvio do que não é voz, depois − antes, ruído até +10 dB) | +0,7 dB | +1,5 dB | +2,8 e +3,6 |
+| Documentário, voz de banda cheia (OVRL) | 2,64 → 2,64 | — | 2,64 → 2,37 |
+
+- **Volume em onda (pares 5 e 8):** causa confirmada com as faixas separadas. O chiado separado fica constante (−35 dB
+  na fala e nas pausas), mas o `MixadorVoz` calculava quanto abaixar o fundo pela voz de cada quadro: pouco nas sílabas
+  fortes, muito nas fracas e nas bordas das frases. O chiado ia de 0 a −15 dB várias vezes por segundo (no par 5, o
+  desvio do chiado era 4,6 dB; no original, 1,3). A hipótese inicial ("abaixa na fala e solta na pausa") estava só em
+  parte certa: as pausas curtas já ficavam abaixadas; o que variava era o ganho dentro da fala. Correção: a conta usa o
+  nível típico da voz do vídeo e o fundo médio de 0,4 s; pausas de até 1,5 s não soltam o fundo; fundo constante
+  (chiado) recebe um ganho só por bloco de 5 s, 6 dB mais baixo. No par 5 o desvio caiu para 1,5 dB.
+- **O que sobra de variação:** o DeepFilterNet3 deixa um resto de ruído só enquanto alguém fala (some nas pausas). Isso já
+  existia e não é da mixagem; com o chiado muito baixo (fundo a 0 ou −5 dB) ele fica mais perceptível.
+- **Documentário:** a piora da voz de banda cheia também vinha do ganho que oscilava (a trilha entrava e saía junto
+  com a voz); com a mixagem nova o DNSMOS não cai mais. Mesmo assim, o app só oferece o tratamento com nota ≤ 5, porque
+  onde o áudio já é bom o tratamento quase não muda nada e ainda custa bateria e tempo.
+- **Critério 2 com todos os casos:** continua abaixo de 90% por quedas pequenas (até −0,12) em casos com nota 9 a 10,
+  em que o tratamento não é oferecido. Fica registrado como está, sem mudar o critério fixado antes.
+- **Nota (régua 4):** o fundo pesa mais e ficou mais íngreme (4 dB = 0, 16 dB = 10; pesos 0,7 / 0,15 / 0,15; teto 3). A
+  medida do eco (WPE) quase não separa eco leve de forte; quem pega o eco forte é a medida do fundo. Pesar mais o eco
+  troca a ordem das séries de eco, por isso não foi feito. Os números foram escolhidos olhando os dois conjuntos.
+
+## Resposta curta (P14)
 | | Conjunto principal (4 vozes, 84 casos) | Fora da amostra (2 vozes novas e ruído real, 56 casos) | Veredito pelos critérios fixados |
 |---|---|---|---|
 | Nota do app | ordem certa em 12 de 12 séries; 3 casos passam do limite | ordem certa em 8 de 8 séries; 1 caso passa do limite | **reprovada, por pouco** |
