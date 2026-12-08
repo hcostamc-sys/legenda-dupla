@@ -67,6 +67,9 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import io.github.hcostamcsys.legendadupla.voz.Comentarios;
+import io.github.hcostamcsys.legendadupla.voz.ObterAudio;
+
 /**
  * App Android do Legenda Dupla: abre o site numa WebView e
  * 1) injeta o gancho (assets/gancho.js) no player do YouTube, que copia a legenda que o player baixa;
@@ -134,7 +137,7 @@ public class MainActivity extends Activity {
 
     private static final String ORIGEM_APP = "https://hcostamc-sys.github.io";
     private static final String PAGINA = ORIGEM_APP + "/legenda-dupla/";
-    private static final int VERSAO_APK = 30; // a página usa para saber o que o app sabe fazer
+    private static final int VERSAO_APK = 31; // a página usa para saber o que o app sabe fazer
     private static final int PEDIDO_NOTIFICACAO = 7;
     private static final String INICIO_YOUTUBE = "https://m.youtube.com/";
 
@@ -153,6 +156,8 @@ public class MainActivity extends Activity {
     private final ExecutorService rede = Executors.newSingleThreadExecutor();
     /** Pedidos da voz mais clara (rápidos, sem rede): fila própria, para não esperar o histórico do YouTube. */
     private final ExecutorService vozExec = Executors.newSingleThreadExecutor();
+    /** P17: comentários do vídeo (rede, alguns segundos): fila própria, para não atrasar o histórico nem a voz. */
+    private final ExecutorService comentariosExec = Executors.newSingleThreadExecutor();
     /** Pedido de download esperando a permissão de notificações (null: nenhum). */
     private String pedidoPendente;
     /** A página já mostrou "o Android não pergunta mais": o próximo toque abre as configurações. */
@@ -1080,6 +1085,7 @@ public class MainActivity extends Activity {
         ServicoVoz.ouvinte = null;
         rede.shutdownNow();
         vozExec.shutdownNow();
+        comentariosExec.shutdownNow();
         if (ytWeb != null) ytWeb.destroy();
         if (web != null) web.destroy();
         super.onDestroy();
@@ -1150,6 +1156,18 @@ public class MainActivity extends Activity {
                 // P06 (correção): o WebView não deixa a página ler a área de transferência (navigator.clipboard
                 // recusa); o app lê e devolve o texto em window.ldColado. Nunca registra o texto em log.
                 runOnUiThread(() -> chamarPagina("ldColado", lerAreaTransferencia()));
+                return;
+            }
+            if ("comentarios".equals(acao)) {
+                // P17: {acao:'comentarios', id, pagina} → window.ldComentarios(json) (ComentariosTexto.resposta).
+                // pagina vazia = primeira página com o número total; senão a ficha "proxima" ou "respostasPagina".
+                final String id = o.optString("id", "");
+                final String pagina = o.optString("pagina", "");
+                comentariosExec.execute(() -> {
+                    ObterAudio.iniciar(Locale.getDefault().getCountry());
+                    final String json = Comentarios.buscar(id, pagina);
+                    runOnUiThread(() -> chamarPagina("ldComentarios", json));
+                });
                 return;
             }
             if ("historico".equals(acao)) {

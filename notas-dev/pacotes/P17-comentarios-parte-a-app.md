@@ -1,5 +1,5 @@
 # P17 — Comentários do vídeo — parte A, app (APK): buscar a lista e o número
-Status: pendente
+Status: testar
 Modelo sugerido: Opus
 Depende de: nada
 
@@ -36,6 +36,12 @@ O app passa a buscar, pelo NewPipe Extractor que já está no APK, o número de 
 ## Testes
 - Automático: build no Actions; teste Java puro só se a leitura for separada da rede.
 - Manual (com a parte B).
+
+## Feito (08/12/2026, APK 0.31)
+- NewPipe 0.27.1 tem `CommentsInfo.getInfo` (lista + `getCommentsCount`, lido do cabeçalho dos comentários), `isCommentsDisabled`, `isLiveChat` e `getMoreItems` com a ficha (`Page.getId()`); não precisou buscar o número em outro lugar nem atualizar a biblioteca (fonte: código da tag v0.27.1).
+- `voz/Comentarios.java` (`buscar(id, pagina)`, nunca lança) e `voz/ComentariosTexto.java` (puro: HTML → texto, JSON). `MainActivity.aoMensagem`: ação `comentarios` numa fila própria (`comentariosExec`) → `window.ldComentarios(json)`.
+- Resposta: `{id, pagina, estado, total, comentarios:[{autor, texto, curtidas, curtidasTexto, data, em, respostas, respostasPagina, fixado, coracao, verificado, dono}], proxima, detalhe}`. `estado` = ok | desativados | aoVivo | indisponivel | semInternet | erro. `total` = -1 se não veio (e nas páginas seguintes). `data` vem em inglês ("2 years ago"); a página deve escrever a data pelo `em` (ms). Respostas de um comentário: pedir com `pagina` = `respostasPagina` (mesmo caminho das páginas).
+- A página ainda não usa nada disso (P18). Teste puro: `sh tests/voz_java/rodar.sh` (`TesteComentarios`). Rede de verdade só no celular (o ambiente do Claude não alcança o YouTube).
 
 ## Ao terminar
 Regra 9 do CLAUDE.md (mexe em android/: APK novo).
