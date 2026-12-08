@@ -12,6 +12,9 @@ on:
   push:
     branches: ['voz-bancada*']
 
+permissions:
+  contents: write
+
 jobs:
   bancada:
     runs-on: ubuntu-latest
@@ -56,6 +59,22 @@ jobs:
       - name: Resultado
         if: always()
         run: cat bancada/saida/resultado.md || true
+
+      - name: Publicar resultado e amostras na release bancada-audio (para ouvir no celular)
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          C="${{ inputs.conjunto }}"
+          [ -f bancada/saida/resultado.json ] || exit 0
+          mkdir -p pub
+          cp bancada/saida/resultado.md "pub/resultado${C}.md"
+          cp bancada/saida/resultado.json "pub/resultado${C}.json"
+          [ -d bancada/amostras ] && cp bancada/amostras/*.mp3 pub/ || true
+          gh release view bancada-audio >/dev/null 2>&1 || \
+            gh release create bancada-audio --prerelease --target "$GITHUB_SHA" \
+              --title "Bancada do áudio (P14)" --notes "Resultado da bancada do áudio e pares antes/depois para ouvir. Ver notas-dev/bancada-audio.md."
+          gh release upload bancada-audio pub/* --clobber
 
       - name: Guardar resultado e amostras
         if: always()
