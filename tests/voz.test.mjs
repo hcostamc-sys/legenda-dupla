@@ -171,3 +171,17 @@ test('P15: tratamento só oferecido com nota baixa ou sem nota possível', () =>
   assert.equal(oferecerAprimorar(descreverAnalise({ semFala: true, versao: 4 })), true);
   assert.equal(oferecerAprimorar(descreverAnalise({ erro: 'sem rede' })), true);
 });
+
+// P16: itens da nota na janela de idiomas
+import { itensNota } from '../js/voz.js';
+
+test('P16: itens da nota (fundo, eco, ruído) arredondados e com rótulo', () => {
+  const i = itensNota({ nota: 4, fundo: 2.4, eco: 6.6, ruido: 9.5 });
+  assert.deepEqual(i.map((x) => [x.chave, x.nota, x.rotulo]), [['fundo', 2, 'ruim'], ['eco', 7, 'boa'], ['ruido', 10, 'boa']]);
+  assert.equal(i[0].nome, 'Fundo sob a voz');
+  assert.deepEqual(itensNota({ nota: 6, fundo: 5 }).map((x) => x.chave), ['fundo']);
+  assert.deepEqual(itensNota({ nota: 12, fundo: -3 })[0].nota, 0);
+  assert.deepEqual(itensNota(null), []);
+  assert.deepEqual(itensNota({ semFala: true }), []);
+  assert.deepEqual(itensNota({ erro: 'x', fundo: 3 }), []);
+});

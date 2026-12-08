@@ -502,14 +502,18 @@
     <!-- P10: nota da qualidade do áudio e "Aprimorar o áudio" (só no app, APK 27+; js/voz.js renderJanela) -->
     <div id="cartao-audio" class="pm-bloco cartao-audio" hidden>
       <div class="pm-topo"><strong>Tratamento do áudio</strong><span class="pm-estado"></span></div>
-      <p class="audio-nota"><span class="audio-nota-roda" aria-hidden="true" hidden></span><span class="audio-nota-texto"></span></p>
-      <p class="pm-texto dica"></p>
-      <div class="pm-barra" hidden><div></div></div>
-      <div class="pm-botoes">
-        <button type="button" class="btn pm-baixar audio-baixar">Baixar modelo (316 MB)</button>
-        <button type="button" class="btn audio-cancelar" hidden>Cancelar download</button>
+      <!-- P16: nota geral grande, um item por linha com a nota à direita e, separado, o "Aprimorar o áudio" -->
+      <div class="audio-nota"><span class="audio-nota-roda" aria-hidden="true" hidden></span><span class="audio-nota-texto"></span><span class="audio-nota-valor" hidden><b></b>/10</span><span class="audio-nota-rotulo" hidden></span></div>
+      <ul class="audio-itens" hidden></ul>
+      <div class="audio-aprimorar-bloco">
+        <p class="pm-texto dica"></p>
+        <div class="pm-barra" hidden><div></div></div>
+        <div class="pm-botoes">
+          <button type="button" class="btn pm-baixar audio-baixar">Baixar modelo (316 MB)</button>
+          <button type="button" class="btn audio-cancelar" hidden>Cancelar download</button>
+        </div>
+        <label class="ajuste ajuste-check audio-aprimorar-linha"><input type="checkbox" id="audio-aprimorar"> Aprimorar o áudio</label>
       </div>
-      <label class="ajuste ajuste-check audio-aprimorar-linha"><input type="checkbox" id="audio-aprimorar"> Aprimorar o áudio</label>
     </div>
     <div class="dialogo-botoes">
       <button id="idioma-cancelar" type="button" class="btn">Agora não</button>

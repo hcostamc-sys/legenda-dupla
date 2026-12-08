@@ -1,5 +1,5 @@
 # P16 — Aparência e organização de "Tratamento do áudio" na janela de idiomas
-Status: pendente
+Status: testar
 Modelo sugerido: Sonnet
 Depende de: P15 (se o tratamento for removido, este pacote é descartado), P13 (mesmo estilo de quadros)
 
@@ -20,8 +20,8 @@ Deixar o cartão do áudio na janela de idiomas organizado e bonito: título, no
 3. Trocar `CACHE` em `sw.js`.
 
 ## Critérios de aceitação
-- [ ] Nota geral em destaque; cada item numa linha própria com a nota alinhada à direita; nada cortado em 360 px.
-- [ ] Estados "analisando", "sem fala" e "erro" continuam aparecendo com o texto de hoje.
+- [x] Nota geral em destaque; cada item numa linha própria com a nota alinhada à direita; nada cortado em 360 px.
+- [x] Estados "analisando", "sem fala" e "erro" continuam aparecendo com o texto de hoje.
 
 ## Não mexer / regressões a vigiar
 - `abrirJanela`/`comecarDaJanela`/`fecharJanela` e `perguntarIdioma` (o botão Começar).
@@ -33,3 +33,8 @@ Deixar o cartão do áudio na janela de idiomas organizado e bonito: título, no
 
 ## Ao terminar
 Regra 9 do CLAUDE.md.
+
+## Feito (08/12/2026)
+- Nota geral numa faixa própria: "Qualidade do áudio" à esquerda, nota grande e selo (ruim/média/boa) à direita; cores vermelho/âmbar/verde.
+- Itens fundo, eco e ruído numa lista, um por linha, com explicação curta, barrinha colorida e a nota à direita (`itensNota` em js/voz.js, puro).
+- "Aprimorar o áudio" (texto, download e caixa) separado por uma linha. Estados analisando/sem fala/erro com o texto de antes. Cache ld-v51.

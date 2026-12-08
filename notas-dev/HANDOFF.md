@@ -1,2 +1,2 @@
 # HANDOFF
-Nada em andamento. P15 em "testar" (APK 0.30; relatório em notas-dev/bancada-audio.md, seção P15).
+Nada em andamento. P16 em "testar" (só página, cache ld-v51).
