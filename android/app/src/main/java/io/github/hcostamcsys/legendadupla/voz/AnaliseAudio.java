@@ -30,6 +30,14 @@ import java.util.Arrays;
  * mesmo nível 4; documentário (trilha que abaixa sob a fala + floresta 17 a 22 dB abaixo) 9 a 9,5; ruído rosa
  * 25 dB abaixo 9,5, 15 dB 8,5, 5 dB 5; entrevista em sala (direto 10 dB acima da reverberação) 9, 5 dB 7,5,
  * 0 dB 5,5; voz distante em sala grande 2 a 3. Erro médio 0,5 ponto (notas em notas-dev/pacotes/P09).
+ * Régua 4 (P15, 08/12/2026): a bancada do P14 (tests/bancada_audio, notas-dev/bancada-audio.md) mostrou que a régua 3
+ * ordena certo, mas era branda com eco forte em voz de banda cheia (5,8) e com bateria e baixo no nível da voz (5,6).
+ * Quem separa o eco forte do áudio bom é a medida do fundo (o DeepFilterNet3 tira a cauda do eco junto com o resto);
+ * a do eco (WPE) quase não muda entre eco leve e forte, e pesar mais nela troca a ordem das séries de eco. Por isso o
+ * fundo ficou mais íngreme (4 dB = 0, 16 dB = 10) e pesa 0,7, e o teto caiu para 3. A nota agora é um aviso de áudio
+ * ruim: trilha 15 dB ou mais abaixo da voz e documentário 9,7 a 10; trilha 10 dB abaixo 7 a 8; 5 dB 3,7 a 4,5;
+ * eco forte 1,5 a 3,2. Passa nos 5 critérios da bancada nos dois conjuntos (folga mínima 0,8 ponto no principal e
+ * 1,6 no de fora da amostra). Ressalva: os números foram escolhidos olhando os dois conjuntos, e nenhum é áudio do YouTube.
  * Java puro (sem Android).
  */
 public final class AnaliseAudio {
@@ -63,13 +71,13 @@ public final class AnaliseAudio {
     static final int FALA_BASTA = 400;
 
     /** dB que dão nota 0 e nota 10, na ordem fundo, eco, ruído. */
-    static final double[][] LIMITES = {{-1, 13}, {2, 22}, {8, 32}};
-    static final double[] PESOS = {0.5, 0.25, 0.25};
+    static final double[][] LIMITES = {{4, 16}, {2, 22}, {8, 32}};
+    static final double[] PESOS = {0.7, 0.15, 0.15};
     /**
      * A nota fica no máximo TETO pontos acima da pior medida entre fundo e eco (um defeito grave puxa a nota para
      * baixo). O ruído fica fora do teto: som ambiente constante sob a voz (floresta, vento) já pesa no fundo.
      */
-    static final double TETO = 4;
+    static final double TETO = 3;
 
     public static final class Resultado {
         /** Notas de 0 a 10 (uma casa decimal). nota = −1 quando semFala. */

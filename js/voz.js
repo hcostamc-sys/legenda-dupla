@@ -153,9 +153,10 @@ export function descreverAnalise(a, analisando = false) {
 
 /**
  * Régua da nota feita pelo app (ServicoVoz.VERSAO_ANALISE). Nota guardada com régua antiga é pedida de novo uma
- * vez: a régua 2 (APK 28) mede só enquanto há fala; a 3 (APK 29) é menos severa com fundo bem abaixo da voz.
+ * vez: a régua 2 (APK 28) mede só enquanto há fala; a 3 (APK 29) é menos severa com fundo bem abaixo da voz;
+ * a 4 (P15, APK 30) é a da bancada do áudio: aviso de áudio ruim, mais severa com eco forte e fundo alto.
  */
-export const VERSAO_ANALISE = 3;
+export const VERSAO_ANALISE = 4;
 
 /** A análise guardada já é da régua atual? (erro conta como "não": o app tenta de novo) */
 export function analiseAtual(a) {
@@ -163,27 +164,19 @@ export function analiseAtual(a) {
 }
 
 /**
- * As três medidas de 0 a 10 numa linha curta, para a janela de idiomas (diagnóstico pedido em 29/11/2026).
- * '' se não há nota.
+ * P10: nota igual ou abaixo disso = áudio ruim. P15: só então o tratamento é oferecido (a bancada do P14 mostrou que
+ * ele ajuda muito quando o fundo encobre a voz, mas piora um pouco a voz de um vídeo que já está bom).
  */
-export function textoSubnotas(a) {
-  if (!a || a.semFala || !Number.isFinite(Number(a.nota))) return '';
-  return `Voz sobre o fundo ${umaCasa(a.fundo)} · eco ${umaCasa(a.eco)} · ruído ${umaCasa(a.ruido)} (de 0 a 10)`;
-}
-
-/** Texto para copiar e mandar ao Claude: notas, medidas em dB, fala, tempo e régua. */
-export function textoDiagnosticoAnalise(a) {
-  if (!a) return '';
-  const db = (x) => (Number.isFinite(Number(x)) ? `${umaCasa(x)} dB` : '?');
-  const pct = Number.isFinite(Number(a.fala)) ? `${Math.round(Number(a.fala) * 100)}%` : '?';
-  const comum = `fala ${pct} · ${umaCasa(a.segundos)} s analisados · régua ${a.versao || 1}`;
-  if (a.semFala) return `Qualidade do áudio: sem nota (pouca fala) · ${comum}`;
-  return `Qualidade do áudio: nota ${umaCasa(a.nota)} · fundo ${umaCasa(a.fundo)} (${db(a.dbFundo)}) · eco ${umaCasa(a.eco)} `
-    + `(${db(a.dbEco)}) · ruído ${umaCasa(a.ruido)} (${db(a.dbRuido)}) · ${comum}`;
-}
-
-/** P10: nota igual ou abaixo disso = áudio ruim, a caixa "Aprimorar o áudio" vem marcada. */
 export const NOTA_BAIXA = 5;
+
+/**
+ * P15: oferecer "Aprimorar o áudio" (e tratar sozinho) para este vídeo? an = descreverAnalise.
+ * Só com nota baixa; sem nota possível (pouca fala no começo ou erro), a pessoa decide (fica oferecido).
+ */
+export function oferecerAprimorar(an) {
+  if (an?.estado === 'pronta') return Number(an.nota) <= NOTA_BAIXA;
+  return an?.estado === 'semFala' || an?.estado === 'erro';
+}
 
 /** P10: rótulo da nota (0–4 ruim, 5–6 média, 7–10 boa). */
 export function rotuloNota(nota) {
@@ -202,11 +195,11 @@ export function textoNotaJanela(an) {
 
 /**
  * P10: a caixa "Aprimorar o áudio" vem marcada? A escolha da pessoa (mexeu) vale sempre; nota baixa marca;
- * fora isso (nota alta ou ainda analisando) segue o ajuste "Tratar sozinho todo vídeo que eu abrir".
+ * fora isso (sem nota) segue o ajuste "Tratar sozinho". P15: nota alta não marca (a caixa nem aparece).
  */
 export function decidirAprimorar({ nota = null, vozAuto = false, mexeu = false, marcada = false } = {}) {
   if (mexeu) return !!marcada;
-  if (nota !== null && Number.isFinite(Number(nota)) && Number(nota) <= NOTA_BAIXA) return true;
+  if (nota !== null && Number.isFinite(Number(nota))) return Number(nota) <= NOTA_BAIXA;
   return !!vozAuto;
 }
 
@@ -382,12 +375,19 @@ export function criarVoz(ctx) {
     }
   }
 
-  /** Tratar sozinho (ajuste vozAuto) o vídeo aberto, uma vez, se o modelo já estiver no celular. */
+  /**
+   * Tratar sozinho (ajuste vozAuto) o vídeo aberto, uma vez, se o modelo já estiver no celular. P15: no app que dá
+   * nota, só vídeo com nota baixa (espera a nota; sem nota possível, não trata sozinho).
+   */
   function pedirAuto() {
     const reg = ctx.registro();
     if (!ctx.ajustes().vozAuto || !reg || !reg.estudo || reg.vozAutoNao || !ctx.disponivel() || !V.estado) return;
     if (V.autoPedido.has(reg.id) || videoAtual()) return;
     if (V.estado.modelo?.estado !== 'pronto') return;
+    if (ctx.podeAnalisar?.()) {
+      const an = analise(reg.id);
+      if (an.estado !== 'pronta' || !analiseAtual(V.estado.analises?.[reg.id]) || !oferecerAprimorar(an)) return;
+    }
     V.autoPedido.add(reg.id);
     ctx.mandar({ acao: 'vozTratar', id: reg.id, titulo: reg.titulo || '', margem: margem(), limpeza: limpeza() });
   }
@@ -451,13 +451,6 @@ export function criarVoz(ctx) {
     const nota = cartao.querySelector('.audio-nota-texto');
     nota.textContent = textoNotaJanela(an);
     cartao.dataset.nota = an.estado === 'pronta' ? rotuloNota(an.nota) : '';
-    // Diagnóstico: as três medidas e o botão de copiar (com os dB) enquanto calibramos a régua com vídeos reais
-    const bruta = an.estado === 'pronta' || an.estado === 'semFala' ? e?.analises?.[reg.id] : null;
-    const detalhe = cartao.querySelector('.audio-detalhe');
-    if (detalhe) {
-      detalhe.hidden = !bruta;
-      cartao.querySelector('.audio-detalhe-texto').textContent = textoSubnotas(bruta);
-    }
     const est = cartao.querySelector('.pm-estado');
     const txt = cartao.querySelector('.pm-texto');
     const barra = cartao.querySelector('.pm-barra');
@@ -471,6 +464,8 @@ export function criarVoz(ctx) {
     const baixandoM = m.estado === 'baixando' || m.estado === 'fila' || m.estado === 'verificando';
     const modeloPronto = m.estado === 'pronto';
     const jaTem = (d.estado === 'pronto' && (v?.limpa || v?.mixando)) || d.estado === 'fila' || d.estado === 'trabalhando';
+    // P15: o tratamento só é oferecido com nota baixa (ou sem nota possível)
+    const oferecer = oferecerAprimorar(an);
     let pct = null;
     if (jaTem) {
       // Este vídeo já foi (ou está sendo) tratado: nada a escolher aqui.
@@ -480,6 +475,11 @@ export function criarVoz(ctx) {
         ? (reg.vozDesligada ? 'Este vídeo já tem o áudio tratado, mas está desligado (⚙ Ajustes → Tratamento do áudio).' : 'Este vídeo já tem o áudio tratado.')
         : d.texto;
       pct = d.progresso;
+    } else if (!oferecer) {
+      cartao.dataset.estado = 'nada';
+      est.textContent = '';
+      txt.textContent = analisando ? 'Analisando o áudio. O tratamento só é oferecido se a nota for 5 ou menos.'
+        : 'O áudio já está bom: o tratamento só é oferecido quando a nota é 5 ou menos (fundo ou eco atrapalhando a voz).';
     } else if (modeloPronto) {
       cartao.dataset.estado = 'pronto';
       est.textContent = '';
@@ -498,10 +498,10 @@ export function criarVoz(ctx) {
     }
     barra.hidden = pct === null;
     if (pct !== null) barra.firstElementChild.style.width = `${pct}%`;
-    baixar.hidden = jaTem || modeloPronto || baixandoM;
+    baixar.hidden = jaTem || !oferecer || modeloPronto || baixandoM;
     baixar.textContent = m.estado === 'erro' ? 'Tentar de novo' : `Baixar modelo (${MB(BYTES_MODELO)} MB)`;
-    cancelar.hidden = jaTem || !baixandoM;
-    linha.hidden = jaTem;
+    cancelar.hidden = jaTem || !oferecer || !baixandoM;
+    linha.hidden = jaTem || !oferecer;
     cx.disabled = !modeloPronto;
     linha.classList.toggle('desabilitada', !modeloPronto);
     if (!V.janela.mexeu) {
@@ -825,12 +825,6 @@ export function criarVoz(ctx) {
     $('#cartao-audio .audio-baixar')?.addEventListener('click', () => ctx.mandar({ acao: 'vozBaixarModelo' }));
     $('#cartao-audio .audio-cancelar')?.addEventListener('click', () => ctx.mandar({ acao: 'vozCancelarModelo' }));
     $('#audio-aprimorar')?.addEventListener('change', () => { V.janela.mexeu = true; });
-    $('#cartao-audio .audio-copiar')?.addEventListener('click', async () => {
-      const reg = ctx.registro();
-      const texto = textoDiagnosticoAnalise(reg ? V.estado?.analises?.[reg.id] : null);
-      if (!texto) return;
-      try { await navigator.clipboard.writeText(texto); ctx.toast?.('Detalhes copiados.'); } catch { ctx.toast?.(texto, 8000); }
-    });
     $('#voz-copiar')?.addEventListener('click', async () => {
       const v = videoAtual();
       try { await navigator.clipboard.writeText(`Tratamento do áudio: ${v?.erro || ''}\n${v?.detalhe || ''}`); ctx.toast?.('Diagnóstico copiado.'); } catch { /* nada */ }

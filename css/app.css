@@ -1878,9 +1878,6 @@ html[data-troca="volta"]::view-transition-old(root) { animation-name: vt-recua-d
 .cartao-audio[data-nota="boa"] .audio-nota-texto { color: var(--ambar); }
 .audio-nota-roda { width: 14px; height: 14px; flex: none; border-radius: 50%; border: 2px solid var(--fundo-3); border-top-color: var(--ambar); animation: girar 0.9s linear infinite; }
 .audio-nota-roda[hidden] { display: none; }
-.audio-detalhe { margin: 4px 0 0; font-size: 13px; color: var(--texto-2); }
-.audio-detalhe[hidden] { display: none; }
-.audio-detalhe .btn-link { min-height: 32px; font-size: 13px; }
 .cartao-audio .pm-botoes:empty, .cartao-audio .pm-botoes:not(:has(.btn:not([hidden]))) { display: none; }
 .audio-aprimorar-linha.desabilitada { opacity: 0.5; }
 .cartao-ia .ia-inserir.principal { background: var(--ambar); color: #111; border-color: var(--ambar); font-weight: 700; }
