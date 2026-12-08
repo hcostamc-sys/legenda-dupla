@@ -22,7 +22,9 @@ import java.util.Locale;
  * Bancada do áudio (P14): roda as classes do app como estão, sem Android.
  *   nota PASTA_DFN3 SAIDA.csv ARQ.wav...           → nota do app (AnaliseAudio.analisar, mesmo trecho que o app)
  *   tratar ARQ.onnx PASTA_DFN3 MARGEM SAIDA ARQ.wav... → separação + limpeza + mixagem como o app (vozLimpeza 100):
- *                                                    SAIDA/mix/ARQ.wav e SAIDA/limpa/ARQ.wav
+ *                                                    SAIDA/mix/ARQ.wav, SAIDA/limpa/ARQ.wav e SAIDA/fundo/ARQ.wav
+ *   misturar MARGEM SAIDA ARQ.wav...                 → (P15) só a mixagem de novo, a partir de SAIDA/limpa e SAIDA/fundo
+ *                                                    (para medir outro MixadorVoz sem separar de novo)
  * WAV: PCM 16 bits, 44,1 kHz, estéreo.
  */
 public class Bancada {
@@ -32,6 +34,8 @@ public class Bancada {
     public static void main(String[] a) throws Exception {
         if (a.length >= 4 && a[0].equals("nota")) {
             nota(a[1], a[2], Arrays.copyOfRange(a, 3, a.length));
+        } else if (a.length >= 4 && a[0].equals("misturar")) {
+            misturar(Float.parseFloat(a[1]), a[2], Arrays.copyOfRange(a, 3, a.length));
         } else if (a.length >= 6 && a[0].equals("tratar")) {
             tratar(a[1], a[2], Float.parseFloat(a[3]), a[4], Arrays.copyOfRange(a, 5, a.length));
         } else {
@@ -75,6 +79,7 @@ public class Bancada {
     static void tratar(String onnx, String pastaDfn3, float margem, String saida, String[] arquivos) throws Exception {
         new File(saida, "mix").mkdirs();
         new File(saida, "limpa").mkdirs();
+        new File(saida, "fundo").mkdirs();
         try (ModeloOnnx m = new ModeloOnnx(onnx, 4); ModeloLimpeza rede = dfn3(pastaDfn3, 4)) {
             for (String arq : arquivos) {
                 long t0 = System.nanoTime();
@@ -106,14 +111,38 @@ public class Bancada {
                 limp.terminar();
                 limp.close();
                 if (pos[0] != len || posL[0] != len) throw new IllegalStateException("tamanho de saída");
-                float[] g = MixadorVoz.ganhos(medidor.terminar(), margem, TAXA);
-                float[][] mix = new float[2][len];
-                new MixadorVoz.Aplicador(g).misturar(limpa[0], limpa[1], fundo[0], fundo[1], mix[0], mix[1], len);
                 String nome = new File(arq).getName();
-                escreverWav(new File(new File(saida, "mix"), nome), mix);
+                escreverWav(new File(new File(saida, "mix"), nome), mixar(limpa, fundo, medidor.terminar(), margem));
                 escreverWav(new File(new File(saida, "limpa"), nome), limpa);
+                escreverWav(new File(new File(saida, "fundo"), nome), fundo);
                 System.out.printf("%-34s tratado em %.1f s (%.1f s de áudio)%n", nome, (System.nanoTime() - t0) / 1e9, len / (double) TAXA);
             }
+        }
+    }
+
+    static float[][] mixar(float[][] limpa, float[][] fundo, MixadorVoz.Niveis nv, float margem) {
+        int len = limpa[0].length;
+        float[] g = MixadorVoz.ganhos(nv, margem, TAXA);
+        float[][] mix = new float[2][len];
+        new MixadorVoz.Aplicador(g).misturar(limpa[0], limpa[1], fundo[0], fundo[1], mix[0], mix[1], len);
+        return mix;
+    }
+
+    /** Só a mixagem, com as faixas gravadas pelo "tratar" (a medição em fluxo dá o mesmo que no app). */
+    static void misturar(float margem, String saida, String[] arquivos) throws Exception {
+        new File(saida, "mix").mkdirs();
+        for (String arq : arquivos) {
+            String nome = new File(arq).getName();
+            float[][] limpa = lerWav(new File(new File(saida, "limpa"), nome));
+            float[][] fundo = lerWav(new File(new File(saida, "fundo"), nome));
+            int len = Math.min(limpa[0].length, fundo[0].length);
+            MixadorVoz.Medidor medidor = new MixadorVoz.Medidor(TAXA);
+            for (int i = 0; i < len; i += 4096) {
+                int q = Math.min(4096, len - i);
+                medidor.medir(Arrays.copyOfRange(limpa[0], i, i + q), Arrays.copyOfRange(limpa[1], i, i + q),
+                        Arrays.copyOfRange(fundo[0], i, i + q), Arrays.copyOfRange(fundo[1], i, i + q), q);
+            }
+            escreverWav(new File(new File(saida, "mix"), nome), mixar(limpa, fundo, medidor.terminar(), margem));
         }
     }
 

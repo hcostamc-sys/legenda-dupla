@@ -77,6 +77,7 @@ jobs:
             && cp bancada/saida/resultado.json "pub/resultado${C}.json"
           ls bancada/amostras/*.mp3 >/dev/null 2>&1 || [ -f bancada/saida/resultado.json ] || exit 0
           [ -d bancada/amostras ] && cp bancada/amostras/*.mp3 pub/ || true
+          cp bancada/tratado/estemas*.tar pub/ 2>/dev/null || true
           gh release view bancada-audio >/dev/null 2>&1 || \
             gh release create bancada-audio --prerelease --target "$GITHUB_SHA" \
               --title "Bancada do áudio (P14)" --notes "Resultado da bancada do áudio e pares antes/depois para ouvir. Ver notas-dev/bancada-audio.md."

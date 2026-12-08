@@ -1,5 +1,5 @@
 # P14 — Áudio: bancada de validação da nota e da correção (sem mexer no app)
-Status: testar (relatório entregue; esperando o Heric ouvir as amostras e escolher o caminho do P15)
+Status: concluído (o Heric ouviu as amostras e escolheu o caminho A em 08/12/2026)
 Modelo sugerido: Opus
 Depende de: nada (decisão do Heric em 07/12/2026: validar antes; remover se reprovar)
 

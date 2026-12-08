@@ -1,5 +1,5 @@
 # P15 — Áudio: aplicar o resultado da bancada (trocar a nota e ajustar a correção, ou remover)
-Status: pendente
+Status: em andamento
 Modelo sugerido: Opus
 Depende de: P14 (relatório aprovado ou reprovado pelo Heric)
 

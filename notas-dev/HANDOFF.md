@@ -1,2 +1,9 @@
 # HANDOFF
-Nada em andamento. P14 em "testar" (relatório em notas-dev/bancada-audio.md; esperando o Heric ouvir e escolher o caminho do P15). P15 depende dessa escolha.
+P15 em andamento (caminho A, branch claude/project-thread-hp2t3j).
+- Etapa 1 (feita): bancada guarda a voz limpa e o fundo separados (`estemas.sh`, `Bancada misturar`), para medir outra
+  mixagem fora do Actions. Rodar `bancada-audio.yml` nesta branch (conjunto principal e extra) e baixar
+  `estemas.tar`/`estemasextra.tar` da release `bancada-audio`.
+- Achado no par 5 (mp3 da release, comparado com a voz do gabarito): o chiado vai de −31 dB (antes da fala) para −36 a −45
+  durante a fala e −47 nas pausas; varia ~5 dB ao longo das palavras (desvio 4,6 dB; o original 1,3 dB).
+- Próximo: confirmar com as faixas separadas se é o ganho do MixadorVoz, corrigir; nota (eco forte, bateria e baixo);
+  tratamento só com nota baixa (js/voz.js).

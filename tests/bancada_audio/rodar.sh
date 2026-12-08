@@ -26,6 +26,7 @@ $J nota "$DFN3" "$P/saida/nota_original.csv" $CASOS
 python3 -I "$B/dnsmos.py" "$P/material/sig_bak_ovr.onnx" "$P/saida/dnsmos_original.csv" $CASOS
 if [ -n "$HT" ]; then
   $J tratar "$HT" "$DFN3" 12 "$P/tratado" $CASOS
+  sh "$B/estemas.sh" "$P/tratado" "$P/tratado/estemas$EXTRA.tar"
   python3 -I "$B/dnsmos.py" "$P/material/sig_bak_ovr.onnx" "$P/tratado/dnsmos_tratado.csv" "$P"/tratado/mix/*.wav
   $J nota "$DFN3" "$P/tratado/nota_tratado.csv" "$P"/tratado/mix/*.wav
   python3 -I "$B/avaliar.py" "$P/saida" "$P/tratado"
