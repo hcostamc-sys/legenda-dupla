@@ -168,7 +168,9 @@ public final class MixadorVoz {
     static final float VARIACAO_CONSTANTE_DB = 6f;
     /**
      * P15: fundo constante fica mais isso abaixo da voz (dB): chiado não é trilha, e um volume só não "bombeia".
-     * Medido na bancada (conjunto de fora da amostra): com 6, SI-SDR médio +5,4 dB (era +4,8).
+     * Medido na bancada (faixas separadas do P14, só a mixagem refeita): com 6, SI-SDR médio +6,6 dB no conjunto
+     * principal (era +5,2) e +5,4 no de fora da amostra (era +4,8). Com 10 a voz sobe mais (+7,4), mas o resto de
+     * ruído que o DeepFilterNet3 deixa só durante a fala fica mais exposto e a "onda" volta a aparecer.
      */
     public static final float EXTRA_CONSTANTE = 6f;
 
