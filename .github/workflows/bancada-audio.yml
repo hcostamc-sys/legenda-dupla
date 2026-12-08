@@ -9,6 +9,10 @@ on:
         description: 'vazio = conjunto principal; extra = vozes e ruído de fora da amostra'
         required: false
         default: ''
+      amostras:
+        description: 'só tratar estes casos e gravar os pares (nomes sem .wav, separados por espaço)'
+        required: false
+        default: ''
   push:
     branches: ['voz-bancada*']
 
@@ -54,6 +58,8 @@ jobs:
           echo "8c5d5e2da1f27050240bb80236673307ee3b40d4b064066d9350f4d64bfd544d  modelo/htdemucs_ft_vocals.onnx" | sha256sum -c -
 
       - name: Bancada
+        env:
+          SO_AMOSTRAS: ${{ inputs.amostras }}
         run: sh tests/bancada_audio/rodar.sh bancada onnxruntime-1.20.0.jar modelo/htdemucs_ft_vocals.onnx ${{ inputs.conjunto }}
 
       - name: Resultado
@@ -66,10 +72,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           C="${{ inputs.conjunto }}"
-          [ -f bancada/saida/resultado.json ] || exit 0
           mkdir -p pub
-          cp bancada/saida/resultado.md "pub/resultado${C}.md"
-          cp bancada/saida/resultado.json "pub/resultado${C}.json"
+          [ -f bancada/saida/resultado.json ] && cp bancada/saida/resultado.md "pub/resultado${C}.md" \
+            && cp bancada/saida/resultado.json "pub/resultado${C}.json"
+          ls bancada/amostras/*.mp3 >/dev/null 2>&1 || [ -f bancada/saida/resultado.json ] || exit 0
           [ -d bancada/amostras ] && cp bancada/amostras/*.mp3 pub/ || true
           gh release view bancada-audio >/dev/null 2>&1 || \
             gh release create bancada-audio --prerelease --target "$GITHUB_SHA" \
