@@ -1,5 +1,5 @@
 # P21 — Comentários — parte C, app: "Mais recentes" e leitura em lote para a busca (APK)
-Status: pendente
+Status: testar
 Modelo sugerido: Opus
 Depende de: P17
 
@@ -33,6 +33,14 @@ Dar ao app o que a nova tela de comentários precisa: (a) a lista na ordem "Mais
 ## Testes
 - Automático: `sh tests/voz_java/rodar.sh`; build do Actions.
 - Manual: depende da tela (P22); no P21 sozinho, nada visível.
+
+## Feito (09/12/2026, APK 0.33)
+- `voz/ComentariosOrdem.java` (novo, puro, recebe o JSON como Map/List): `fichaInicial` (seção "comments-section" da resposta "next"), `fichaRecentes` (2º item de `sortFilterSubMenuRenderer` no `commentsHeaderRenderer`), `total` (countText). Testado em `TesteComentarios` com JSON de exemplo.
+- `Comentarios.buscar(id, pagina, ordem)`: com `ordem:'recentes'` e página vazia faz os mesmos 2 pedidos "next" do NewPipe (`YoutubeParsingHelper.getJsonPostResponse`/`prepareDesktopJsonBuilder`, públicos no 0.27.1) e lê a 1ª página pela ficha de "Mais recentes" com `CommentsInfo.getMoreItems` (o NewPipe lê os comentários; as páginas seguintes seguem na mesma ordem). Resposta ganha `"ordem":"recentes"`; sem menu: lista de Principais com `"ordem":"principais","ordemIndisponivel":true`. Sem `ordem` = igual ao P17.
+- Para compilar foi preciso `compileOnly` do nanojson (mesma versão que o NewPipe já leva no APK; não muda o APK nem atualiza nada).
+- Lote: `{acao:'comentariosTodos', id, limite}` → `window.ldComentariosTodos(json)`: a cada página `{id, progresso}`; no fim `{id, estado, total, limite, completo, comentarios:[…], detalhe}`. Principais em "Principais", cada um seguido das respostas (`paiId`); respostas buscadas 4 de cada vez; para no limite (padrão 1000, máximo 5000). `completo` = leu tudo; falha no meio = estado "ok", `completo:false`, motivo em `detalhe`. Pedido novo (ou `{acao:'comentariosTodos', cancelar:true}`) cancela o anterior, que não responde. Fila própria (`comentariosTodosExec`).
+- Todos os comentários (também em `ldComentarios`) ganharam `id` e `paiId`.
+- Rede de verdade só no celular; nada visível até o P22.
 
 ## Ao terminar
 Regra 9 do CLAUDE.md (APK novo).
