@@ -1431,7 +1431,7 @@ html.i18n-carregando body { visibility: hidden; }
 .caixa-gestos .ajuste-check { font-size: 15px; margin: 4px 0 10px; }
 .caixa-gestos .dialogo-botoes .btn { width: 100%; min-height: 50px; font-size: 16px; }
 /* nas Dicas, logo abaixo da dica de deslizar; P19: numa linha só (sem recuo, fonte um pouco menor, sem quebrar) */
-.btn#btn-ver-gestos { margin: 4px 0 8px; padding: 0 12px; max-width: 100%; font-size: 14px; white-space: nowrap; }
+.btn#btn-ver-gestos { display: flex; width: fit-content; margin: 4px auto 8px; padding: 0 12px; max-width: 100%; font-size: 14px; white-space: nowrap; } /* P19 refeito: centralizado */
 
 .caixa-gestos .dica-pequena { font-size: 13px; margin-top: -4px; }
 
@@ -1878,29 +1878,29 @@ html[data-troca="volta"]::view-transition-old(root) { animation-name: vt-recua-d
 /* P19: bloco "Qualidade do áudio" (janela de idiomas e Ajustes): quadro escuro próprio, nota geral em cima,
    um item por linha embaixo (nome e nota na 1ª linha, descrição na 2ª, barra na 3ª). Cores pela nota. */
 .qualidade-audio { --nota-ruim: var(--erro); --nota-media: var(--ambar); --nota-boa: #81c784; --nota-cor: var(--texto-2);
-  margin: 10px 0 0; border: 1px solid var(--borda); border-left: 4px solid var(--nota-cor); border-radius: 12px;
-  background: rgba(0, 0, 0, 0.28); overflow: hidden; }
+  margin: 8px 0 0; border: 1px solid var(--borda); border-radius: 10px;
+  background: rgba(0, 0, 0, 0.18); overflow: hidden; } /* P19 refeito: tamanhos no padrão do painel (13–15 px), sem faixa grossa */
 .qualidade-audio[hidden] { display: none; }
-#voz-qualidade { margin-bottom: 12px; }
+#voz-qualidade { margin-bottom: 10px; }
 .qualidade-audio[data-nota="ruim"] { --nota-cor: var(--nota-ruim); }
 .qualidade-audio[data-nota="média"] { --nota-cor: var(--nota-media); }
 .qualidade-audio[data-nota="boa"] { --nota-cor: var(--nota-boa); }
-.audio-nota { display: flex; align-items: center; gap: 10px; padding: 10px 12px; font-size: 14px; font-weight: 700; min-height: 44px; }
-.audio-nota-texto { flex: 1; min-width: 0; line-height: 1.35; }
+.audio-nota { display: flex; align-items: center; gap: 8px; padding: 7px 10px; font-size: 13px; font-weight: 700; min-height: 34px; }
+.audio-nota-texto { flex: 1; min-width: 0; line-height: 1.3; }
 .qualidade-audio[data-nota=""] .audio-nota-texto { font-weight: 400; color: var(--texto-2); }
-.audio-nota-valor { font-size: 15px; color: var(--texto-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.audio-nota-valor b { font-size: 28px; line-height: 1; color: var(--nota-cor); }
+.audio-nota-valor { font-size: 13px; color: var(--texto-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.audio-nota-valor b { font-size: 17px; line-height: 1; color: var(--nota-cor); }
 .audio-nota-valor[hidden], .audio-nota-rotulo[hidden], .audio-itens[hidden] { display: none; }
-.audio-nota-rotulo { font-size: 12px; padding: 3px 9px; border-radius: 999px; white-space: nowrap; color: var(--nota-cor);
+.audio-nota-rotulo { font-size: 11px; padding: 1px 7px; border-radius: 999px; white-space: nowrap; color: var(--nota-cor);
   border: 1px solid var(--nota-cor); }
-.audio-itens { list-style: none; margin: 0; padding: 0 12px; border-top: 1px solid var(--borda); }
-.audio-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; row-gap: 3px; padding: 10px 0; font-size: 14px; }
+.audio-itens { list-style: none; margin: 0; padding: 0 10px; border-top: 1px solid var(--borda); }
+.audio-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 10px; row-gap: 2px; padding: 6px 0; font-size: 13px; }
 .audio-item + .audio-item { border-top: 1px solid var(--borda); }
-.audio-item-nome { grid-column: 1; font-weight: 700; min-width: 0; }
-.audio-item-nota { grid-column: 2; grid-row: 1 / span 2; align-self: center; text-align: right; font-size: 16px; font-weight: 700;
+.audio-item-nome { grid-column: 1; font-weight: 600; min-width: 0; }
+.audio-item-nota { grid-column: 2; grid-row: 1 / span 2; align-self: center; text-align: right; font-size: 13px; font-weight: 700;
   font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--item-cor, var(--texto)); }
 .audio-item-dica { grid-column: 1; color: var(--texto-2); font-size: 12px; line-height: 1.3; }
-.audio-item-barra { grid-column: 1 / -1; height: 5px; margin-top: 4px; border-radius: 3px; background: var(--fundo-3); overflow: hidden; }
+.audio-item-barra { grid-column: 1 / -1; height: 3px; margin-top: 3px; border-radius: 3px; background: var(--fundo-3); overflow: hidden; }
 .audio-item-barra i { display: block; height: 100%; background: var(--item-cor, var(--texto-2)); }
 .audio-item[data-nota="ruim"] { --item-cor: var(--nota-ruim); }
 .audio-item[data-nota="média"] { --item-cor: var(--nota-media); }

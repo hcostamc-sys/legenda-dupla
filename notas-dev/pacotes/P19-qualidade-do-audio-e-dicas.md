@@ -43,5 +43,9 @@ Onde aparece "Qualidade do áudio:", trocar o texto corrido por um bloco organiz
 - Botão das Dicas: sem recuo, fonte 14 px, `nowrap` (263 px de 324 em tela de 360 px).
 - Conferido no navegador em 360 px (janela e Ajustes, nota 3 e "analisando"). e2e não rodado aqui (sem Playwright no computador); classes testadas pelo e2e não mudaram.
 
+## Falhou (09/12/2026) e corrigido (cache ld-v54)
+- Falha: bloco da nota grande e estranho; botão das Dicas não centralizado.
+- Correção (só css/app.css): `.qualidade-audio` sem a faixa grossa colorida à esquerda; tamanhos no padrão do painel (título 13 px, nota 17 px, itens 13 px, descrição 12 px, barra 3 px, espaçamentos menores); `#btn-ver-gestos` centralizado (`display: flex; width: fit-content; margin: auto`). Conferido em 360 px.
+
 ## Ao terminar
 Regra 9 do CLAUDE.md. P16 marcado "concluído" (coberto por este).
