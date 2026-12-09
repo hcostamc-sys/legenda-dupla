@@ -1,6 +1,6 @@
 # P23 — Comentários — parte E, busca com IA e ir até o comentário
 Status: pendente
-Modelo sugerido: Opus
+Modelo: Opus alto
 Depende de: P22, P21, P06
 
 ## Objetivo
@@ -25,6 +25,12 @@ A lupa procura, com a mesma chave do Tradutor com IA (Gemini), os comentários i
 5. Tocar no resultado: fechar a busca → se a aba atual não tem o comentário carregado, passar para a lista completa do lote → se `paiId`, abrir as respostas do pai (e carregar até o comentário) → `scrollIntoView` centralizado → vinheta (fundo escurece forte em volta, o comentário fica claro) + piscada suave de ~1,2 s → volta ao normal.
 6. Parte pura testada: lotes, leitura da resposta da IA (ids inválidos ignorados), busca simples.
 7. Trocar `CACHE`.
+
+## Lições que se aplicam
+- 2 → print em 360 px dos resultados e da vinheta; tamanhos e estilo iguais aos da janela de comentários do P22.
+- 3 → nada de API do navegador que o WebView recuse; leitura dos comentários só pelo `mandarAoApp` do P21.
+- 4 → erro do Gemini ou de rede: 1 nova tentativa; "sem internet" só com `navigator.onLine === false`; senão, cai na busca simples.
+- 6 → se mudar o formato de `COM` ou das listas, grep de todos os usos.
 
 Suposição a confirmar no teste: a busca olha os primeiros 1000 comentários (com respostas), por causa do tempo e do limite grátis da chave.
 

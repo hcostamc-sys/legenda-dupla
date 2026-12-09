@@ -1,5 +1,5 @@
 # Pacotes
-| Pnn | Título | Itens do log | Tamanho (pontos) | Modelo | Depende de | Status |
+| Pnn | Título | Itens do log | Tamanho (pontos) | Modelo (nível) | Depende de | Status |
 |---|---|---|---|---|---|---|
 | P01 | Ajustes rápidos: folga, texto da sincronia e bloco de voz | 1, 3, 2a, 10 (log 9) | 4 | Sonnet | nada | concluído |
 | P02 | Botão de tela cheia no vídeo e retomada sem pulo da barra | 9 (log 8), 12 (log 11) | 4 | Opus | P01 | concluído |
@@ -23,8 +23,8 @@
 | P19 | "Qualidade do áudio" uma nota por linha e botão das Dicas numa linha | 1, 3 (log 09/12) | 2 | Sonnet | nada | concluído |
 | P20 | Tela inicial: nome no meio, Meus vídeos à esquerda, botão de informações (APK) | 2 (log 09/12) | 3 | Sonnet | nada | concluído |
 | P21 | Comentários — parte C, app: "Mais recentes" e leitura em lote (APK) | 4, 5 (log 09/12) | 4 | Opus | P17 | concluído |
-| P22 | Comentários — parte D, tela no estilo do YouTube com abas e lupa | 4 (log 09/12) | 4 | Opus | P21, P18 | testar |
-| P23 | Comentários — parte E, busca com IA e ir até o comentário | 5 (log 09/12) | 4 | Opus | P22, P21, P06 | pendente |
+| P22 | Comentários — parte D, tela no estilo do YouTube com abas e lupa | 4 (log 09/12) | 4 | Opus alto | P21, P18 | testar |
+| P23 | Comentários — parte E, busca com IA e ir até o comentário | 5 (log 09/12) | 4 | Opus alto | P22, P21, P06 | pendente |
 ## Lista normalizada (log de 28/11/2026)
 1. Folga: opções 0,18 / 0,3 / 0,45, padrão 0,3 → P01
 2. a) renomear o recurso "Modelo de separação de voz" (decisão: só renomear) → P01 (página) e P05 (textos nativos); b) download lento → P05
