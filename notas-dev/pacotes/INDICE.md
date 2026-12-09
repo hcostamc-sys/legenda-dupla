@@ -6,21 +6,21 @@
 | P03 | Falso "tentando reconectar" ao passar falas rápido | 5 (2º item 4 do log) | 4 | Opus | P02 | concluído |
 | P04 | Ícone de carregando e aviso de rede desde a abertura | 7 (log 6) | 4 | Opus | P03 | concluído |
 | P05 | Download lento do modelo de tratamento do áudio (APK) | 2b | 4 | Opus | P01 | concluído |
-| P06 | Chave do Tradutor com IA: campo, tutorial e estado (parte A) | 4a + pedido de 28/11 | 4 | Sonnet | P01 | testar |
-| P11 | Tradutor da palavra com IA: sentidos em ordem com exemplo (parte B) | 4a | 4 | Opus | P06 | testar |
-| P07 | Várias palavras juntas e segurar a legenda 1,5 s | 4b, 6 (log 5) | 4 | Opus | P11 | testar |
-| P08 | "Tempo assistido" em Meus vídeos | 8 (log 7) | 4 | Sonnet | P02 | testar |
-| P09 | Análise da qualidade do áudio — parte A, app (APK) | 11a (log 10) | 4 | Opus | P05 | testar |
-| P10 | Nota do áudio e "Aprimorar o áudio" na janela de idiomas — parte B | 11b (log 10) | 4 | Opus | P09, P06 | testar |
-| P12 | Tela cheia à direita e botões de baixo sem o loop da fala | 3, 4a (log 07/12) | 3 | Sonnet | nada | testar |
-| P13 | Menu de configurações em quadros arredondados | 5 (log 07/12) | 2 | Sonnet | P12 | testar |
+| P06 | Chave do Tradutor com IA: campo, tutorial e estado (parte A) | 4a + pedido de 28/11 | 4 | Sonnet | P01 | concluído |
+| P11 | Tradutor da palavra com IA: sentidos em ordem com exemplo (parte B) | 4a | 4 | Opus | P06 | concluído |
+| P07 | Várias palavras juntas e segurar a legenda 1,5 s | 4b, 6 (log 5) | 4 | Opus | P11 | concluído |
+| P08 | "Tempo assistido" em Meus vídeos | 8 (log 7) | 4 | Sonnet | P02 | concluído |
+| P09 | Análise da qualidade do áudio — parte A, app (APK) | 11a (log 10) | 4 | Opus | P05 | concluído |
+| P10 | Nota do áudio e "Aprimorar o áudio" na janela de idiomas — parte B | 11b (log 10) | 4 | Opus | P09, P06 | concluído |
+| P12 | Tela cheia à direita e botões de baixo sem o loop da fala | 3, 4a (log 07/12) | 3 | Sonnet | nada | concluído |
+| P13 | Menu de configurações em quadros arredondados | 5 (log 07/12) | 2 | Sonnet | P12 | concluído |
 | P14 | Áudio: bancada de validação da nota e da correção | 1 (log 07/12) | 4 | Opus | nada | concluído |
-| P15 | Áudio: aplicar o resultado da bancada (ou remover) | 1 (log 07/12) | 4 | Opus | P14 | testar |
-| P16 | Aparência de "Tratamento do áudio" na janela de idiomas | 2 (log 07/12) | 2 | Sonnet | P15, P13 | testar (refeito no P19) |
-| P17 | Comentários do vídeo — parte A, app (APK) | 4b (log 07/12) | 4 | Opus | nada | testar |
-| P18 | Comentários do vídeo — parte B, botão com número e janela | 4b (log 07/12) | 4 | Sonnet | P17, P12 | testar |
+| P15 | Áudio: aplicar o resultado da bancada (ou remover) | 1 (log 07/12) | 4 | Opus | P14 | concluído |
+| P16 | Aparência de "Tratamento do áudio" na janela de idiomas | 2 (log 07/12) | 2 | Sonnet | P15, P13 | concluído (refeito no P19) |
+| P17 | Comentários do vídeo — parte A, app (APK) | 4b (log 07/12) | 4 | Opus | nada | concluído |
+| P18 | Comentários do vídeo — parte B, botão com número e janela | 4b (log 07/12) | 4 | Sonnet | P17, P12 | concluído |
 
-| P19 | "Qualidade do áudio" uma nota por linha e botão das Dicas numa linha | 1, 3 (log 09/12) | 2 | Sonnet | nada | pendente |
+| P19 | "Qualidade do áudio" uma nota por linha e botão das Dicas numa linha | 1, 3 (log 09/12) | 2 | Sonnet | nada | testar |
 | P20 | Tela inicial: nome no meio, Meus vídeos à esquerda, botão de informações (APK) | 2 (log 09/12) | 3 | Sonnet | nada | pendente |
 | P21 | Comentários — parte C, app: "Mais recentes" e leitura em lote (APK) | 4, 5 (log 09/12) | 4 | Opus | P17 | pendente |
 | P22 | Comentários — parte D, tela no estilo do YouTube com abas e lupa | 4 (log 09/12) | 4 | Opus | P21, P18 | pendente |

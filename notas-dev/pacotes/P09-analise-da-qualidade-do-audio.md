@@ -1,5 +1,5 @@
 # P09 — Análise da qualidade do áudio (parte A: app nativo)
-Status: testar
+Status: concluído
 Modelo sugerido: Opus
 Depende de: P05
 

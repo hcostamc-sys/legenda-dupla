@@ -382,7 +382,10 @@
       <div id="voz-video" class="pm-bloco">
         <div class="pm-topo"><strong>Este vídeo</strong><span class="pm-estado"></span></div>
         <p class="pm-texto dica"></p>
-        <p id="voz-qualidade" class="dica" hidden></p>
+        <div id="voz-qualidade" class="qualidade-audio" hidden>
+          <div class="audio-nota"><span class="audio-nota-roda" aria-hidden="true" hidden></span><span class="audio-nota-texto"></span><span class="audio-nota-valor" hidden><b></b>/10</span><span class="audio-nota-rotulo" hidden></span></div>
+          <ul class="audio-itens" hidden></ul>
+        </div>
         <div class="pm-barra" hidden><div></div></div>
         <div class="pm-botoes">
           <button id="voz-tratar" type="button" class="btn">Tratar o áudio deste vídeo</button>
@@ -508,8 +511,11 @@
     <div id="cartao-audio" class="pm-bloco cartao-audio" hidden>
       <div class="pm-topo"><strong>Tratamento do áudio</strong><span class="pm-estado"></span></div>
       <!-- P16: nota geral grande, um item por linha com a nota à direita e, separado, o "Aprimorar o áudio" -->
-      <div class="audio-nota"><span class="audio-nota-roda" aria-hidden="true" hidden></span><span class="audio-nota-texto"></span><span class="audio-nota-valor" hidden><b></b>/10</span><span class="audio-nota-rotulo" hidden></span></div>
-      <ul class="audio-itens" hidden></ul>
+      <!-- P19: o mesmo bloco da nota aparece nos Ajustes (#voz-qualidade); js/voz.js desenharQualidade -->
+      <div class="qualidade-audio">
+        <div class="audio-nota"><span class="audio-nota-roda" aria-hidden="true" hidden></span><span class="audio-nota-texto"></span><span class="audio-nota-valor" hidden><b></b>/10</span><span class="audio-nota-rotulo" hidden></span></div>
+        <ul class="audio-itens" hidden></ul>
+      </div>
       <div class="audio-aprimorar-bloco">
         <p class="pm-texto dica"></p>
         <div class="pm-barra" hidden><div></div></div>

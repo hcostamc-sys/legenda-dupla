@@ -1,5 +1,5 @@
 # P18 — Comentários do vídeo — parte B, tela: botão com número e janela de leitura
-Status: testar
+Status: concluído
 Modelo sugerido: Sonnet
 Depende de: P17, P12
 

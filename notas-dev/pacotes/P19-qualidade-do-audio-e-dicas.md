@@ -1,5 +1,5 @@
 # P19 — "Qualidade do áudio" organizada (uma nota por linha) e botão das Dicas numa linha
-Status: pendente
+Status: testar
 Modelo sugerido: Sonnet
 Depende de: nada (substitui a parte visual do P16, que o Heric achou igual)
 
@@ -36,5 +36,12 @@ Onde aparece "Qualidade do áudio:", trocar o texto corrido por um bloco organiz
 - Automático: `node --test`; `--check` de `js/voz.js`.
 - Manual: abrir um vídeo → janela de idiomas → bloco do áudio; abrir Ajustes → "Tratamento do áudio" → mesmo bloco; Ajustes → Dicas → botão numa linha.
 
+## Feito (09/12/2026, só página, cache ld-v53)
+- O que o Heric via igual era a linha dos Ajustes (`#voz-qualidade`): texto corrido que o P16 não tinha tocado. Agora é o mesmo bloco da janela de idiomas.
+- Bloco `.qualidade-audio` (index.html, nos dois lugares) desenhado por `desenharQualidade` (js/voz.js, exportada; `renderJanela` e `renderAjustes` usam). Quadro escuro com faixa colorida à esquerda pela nota; nota geral grande e selo; cada item: nome e nota na 1ª linha, descrição na 2ª, barra na 3ª.
+- Estados analisando/sem fala/erro: texto de `textoNotaJanela` (Ajustes deixou de mostrar "analisado em X s").
+- Botão das Dicas: sem recuo, fonte 14 px, `nowrap` (263 px de 324 em tela de 360 px).
+- Conferido no navegador em 360 px (janela e Ajustes, nota 3 e "analisando"). e2e não rodado aqui (sem Playwright no computador); classes testadas pelo e2e não mudaram.
+
 ## Ao terminar
-Regra 9 do CLAUDE.md. Marcar o P16 como "concluído" junto (fica coberto por este).
+Regra 9 do CLAUDE.md. P16 marcado "concluído" (coberto por este).

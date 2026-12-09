@@ -1,5 +1,5 @@
 # P11 — Tradutor da palavra com IA: todos os sentidos, em ordem, com exemplo (parte B)
-Status: testar
+Status: concluído
 Modelo sugerido: Opus
 Depende de: P06
 

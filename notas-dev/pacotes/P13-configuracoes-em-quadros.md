@@ -1,5 +1,5 @@
 # P13 — Menu de configurações em quadros com cantos arredondados
-Status: testar
+Status: concluído
 Modelo sugerido: Sonnet
 Depende de: P12
 

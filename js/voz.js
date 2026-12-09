@@ -214,6 +214,53 @@ export function itensNota(a) {
 }
 
 /**
+ * P19: desenha o bloco "Qualidade do áudio" (caixa .qualidade-audio: .audio-nota + .audio-itens) na janela de idiomas
+ * e nos Ajustes. an = descreverAnalise; bruta = a análise guardada pelo app (estado.analises[id]), para os itens.
+ * Com nota: rótulo à esquerda, nota grande e selo à direita; abaixo, um item por linha (nome e nota, descrição e barra).
+ * Sem nota: o texto do estado (analisando, sem fala, erro), como antes.
+ */
+export function desenharQualidade(caixa, an, bruta) {
+  if (!caixa) return;
+  const pronta = an?.estado === 'pronta';
+  const analisando = !pronta && an?.estado !== 'erro' && an?.estado !== 'semFala';
+  caixa.dataset.nota = pronta ? rotuloNota(an.nota) : '';
+  caixa.querySelector('.audio-nota-roda').hidden = !analisando;
+  caixa.querySelector('.audio-nota-texto').textContent = pronta ? 'Qualidade do áudio' : textoNotaJanela(an);
+  const valor = caixa.querySelector('.audio-nota-valor');
+  valor.hidden = !pronta;
+  valor.querySelector('b').textContent = pronta ? String(an.nota) : '';
+  const rotulo = caixa.querySelector('.audio-nota-rotulo');
+  rotulo.hidden = !pronta;
+  rotulo.textContent = pronta ? rotuloNota(an.nota) : '';
+  const lista = caixa.querySelector('.audio-itens');
+  const itens = pronta ? itensNota(bruta) : [];
+  lista.hidden = !itens.length;
+  lista.replaceChildren(...itens.map((i) => {
+    const li = document.createElement('li');
+    li.className = 'audio-item';
+    li.dataset.item = i.chave;
+    li.dataset.nota = i.rotulo;
+    const nome = document.createElement('span');
+    nome.className = 'audio-item-nome';
+    nome.textContent = i.nome;
+    const n = document.createElement('span');
+    n.className = 'audio-item-nota';
+    n.textContent = `${i.nota}/10`;
+    const dica = document.createElement('small');
+    dica.className = 'audio-item-dica';
+    dica.textContent = i.dica;
+    const barra = document.createElement('span');
+    barra.className = 'audio-item-barra';
+    barra.setAttribute('aria-hidden', 'true');
+    const cheio = document.createElement('i');
+    cheio.style.width = `${i.nota * 10}%`;
+    barra.append(cheio);
+    li.append(nome, n, dica, barra);
+    return li;
+  }));
+}
+
+/**
  * P10: a caixa "Aprimorar o áudio" vem marcada? A escolha da pessoa (mexeu) vale sempre; nota baixa marca;
  * fora isso (sem nota) segue o ajuste "Tratar sozinho". P15: nota alta não marca (a caixa nem aparece).
  */
@@ -466,44 +513,10 @@ export function criarVoz(ctx) {
     if (!cartao || !V.janela.aberta || !reg) return;
     const e = V.estado;
     const an = analise(reg.id);
+    // P19: nota e itens desenhados pela mesma função dos Ajustes
+    desenharQualidade(cartao.querySelector('.qualidade-audio'), an, e?.analises?.[reg.id]);
+    cartao.dataset.nota = an.estado === 'pronta' ? rotuloNota(an.nota) : '';
     const analisando = an.estado !== 'pronta' && an.estado !== 'erro' && an.estado !== 'semFala';
-    cartao.querySelector('.audio-nota-roda').hidden = !analisando;
-    // P16: com nota, o rótulo à esquerda e a nota grande à direita; sem nota, o texto do estado (como antes)
-    const pronta = an.estado === 'pronta';
-    cartao.querySelector('.audio-nota-texto').textContent = pronta ? 'Qualidade do áudio' : textoNotaJanela(an);
-    const valor = cartao.querySelector('.audio-nota-valor');
-    valor.hidden = !pronta;
-    valor.querySelector('b').textContent = pronta ? String(an.nota) : '';
-    const rotulo = cartao.querySelector('.audio-nota-rotulo');
-    rotulo.hidden = !pronta;
-    rotulo.textContent = pronta ? rotuloNota(an.nota) : '';
-    cartao.dataset.nota = pronta ? rotuloNota(an.nota) : '';
-    const lista = cartao.querySelector('.audio-itens');
-    const itens = pronta ? itensNota(e?.analises?.[reg.id]) : [];
-    lista.hidden = !itens.length;
-    lista.replaceChildren(...itens.map((i) => {
-      const li = document.createElement('li');
-      li.className = 'audio-item';
-      li.dataset.item = i.chave;
-      li.dataset.nota = i.rotulo;
-      const nome = document.createElement('span');
-      nome.className = 'audio-item-nome';
-      nome.textContent = i.nome;
-      const dica = document.createElement('small');
-      dica.textContent = i.dica;
-      nome.append(dica);
-      const barra = document.createElement('span');
-      barra.className = 'audio-item-barra';
-      barra.setAttribute('aria-hidden', 'true');
-      const cheio = document.createElement('i');
-      cheio.style.width = `${i.nota * 10}%`;
-      barra.append(cheio);
-      const n = document.createElement('span');
-      n.className = 'audio-item-nota';
-      n.textContent = `${i.nota}/10`;
-      li.append(nome, barra, n);
-      return li;
-    }));
     const est = cartao.querySelector('.pm-estado');
     const txt = cartao.querySelector('.pm-texto');
     const barra = cartao.querySelector('.pm-barra');
@@ -682,9 +695,10 @@ export function criarVoz(ctx) {
       }
       const q = $('#voz-qualidade');
       if (q) {
-        const an = ctx.podeAnalisar?.() ? analise(reg.id) : { texto: '' };
-        q.textContent = an.texto;
-        q.hidden = !an.texto;
+        // P19: o mesmo bloco da janela de idiomas (nota em destaque, um item por linha), no lugar do texto corrido
+        const an = ctx.podeAnalisar?.() ? analise(reg.id) : { estado: 'nada', texto: '' };
+        q.hidden = an.estado === 'nada';
+        if (!q.hidden) desenharQualidade(q, an, V.estado?.analises?.[reg.id]);
       }
       const antigo = d.estado === 'pronto' && !v?.limpa && !v?.mixando; // tratado na versão 24, sem a limpeza
       $('#voz-tratar').hidden = !(d.estado === 'nada' || d.estado === 'erro' || antigo);

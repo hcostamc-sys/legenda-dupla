@@ -1,5 +1,5 @@
 # P06 — Chave do Tradutor com IA: campo, tutorial e estado (parte A)
-Status: testar
+Status: concluído
 Modelo sugerido: Sonnet
 Depende de: P01
 

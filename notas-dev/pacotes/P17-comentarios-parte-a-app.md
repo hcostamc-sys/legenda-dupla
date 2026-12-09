@@ -1,5 +1,5 @@
 # P17 — Comentários do vídeo — parte A, app (APK): buscar a lista e o número
-Status: testar
+Status: concluído
 Modelo sugerido: Opus
 Depende de: nada
 

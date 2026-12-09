@@ -1430,7 +1430,8 @@ html.i18n-carregando body { visibility: hidden; }
 .caixa-gestos .lista-gestos-demo { margin: 0 0 10px; font-size: 15px; color: var(--texto); }
 .caixa-gestos .ajuste-check { font-size: 15px; margin: 4px 0 10px; }
 .caixa-gestos .dialogo-botoes .btn { width: 100%; min-height: 50px; font-size: 16px; }
-.btn#btn-ver-gestos { margin: 4px 0 8px 20px; } /* nas Dicas, logo abaixo da dica de deslizar */
+/* nas Dicas, logo abaixo da dica de deslizar; P19: numa linha só (sem recuo, fonte um pouco menor, sem quebrar) */
+.btn#btn-ver-gestos { margin: 4px 0 8px; padding: 0 12px; max-width: 100%; font-size: 14px; white-space: nowrap; }
 
 .caixa-gestos .dica-pequena { font-size: 13px; margin-top: -4px; }
 
@@ -1872,29 +1873,38 @@ html[data-troca="volta"]::view-transition-old(root) { animation-name: vt-recua-d
 .cartao-ia[data-estado="pronto"] { border-color: rgba(255, 213, 79, 0.45); }
 /* P10: cartão "Tratamento do áudio" da janela de idiomas */
 /* P16: cartão do áudio organizado (nota geral em destaque, itens alinhados, aprimorar separado); cores da nota */
-.cartao-audio { margin: 8px 0 14px; --nota-ruim: var(--erro); --nota-media: var(--ambar); --nota-boa: #81c784; }
+.cartao-audio { margin: 8px 0 14px; }
 .cartao-audio[data-estado="trabalhando"] .pm-estado { color: var(--ambar); }
-.audio-nota { display: flex; align-items: center; gap: 8px; margin: 8px 0 0; padding: 8px 10px; border-radius: 10px; background: var(--fundo-2); font-size: 14px; font-weight: 700; min-height: 40px; }
-.audio-nota-texto { flex: 1; min-width: 0; }
+/* P19: bloco "Qualidade do áudio" (janela de idiomas e Ajustes): quadro escuro próprio, nota geral em cima,
+   um item por linha embaixo (nome e nota na 1ª linha, descrição na 2ª, barra na 3ª). Cores pela nota. */
+.qualidade-audio { --nota-ruim: var(--erro); --nota-media: var(--ambar); --nota-boa: #81c784; --nota-cor: var(--texto-2);
+  margin: 10px 0 0; border: 1px solid var(--borda); border-left: 4px solid var(--nota-cor); border-radius: 12px;
+  background: rgba(0, 0, 0, 0.28); overflow: hidden; }
+.qualidade-audio[hidden] { display: none; }
+#voz-qualidade { margin-bottom: 12px; }
+.qualidade-audio[data-nota="ruim"] { --nota-cor: var(--nota-ruim); }
+.qualidade-audio[data-nota="média"] { --nota-cor: var(--nota-media); }
+.qualidade-audio[data-nota="boa"] { --nota-cor: var(--nota-boa); }
+.audio-nota { display: flex; align-items: center; gap: 10px; padding: 10px 12px; font-size: 14px; font-weight: 700; min-height: 44px; }
+.audio-nota-texto { flex: 1; min-width: 0; line-height: 1.35; }
+.qualidade-audio[data-nota=""] .audio-nota-texto { font-weight: 400; color: var(--texto-2); }
 .audio-nota-valor { font-size: 15px; color: var(--texto-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.audio-nota-valor b { font-size: 26px; line-height: 1; color: var(--texto); }
+.audio-nota-valor b { font-size: 28px; line-height: 1; color: var(--nota-cor); }
 .audio-nota-valor[hidden], .audio-nota-rotulo[hidden], .audio-itens[hidden] { display: none; }
-.audio-nota-rotulo { font-size: 12px; padding: 3px 8px; border-radius: 999px; background: var(--fundo-3); white-space: nowrap; }
-.cartao-audio[data-nota="ruim"] .audio-nota-valor b, .cartao-audio[data-nota="ruim"] .audio-nota-rotulo { color: var(--nota-ruim); }
-.cartao-audio[data-nota="média"] .audio-nota-valor b, .cartao-audio[data-nota="média"] .audio-nota-rotulo { color: var(--nota-media); }
-.cartao-audio[data-nota="boa"] .audio-nota-valor b, .cartao-audio[data-nota="boa"] .audio-nota-rotulo { color: var(--nota-boa); }
-.audio-itens { list-style: none; margin: 6px 0 0; padding: 0 10px; border-radius: 10px; background: var(--fundo-2); }
-.audio-item { display: flex; align-items: center; gap: 10px; padding: 8px 0; font-size: 14px; }
+.audio-nota-rotulo { font-size: 12px; padding: 3px 9px; border-radius: 999px; white-space: nowrap; color: var(--nota-cor);
+  border: 1px solid var(--nota-cor); }
+.audio-itens { list-style: none; margin: 0; padding: 0 12px; border-top: 1px solid var(--borda); }
+.audio-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; row-gap: 3px; padding: 10px 0; font-size: 14px; }
 .audio-item + .audio-item { border-top: 1px solid var(--borda); }
-.audio-item-nome { flex: 1; min-width: 0; }
-.audio-item-nome small { display: block; color: var(--texto-2); font-size: 12px; }
-.audio-item-barra { flex: none; width: 56px; height: 6px; border-radius: 3px; background: var(--fundo-3); overflow: hidden; }
-.audio-item-barra i { display: block; height: 100%; background: var(--texto-2); }
-.audio-item-nota { flex: none; min-width: 40px; text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
-.audio-item[data-nota="ruim"] .audio-item-barra i { background: var(--nota-ruim); }
-.audio-item[data-nota="média"] .audio-item-barra i { background: var(--nota-media); }
-.audio-item[data-nota="boa"] .audio-item-barra i { background: var(--nota-boa); }
-.audio-item[data-nota="ruim"] .audio-item-nota { color: var(--nota-ruim); }
+.audio-item-nome { grid-column: 1; font-weight: 700; min-width: 0; }
+.audio-item-nota { grid-column: 2; grid-row: 1 / span 2; align-self: center; text-align: right; font-size: 16px; font-weight: 700;
+  font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--item-cor, var(--texto)); }
+.audio-item-dica { grid-column: 1; color: var(--texto-2); font-size: 12px; line-height: 1.3; }
+.audio-item-barra { grid-column: 1 / -1; height: 5px; margin-top: 4px; border-radius: 3px; background: var(--fundo-3); overflow: hidden; }
+.audio-item-barra i { display: block; height: 100%; background: var(--item-cor, var(--texto-2)); }
+.audio-item[data-nota="ruim"] { --item-cor: var(--nota-ruim); }
+.audio-item[data-nota="média"] { --item-cor: var(--nota-media); }
+.audio-item[data-nota="boa"] { --item-cor: var(--nota-boa); }
 .audio-aprimorar-bloco { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--borda); }
 .audio-aprimorar-bloco .pm-texto { margin-top: 0; }
 .audio-nota-roda { width: 14px; height: 14px; flex: none; border-radius: 50%; border: 2px solid var(--fundo-3); border-top-color: var(--ambar); animation: girar 0.9s linear infinite; }

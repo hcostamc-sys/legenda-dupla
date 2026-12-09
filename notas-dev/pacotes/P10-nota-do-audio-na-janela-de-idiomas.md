@@ -1,5 +1,5 @@
 # P10 — Nota do áudio e "Aprimorar o áudio" na janela de idiomas (parte B: página)
-Status: testar
+Status: concluído
 Modelo sugerido: Opus
 Depende de: P09, P06
 
