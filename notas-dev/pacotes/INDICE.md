@@ -21,7 +21,7 @@
 | P18 | Comentários do vídeo — parte B, botão com número e janela | 4b (log 07/12) | 4 | Sonnet | P17, P12 | concluído |
 
 | P19 | "Qualidade do áudio" uma nota por linha e botão das Dicas numa linha | 1, 3 (log 09/12) | 2 | Sonnet | nada | testar |
-| P20 | Tela inicial: nome no meio, Meus vídeos à esquerda, botão de informações (APK) | 2 (log 09/12) | 3 | Sonnet | nada | pendente |
+| P20 | Tela inicial: nome no meio, Meus vídeos à esquerda, botão de informações (APK) | 2 (log 09/12) | 3 | Sonnet | nada | testar |
 | P21 | Comentários — parte C, app: "Mais recentes" e leitura em lote (APK) | 4, 5 (log 09/12) | 4 | Opus | P17 | pendente |
 | P22 | Comentários — parte D, tela no estilo do YouTube com abas e lupa | 4 (log 09/12) | 4 | Opus | P21, P18 | pendente |
 | P23 | Comentários — parte E, busca com IA e ir até o comentário | 5 (log 09/12) | 4 | Opus | P22, P21, P06 | pendente |

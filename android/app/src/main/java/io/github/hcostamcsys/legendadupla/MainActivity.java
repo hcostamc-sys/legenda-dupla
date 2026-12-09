@@ -2,6 +2,7 @@ package io.github.hcostamcsys.legendadupla;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.Dialog;
 import android.app.NotificationManager;
 import android.content.ClipData;
 import android.content.ClipboardManager;
@@ -15,7 +16,9 @@ import android.net.Network;
 import android.net.NetworkCapabilities;
 import android.net.Uri;
 import android.graphics.Color;
+import android.graphics.Paint;
 import android.graphics.Typeface;
+import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
 import android.os.Bundle;
@@ -25,9 +28,11 @@ import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.InputDevice;
 import android.view.MotionEvent;
+import android.view.Window;
 import android.view.WindowInsets;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.TextView;
 import android.view.View;
 import android.view.ViewGroup;
@@ -53,6 +58,7 @@ import androidx.webkit.WebViewFeature;
 import org.json.JSONObject;
 
 import java.io.ByteArrayOutputStream;
+import java.io.File;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
@@ -137,7 +143,7 @@ public class MainActivity extends Activity {
 
     private static final String ORIGEM_APP = "https://hcostamc-sys.github.io";
     private static final String PAGINA = ORIGEM_APP + "/legenda-dupla/";
-    private static final int VERSAO_APK = 31; // a página usa para saber o que o app sabe fazer
+    private static final int VERSAO_APK = 32; // a página usa para saber o que o app sabe fazer
     private static final int PEDIDO_NOTIFICACAO = 7;
     private static final String INICIO_YOUTUBE = "https://m.youtube.com/";
 
@@ -148,6 +154,10 @@ public class MainActivity extends Activity {
     private String ultimoUrlYt = "";
     private String scriptYoutube = "";
     private TextView botaoEntrar;
+    /** P20: partes da barra de cima (para manter o ícone e o nome no meio da tela). */
+    private FrameLayout barraTopo;
+    private LinearLayout ladoEsquerdo, ladoDireito, centroBarra;
+    private TextView nomeBarra;
     private String ultimoVideo = "";
     private long ultimoVideoEm = 0;
     private View telaCheia;
@@ -421,35 +431,68 @@ public class MainActivity extends Activity {
         painelYt.setOrientation(LinearLayout.VERTICAL);
         painelYt.setBackgroundColor(Color.parseColor("#111111"));
 
-        LinearLayout barra = new LinearLayout(this);
-        barra.setOrientation(LinearLayout.HORIZONTAL);
-        barra.setGravity(Gravity.CENTER_VERTICAL);
+        // P20: barra em três partes. Esquerda = Meus vídeos; direita = "i" e Entrar; centro = ícone + nome,
+        // no meio da tela de verdade (margens iguais dos dois lados, pela parte mais larga; ajustarCentroBarra).
+        FrameLayout barra = new FrameLayout(this);
+        barraTopo = barra;
         barra.setBackgroundColor(Color.parseColor("#111111"));
-        barra.setPadding(dp(12), dp(6), dp(10), dp(6));
+        barra.setPadding(dp(10), dp(6), dp(10), dp(6));
+        barra.setMinimumHeight(dp(50));
 
         ImageView icone = new ImageView(this);
         icone.setImageResource(R.mipmap.ic_launcher);
         TextView nome = new TextView(this);
+        nomeBarra = nome;
         nome.setText(R.string.app_name);
         nome.setTextColor(Color.WHITE);
         nome.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
         nome.setTypeface(Typeface.DEFAULT_BOLD);
         nome.setSingleLine(true);
-        nome.setPadding(dp(8), 0, dp(8), 0);
+        nome.setPadding(dp(8), 0, 0, 0);
 
         TextView meus = criarBotao(getString(R.string.meus_videos), false);
         meus.setContentDescription(getString(R.string.meus_videos_desc));
         meus.setOnClickListener(v -> abrirMeusVideos());
+        TextView info = criarBotao("i", false);
+        info.setTypeface(Typeface.create(Typeface.SERIF, Typeface.BOLD));
+        info.setTextSize(TypedValue.COMPLEX_UNIT_SP, 19);
+        info.setPadding(0, 0, 0, 0);
+        info.setContentDescription(getString(R.string.info_desc));
+        info.setOnClickListener(v -> abrirInformacoes());
         botaoEntrar = criarBotao(getString(R.string.entrar), true);
         botaoEntrar.setContentDescription(getString(R.string.entrar_desc));
         botaoEntrar.setOnClickListener(v -> entrarNaConta());
 
-        barra.addView(icone, new LinearLayout.LayoutParams(dp(30), dp(30)));
-        barra.addView(nome, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        barra.addView(meus, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(38)));
+        LinearLayout esquerda = new LinearLayout(this);
+        ladoEsquerdo = esquerda;
+        esquerda.setGravity(Gravity.CENTER_VERTICAL);
+        esquerda.addView(meus, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(38)));
+
+        LinearLayout direita = new LinearLayout(this);
+        ladoDireito = direita;
+        direita.setGravity(Gravity.CENTER_VERTICAL);
+        direita.addView(info, new LinearLayout.LayoutParams(dp(38), dp(38)));
         LinearLayout.LayoutParams pe = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(38));
         pe.leftMargin = dp(8);
-        barra.addView(botaoEntrar, pe);
+        direita.addView(botaoEntrar, pe);
+
+        LinearLayout centro = new LinearLayout(this);
+        centroBarra = centro;
+        centro.setGravity(Gravity.CENTER);
+        centro.addView(icone, new LinearLayout.LayoutParams(dp(30), dp(30)));
+        centro.addView(nome, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        barra.addView(centro, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
+        barra.addView(esquerda, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, dp(38), Gravity.START | Gravity.CENTER_VERTICAL));
+        barra.addView(direita, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, dp(38), Gravity.END | Gravity.CENTER_VERTICAL));
+        View.OnLayoutChangeListener aoMudar = (v, l, t, r, b, ol, ot, or, ob) -> barra.post(this::ajustarCentroBarra);
+        barra.addOnLayoutChangeListener(aoMudar);
+        esquerda.addOnLayoutChangeListener(aoMudar);
+        direita.addOnLayoutChangeListener(aoMudar);
 
         View linha = new View(this);
         linha.setBackgroundColor(Color.parseColor("#2a2a2a"));
@@ -567,6 +610,168 @@ public class MainActivity extends Activity {
     private void atualizarBotaoEntrar() {
         if (botaoEntrar == null) return;
         botaoEntrar.setVisibility(conectadoAoYoutube() ? View.GONE : View.VISIBLE);
+    }
+
+    /** P20: ícone + nome no meio da tela; sem espaço para o nome inteiro, ele some e o ícone fica. */
+    private void ajustarCentroBarra() {
+        if (barraTopo == null || barraTopo.getWidth() == 0) return;
+        int lado = Math.max(ladoEsquerdo.getWidth(), ladoDireito.getWidth()) + dp(6);
+        FrameLayout.LayoutParams p = (FrameLayout.LayoutParams) centroBarra.getLayoutParams();
+        boolean mudou = false;
+        if (p.leftMargin != lado || p.rightMargin != lado) {
+            p.leftMargin = lado;
+            p.rightMargin = lado;
+            mudou = true;
+        }
+        int livre = barraTopo.getWidth() - barraTopo.getPaddingLeft() - barraTopo.getPaddingRight() - 2 * lado;
+        int precisa = dp(30) + nomeBarra.getPaddingLeft()
+                + (int) Math.ceil(nomeBarra.getPaint().measureText(nomeBarra.getText().toString()));
+        int vis = livre >= precisa ? View.VISIBLE : View.GONE;
+        if (nomeBarra.getVisibility() != vis) {
+            nomeBarra.setVisibility(vis);
+            mudou = true;
+        }
+        if (mudou) centroBarra.setLayoutParams(p);
+    }
+
+    private static final String SITE_PROJETO = "https://github.com/hcostamc-sys/legenda-dupla";
+
+    /** P20: janela do botão "i": o que o app faz, versões, tratamento do áudio, espaço ocupado e site. */
+    private void abrirInformacoes() {
+        final Dialog janela = new Dialog(this);
+        janela.requestWindowFeature(Window.FEATURE_NO_TITLE);
+
+        LinearLayout caixa = new LinearLayout(this);
+        caixa.setOrientation(LinearLayout.VERTICAL);
+        caixa.setPadding(dp(20), dp(18), dp(20), dp(16));
+        GradientDrawable fundo = new GradientDrawable();
+        fundo.setCornerRadius(dp(16));
+        fundo.setColor(Color.parseColor("#1c1c1c"));
+        fundo.setStroke(dp(1), Color.parseColor("#3a3a3a"));
+        caixa.setBackground(fundo);
+
+        LinearLayout topo = new LinearLayout(this);
+        topo.setGravity(Gravity.CENTER_VERTICAL);
+        ImageView icone = new ImageView(this);
+        icone.setImageResource(R.mipmap.ic_launcher);
+        topo.addView(icone, new LinearLayout.LayoutParams(dp(36), dp(36)));
+        TextView titulo = textoInfo(getString(R.string.app_name), 18, "#ffffff", true);
+        titulo.setPadding(dp(10), 0, 0, 0);
+        topo.addView(titulo);
+        caixa.addView(topo);
+
+        TextView sobre = textoInfo(getString(R.string.info_sobre), 14, "#dddddd", false);
+        sobre.setPadding(0, dp(12), 0, dp(4));
+        sobre.setLineSpacing(dp(2), 1f);
+        caixa.addView(sobre);
+
+        String versao = "?";
+        try {
+            versao = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+        } catch (Exception e) {
+            // fica "?"
+        }
+        linhaInfo(caixa, getString(R.string.info_versao_app), versao);
+        TextView pagina = linhaInfo(caixa, getString(R.string.info_versao_pagina), "…");
+        boolean modeloOk = ServicoVoz.arquivoModelo(this).length() == ServicoVoz.BYTES_MODELO;
+        String tamModelo = mb(ServicoVoz.BYTES_MODELO);
+        linhaInfo(caixa, getString(R.string.info_audio), modeloOk
+                ? getString(R.string.info_audio_baixado, tamModelo)
+                : getString(R.string.info_audio_nao, tamModelo));
+        TextView espaco = linhaInfo(caixa, getString(R.string.info_espaco), "…");
+
+        TextView site = textoInfo(getString(R.string.info_site) + "\n"
+                + SITE_PROJETO.replace("https://", ""), 14, "#ffd54f", false);
+        site.setPaintFlags(site.getPaintFlags() | Paint.UNDERLINE_TEXT_FLAG);
+        site.setPadding(0, dp(14), 0, dp(4));
+        site.setOnClickListener(v -> {
+            try {
+                startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(SITE_PROJETO)));
+            } catch (Exception e) {
+                // sem navegador: nada
+            }
+        });
+        caixa.addView(site);
+
+        TextView fechar = criarBotao(getString(R.string.info_fechar), true);
+        fechar.setOnClickListener(v -> janela.dismiss());
+        LinearLayout.LayoutParams pf = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(42));
+        pf.topMargin = dp(14);
+        caixa.addView(fechar, pf);
+
+        ScrollView rolagem = new ScrollView(this);
+        rolagem.addView(caixa);
+        janela.setContentView(rolagem);
+        janela.show();
+        Window w = janela.getWindow();
+        if (w != null) {
+            w.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+            int largura = Math.min(getResources().getDisplayMetrics().widthPixels - dp(32), dp(420));
+            w.setLayout(largura, ViewGroup.LayoutParams.WRAP_CONTENT);
+        }
+
+        // Versão da página = o maior cache "ld-vNN" do service worker (o mesmo nome de CACHE em sw.js).
+        if (web != null) {
+            web.evaluateJavascript("(function(){window.__ldVersaoPagina='';try{caches.keys().then(function(k){"
+                    + "var n=0;k.forEach(function(x){var m=/^ld-v(\\d+)$/.exec(x);if(m&&+m[1]>n)n=+m[1];});"
+                    + "window.__ldVersaoPagina=n?'v'+n:'-';},function(){window.__ldVersaoPagina='-';});"
+                    + "}catch(e){window.__ldVersaoPagina='-';}})()", null);
+            lerVersaoPagina(pagina, 15);
+        } else {
+            pagina.setText(R.string.info_desconhecida);
+        }
+        // Espaço: dados do app (vídeos tratados, modelos, página guardada) + o próprio APK.
+        new Thread(() -> {
+            long total = tamanhoPasta(getDataDir()) + new File(getApplicationInfo().sourceDir).length();
+            runOnUiThread(() -> espaco.setText(mb(total)));
+        }).start();
+    }
+
+    private void lerVersaoPagina(TextView alvo, int tentativas) {
+        alvo.postDelayed(() -> web.evaluateJavascript("window.__ldVersaoPagina||''", r -> {
+            String v = r == null ? "" : r.replace("\"", "");
+            if ("null".equals(v)) v = "";
+            if (!v.isEmpty()) alvo.setText(v.equals("-") ? getString(R.string.info_desconhecida) : v);
+            else if (tentativas > 1) lerVersaoPagina(alvo, tentativas - 1);
+            else alvo.setText(R.string.info_desconhecida);
+        }), 150);
+    }
+
+    private TextView textoInfo(String texto, float sp, String cor, boolean negrito) {
+        TextView t = new TextView(this);
+        t.setText(texto);
+        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
+        t.setTextColor(Color.parseColor(cor));
+        if (negrito) t.setTypeface(Typeface.DEFAULT_BOLD);
+        return t;
+    }
+
+    /** Linha da janela de informações: rótulo cinza pequeno e valor embaixo. Devolve o valor. */
+    private TextView linhaInfo(LinearLayout caixa, String rotulo, String valor) {
+        TextView r = textoInfo(rotulo, 12, "#9e9e9e", false);
+        r.setPadding(0, dp(12), 0, 0);
+        caixa.addView(r);
+        TextView v = textoInfo(valor, 15, "#ffffff", false);
+        caixa.addView(v);
+        return v;
+    }
+
+    private String mb(long bytes) {
+        return getString(R.string.info_mb, String.format(Locale.getDefault(), "%,d", Math.round(bytes / 1e6)));
+    }
+
+    private static long tamanhoPasta(File f) {
+        if (f == null) return 0;
+        try {
+            if (java.nio.file.Files.isSymbolicLink(f.toPath())) return 0;
+        } catch (Exception e) {
+            return 0;
+        }
+        if (f.isFile()) return f.length();
+        File[] filhos = f.listFiles();
+        long t = 0;
+        if (filhos != null) for (File c : filhos) t += tamanhoPasta(c);
+        return t;
     }
 
     /**

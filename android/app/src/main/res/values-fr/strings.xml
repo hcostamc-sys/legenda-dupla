@@ -5,6 +5,19 @@
     <string name="meus_videos_desc">Mes vidéos : les vidéos déjà étudiées</string>
     <string name="entrar">Connexion</string>
     <string name="entrar_desc">Se connecter à votre compte YouTube</string>
+    <!-- P20: botão "i" e janela de informações -->
+    <string name="info_desc">À propos de l’app : version et détails</string>
+    <string name="info_sobre">Regardez des vidéos YouTube avec deux sous-titres à la fois : celui de la langue que vous étudiez et la traduction. Touchez un mot pour voir sa signification.</string>
+    <string name="info_versao_app">Version de l’app</string>
+    <string name="info_versao_pagina">Version de la page</string>
+    <string name="info_audio">Modèle de traitement audio</string>
+    <string name="info_audio_baixado">Téléchargé (%1$s)</string>
+    <string name="info_audio_nao">Non téléchargé (%1$s une fois téléchargé)</string>
+    <string name="info_espaco">Espace occupé sur le téléphone</string>
+    <string name="info_site">Page du projet</string>
+    <string name="info_fechar">Fermer</string>
+    <string name="info_desconhecida">inconnue</string>
+    <string name="info_mb">%1$s Mo</string>
     <!-- Download da pontuação melhorada (notificações) -->
     <string name="canal_downloads">Téléchargements</string>
     <string name="modelos_baixando">Téléchargement de la ponctuation améliorée</string>

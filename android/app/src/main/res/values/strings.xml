@@ -6,6 +6,19 @@
     <string name="meus_videos_desc">My videos: the videos you have already studied</string>
     <string name="entrar">Sign in</string>
     <string name="entrar_desc">Sign in to your YouTube account</string>
+    <!-- P20: botão "i" e janela de informações -->
+    <string name="info_desc">About the app: version and details</string>
+    <string name="info_sobre">Watch YouTube videos with two subtitles at once: the language you are studying and the translation. Tap a word to see what it means.</string>
+    <string name="info_versao_app">App version</string>
+    <string name="info_versao_pagina">Page version</string>
+    <string name="info_audio">Audio treatment model</string>
+    <string name="info_audio_baixado">Downloaded (%1$s)</string>
+    <string name="info_audio_nao">Not downloaded (%1$s when downloaded)</string>
+    <string name="info_espaco">Space used on the phone</string>
+    <string name="info_site">Project page</string>
+    <string name="info_fechar">Close</string>
+    <string name="info_desconhecida">unknown</string>
+    <string name="info_mb">%1$s MB</string>
     <!-- Download da pontuação melhorada (notificações) -->
     <string name="canal_downloads">Downloads</string>
     <string name="modelos_baixando">Downloading improved punctuation</string>

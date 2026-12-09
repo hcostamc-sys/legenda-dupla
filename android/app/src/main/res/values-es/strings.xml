@@ -5,6 +5,19 @@
     <string name="meus_videos_desc">Mis videos: los videos que ya estudiaste</string>
     <string name="entrar">Acceder</string>
     <string name="entrar_desc">Acceder a tu cuenta de YouTube</string>
+    <!-- P20: botão "i" e janela de informações -->
+    <string name="info_desc">Acerca de la app: versión y detalles</string>
+    <string name="info_sobre">Mira videos de YouTube con dos subtítulos a la vez: el del idioma que estudias y la traducción. Toca una palabra para ver su significado.</string>
+    <string name="info_versao_app">Versión de la app</string>
+    <string name="info_versao_pagina">Versión de la página</string>
+    <string name="info_audio">Modelo de tratamiento del audio</string>
+    <string name="info_audio_baixado">Descargado (%1$s)</string>
+    <string name="info_audio_nao">No descargado (%1$s al descargar)</string>
+    <string name="info_espaco">Espacio ocupado en el teléfono</string>
+    <string name="info_site">Página del proyecto</string>
+    <string name="info_fechar">Cerrar</string>
+    <string name="info_desconhecida">desconocida</string>
+    <string name="info_mb">%1$s MB</string>
     <!-- Download da pontuação melhorada (notificações) -->
     <string name="canal_downloads">Descargas</string>
     <string name="modelos_baixando">Descargando la puntuación mejorada</string>
