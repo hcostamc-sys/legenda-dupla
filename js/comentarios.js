@@ -58,3 +58,42 @@ export function textoEstadoComentarios(estado) {
     erro: 'Não foi possível carregar os comentários.',
   }[estado] || '';
 }
+
+/**
+ * P22: data curta como a do YouTube no celular ("há 20 h", "há 2 sem.", "há 3 meses").
+ * em = ms desde 1970 (0 = não veio → '').
+ */
+export function dataCurta(em, agora = Date.now()) {
+  em = Number(em);
+  if (!Number.isFinite(em) || em <= 0) return '';
+  const s = Math.max(0, (agora - em) / 1000);
+  const partes = [
+    [365 * 86400, (q) => (q === 1 ? 'ano' : 'anos')],
+    [30 * 86400, (q) => (q === 1 ? 'mês' : 'meses')],
+    [7 * 86400, () => 'sem.'],
+    [86400, (q) => (q === 1 ? 'dia' : 'dias')],
+    [3600, () => 'h'],
+    [60, () => 'min'],
+  ];
+  for (const [seg, nome] of partes) {
+    const q = Math.floor(s / seg);
+    if (q >= 1) return `há ${q} ${nome(q)}`;
+  }
+  return 'agora';
+}
+
+/** P22: letra do círculo do autor ("@joao_x" → "J"); sem letra ou número → '?'. */
+export function inicialAutor(autor) {
+  const m = String(autor || '').match(/[\p{L}\p{N}]/u);
+  return m ? m[0].toLocaleUpperCase('pt-BR') : '?';
+}
+
+// Cores dos círculos sem foto (tons parecidos com os do YouTube).
+export const CORES_AUTOR = ['#e8710a', '#1e88e5', '#43a047', '#8e24aa', '#e53935', '#00897b', '#5e35b1', '#6d4c41', '#f4511e', '#3949ab'];
+
+/** P22: cor fixa por autor (o mesmo nome sempre tem a mesma cor). */
+export function corAutor(autor) {
+  let h = 0;
+  for (const ch of String(autor || '')) h = (h * 31 + ch.codePointAt(0)) >>> 0;
+  return CORES_AUTOR[h % CORES_AUTOR.length];
+}

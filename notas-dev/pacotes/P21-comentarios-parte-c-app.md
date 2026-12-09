@@ -1,5 +1,5 @@
 # P21 — Comentários — parte C, app: "Mais recentes" e leitura em lote para a busca (APK)
-Status: testar
+Status: concluído
 Modelo sugerido: Opus
 Depende de: P17
 

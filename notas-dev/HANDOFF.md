@@ -1,2 +1,2 @@
 # HANDOFF
-Nada em andamento. P19 (correção da nota "8/10") e P21 (APK 0.33) em "testar". Próximo: P22 (Opus), que depende do P21 e do P18.
+Nada em andamento. P22 (janela de comentários no estilo do YouTube) em "testar". Próximo: P23 (Opus), busca com IA, depende do P22.

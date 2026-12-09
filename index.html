@@ -704,20 +704,42 @@
 </div>
 
 <!-- ============================== COMENTÁRIOS DO VÍDEO (P18) ============================== -->
-<div id="tela-comentarios" class="dialogo" hidden role="dialog" aria-modal="true" aria-labelledby="comentarios-titulo">
+<div id="tela-comentarios" class="dialogo dialogo-folha" hidden role="dialog" aria-modal="true" aria-labelledby="comentarios-titulo">
   <div class="dialogo-caixa caixa-comentarios">
+    <div class="comentarios-alca" aria-hidden="true"></div>
     <header class="comentarios-topo">
-      <h2 id="comentarios-titulo">Comentários</h2>
-      <button id="comentarios-fechar" type="button" class="btn-topo" aria-label="Fechar os comentários">✕</button>
+      <h2 id="comentarios-titulo">Comentários <span id="comentarios-total" class="comentarios-total"></span></h2>
+      <button id="comentarios-fechar" type="button" class="comentarios-icone" aria-label="Fechar os comentários">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+      </button>
     </header>
+    <!-- P22: abas (Principais / Mais recentes) e lupa na mesma linha; a lupa troca a linha pela barra de busca -->
+    <div id="comentarios-barra" class="comentarios-barra">
+      <div class="comentarios-abas" role="tablist" aria-label="Ordem dos comentários">
+        <button id="comentarios-aba-principais" type="button" role="tab" class="comentarios-aba" data-aba="principais" aria-selected="true">Principais</button>
+        <button id="comentarios-aba-recentes" type="button" role="tab" class="comentarios-aba" data-aba="recentes" aria-selected="false">Mais recentes</button>
+      </div>
+      <button id="comentarios-lupa" type="button" class="comentarios-icone" aria-label="Pesquisar nos comentários">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>
+      </button>
+    </div>
+    <form id="comentarios-busca" class="comentarios-barra comentarios-busca" hidden role="search">
+      <button id="comentarios-busca-voltar" type="button" class="comentarios-icone" aria-label="Voltar para os comentários">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></svg>
+      </button>
+      <input id="comentarios-busca-campo" type="search" placeholder="Pesquisar nos comentários" enterkeyhint="search" autocomplete="off" aria-label="Pesquisar nos comentários">
+    </form>
     <div id="comentarios-rolagem" class="comentarios-rolagem">
-      <ul id="comentarios-lista" class="comentarios-lista"></ul>
+      <p id="comentarios-busca-aviso" class="dica comentarios-aviso" hidden>A busca nos comentários chega na próxima atualização.</p>
+      <p id="comentarios-ordem-aviso" class="dica comentarios-aviso" hidden></p>
+      <ul id="comentarios-lista" class="comentarios-lista" data-aba="principais"></ul>
+      <ul id="comentarios-lista-recentes" class="comentarios-lista" data-aba="recentes" hidden></ul>
       <p id="comentarios-aviso" class="dica comentarios-aviso" hidden></p>
       <div id="comentarios-carregando" class="roda roda-mini comentarios-roda" hidden aria-label="Carregando"></div>
       <button id="comentarios-tentar" type="button" class="btn" hidden>Tentar de novo</button>
     </div>
-    <div class="dialogo-botoes">
-      <a id="comentarios-escrever" class="btn btn-principal" href="#" target="_blank" rel="noopener">Escrever no YouTube</a>
+    <div class="comentarios-rodape">
+      <a id="comentarios-escrever" class="comentarios-escrever" href="#" target="_blank" rel="noopener" title="Abre o vídeo no YouTube para escrever">Adicione um comentário…</a>
     </div>
   </div>
 </div>

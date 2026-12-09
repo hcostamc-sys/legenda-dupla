@@ -1,5 +1,5 @@
 # P19 — "Qualidade do áudio" organizada (uma nota por linha) e botão das Dicas numa linha
-Status: testar
+Status: concluído
 Modelo sugerido: Sonnet
 Depende de: nada (substitui a parte visual do P16, que o Heric achou igual)
 
