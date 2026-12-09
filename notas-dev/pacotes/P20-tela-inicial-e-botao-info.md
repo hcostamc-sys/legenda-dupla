@@ -1,5 +1,5 @@
 # P20 — Tela inicial: nome no meio, Meus vídeos à esquerda e botão de informações (APK)
-Status: testar
+Status: concluído
 Modelo sugerido: Sonnet
 Depende de: nada
 

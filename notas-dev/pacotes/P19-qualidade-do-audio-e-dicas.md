@@ -47,5 +47,9 @@ Onde aparece "Qualidade do áudio:", trocar o texto corrido por um bloco organiz
 - Falha: bloco da nota grande e estranho; botão das Dicas não centralizado.
 - Correção (só css/app.css): `.qualidade-audio` sem a faixa grossa colorida à esquerda; tamanhos no padrão do painel (título 13 px, nota 17 px, itens 13 px, descrição 12 px, barra 3 px, espaçamentos menores); `#btn-ver-gestos` centralizado (`display: flex; width: fit-content; margin: auto`). Conferido em 360 px.
 
+## Falhou de novo (09/12/2026) e corrigido (cache ld-v55)
+- Falha: números da nota geral desalinhados ("8" grande e verde, "/10" pequeno e cinza, fora da coluna das notas de baixo).
+- Correção (só css/app.css): "8/10" inteiro com 14 px e a cor da nota, na ponta direita, na mesma coluna das notas dos itens; selo ("boa") logo depois do título (`order` no flex). Conferido em 360 px.
+
 ## Ao terminar
 Regra 9 do CLAUDE.md. P16 marcado "concluído" (coberto por este).

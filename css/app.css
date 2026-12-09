@@ -1886,10 +1886,12 @@ html[data-troca="volta"]::view-transition-old(root) { animation-name: vt-recua-d
 .qualidade-audio[data-nota="média"] { --nota-cor: var(--nota-media); }
 .qualidade-audio[data-nota="boa"] { --nota-cor: var(--nota-boa); }
 .audio-nota { display: flex; align-items: center; gap: 8px; padding: 7px 10px; font-size: 13px; font-weight: 700; min-height: 34px; }
-.audio-nota-texto { flex: 1; min-width: 0; line-height: 1.3; }
+.audio-nota-texto { flex: 0 1 auto; min-width: 0; line-height: 1.3; }
 .qualidade-audio[data-nota=""] .audio-nota-texto { font-weight: 400; color: var(--texto-2); }
-.audio-nota-valor { font-size: 13px; color: var(--texto-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.audio-nota-valor b { font-size: 17px; line-height: 1; color: var(--nota-cor); }
+/* Correção do P19: nota geral no mesmo tamanho e na mesma coluna das notas de baixo; selo logo depois do título */
+.audio-nota-valor { order: 2; margin-left: auto; font-size: 14px; color: var(--nota-cor); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.audio-nota-valor b { font: inherit; color: inherit; }
+.audio-nota-rotulo { order: 1; }
 .audio-nota-valor[hidden], .audio-nota-rotulo[hidden], .audio-itens[hidden] { display: none; }
 .audio-nota-rotulo { font-size: 11px; padding: 1px 7px; border-radius: 999px; white-space: nowrap; color: var(--nota-cor);
   border: 1px solid var(--nota-cor); }

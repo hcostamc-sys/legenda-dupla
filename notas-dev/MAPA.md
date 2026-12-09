@@ -8,7 +8,7 @@
 - Assinatura: fixa. `android/app/ld-debug.keystore` (config `signingConfigs.debug` em `android/app/build.gradle`). Cada APK instala por cima e os dados ficam.
 - Como a mudança chega à principal: o Claude faz commit e `git push` direto na `main` (é assim desde o início; tem permissão). O Heric não precisa fazer nada.
 - Versão do app: `versionCode`/`versionName` em `android/app/build.gradle` (hoje 32 / '0.32') e `VERSAO_APK` em `MainActivity` (hoje 32; a página lê pelo `?apk=` em `APK` de `js/app.js` para saber o que o app sabe fazer). Incrementar os três ao mudar algo em `android/`; a página só confere `APK` quando depende de função nativa nova.
-- Cache da página: `CACHE` em `sw.js` (hoje `ld-v53`). Toda mudança em arquivo do site exige trocar o nome (ld-v53…), senão o celular continua com a versão velha.
+- Cache da página: `CACHE` em `sw.js` (hoje `ld-v55`). Toda mudança em arquivo do site exige trocar o nome (ld-v55…), senão o celular continua com a versão velha.
 - Testes automáticos:
   - `node --test` (raiz; `tests/*.test.mjs`, lógica pura; ~1 s, 139 testes; `tempo-assistido.test.mjs` = soma por período (P08); `gemini.test.mjs` = erros e respostas do Gemini; `sentidos.test.mjs` = leitor dos sentidos da IA (P11); `comentarios.test.mjs` = número abreviado e data dos comentários (P18));
   - `python3 tests/e2e_test.py` (interface com Playwright + player falso `?mock=1`; instalar com `pip install --break-system-packages playwright` e `python3 -m playwright install chromium`);
