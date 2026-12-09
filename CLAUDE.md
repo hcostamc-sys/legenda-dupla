@@ -4,7 +4,7 @@
    b) se notas-dev/HANDOFF.md tiver trabalho em andamento, continue dele;
    c) senão, pegue no notas-dev/pacotes/INDICE.md o primeiro pacote "pendente" cujas dependências estejam "concluído" e execute o arquivo dele;
    d) se nada estiver pronto (só "aguardando decisão"), diga o que falta decidir e pare.
-2. Pedido começando com "Falhou:": reabra o pacote em "testar", corrija só o que falhou e volte-o para "testar". Se a causa servir para outros pacotes, registre-a em notas-dev/LICOES.md (regras no topo do arquivo).
+2. Pedido começando com "Falhou:": reabra o pacote em "testar", corrija só o que falhou e volte-o para "testar". Se a causa servir para outros pacotes, registre-a em notas-dev/LICOES.md (regras no topo do arquivo); o mesmo vale para item de log que reclama de pacote já entregue.
 3. Antes de abrir código, leia notas-dev/MAPA.md e notas-dev/LICOES.md. Abra só os arquivos indicados pelo pacote ou pelo MAPA. Se um arquivo ou símbolo citado mudou por causa de um pacote anterior, ajuste sozinho. Se a solução exigir mexer em outra parte do app, pare e explique o que achou e o que sugere.
 4. Não refatore, não renomeie, não formate arquivos inteiros, não atualize dependências sem pedido.
 5. Testes: só a checagem rápida/build e os testes da lógica alterada. Tela, gesto e rede = roteiro manual para o Heric testar no celular.
