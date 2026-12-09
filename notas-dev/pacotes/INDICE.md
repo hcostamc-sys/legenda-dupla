@@ -24,7 +24,10 @@
 | P20 | Tela inicial: nome no meio, Meus vídeos à esquerda, botão de informações (APK) | 2 (log 09/12) | 3 | Sonnet | nada | concluído |
 | P21 | Comentários — parte C, app: "Mais recentes" e leitura em lote (APK) | 4, 5 (log 09/12) | 4 | Opus | P17 | concluído |
 | P22 | Comentários — parte D, tela no estilo do YouTube com abas e lupa | 4 (log 09/12) | 4 | Opus alto | P21, P18 | testar |
+| P24 | Comentários: linha das respostas sem o pedaço reto na curva | 1 (2º log 09/12) | 1 | Opus alto | nada | pendente |
 | P23 | Comentários — parte E, busca com IA e ir até o comentário | 5 (log 09/12) | 4 | Opus alto | P22, P21, P06 | pendente |
+| P25 | Comentários — parte F, app: curtir e responder com a conta do YouTube (APK) | 2, 3 (2º log 09/12) | 4 | Opus extra alto | P21 | pendente |
+| P26 | Comentários — parte G, tela: curtir, não curtir e responder ali mesmo | 2, 3 (2º log 09/12) | 4 | Opus alto | P25, P24 | pendente |
 ## Lista normalizada (log de 28/11/2026)
 1. Folga: opções 0,18 / 0,3 / 0,45, padrão 0,3 → P01
 2. a) renomear o recurso "Modelo de separação de voz" (decisão: só renomear) → P01 (página) e P05 (textos nativos); b) download lento → P05
@@ -57,3 +60,9 @@ Observação: a ordem de execução é a ordem das linhas desta tabela (o P11 ve
 3. Botão "Ver como avançar e retroceder o vídeo" (Dicas) numa linha → P19.
 4. Comentários no estilo do YouTube com abas Principais / Mais recentes e lupa → P21 (app: ordem) e P22 (tela).
 5. Lupa: busca com IA pela chave do Gemini, rolar até o comentário, abrir a conversa, piscada com vinheta → P21 (app: leitura em lote) e P23 (tela). Suposição: busca nos primeiros 1000 comentários, com respostas; sem chave, busca simples por texto.
+
+## Lista normalizada (2º log de 09/12/2026, comentários comparados com o app oficial)
+1. "A linha que liga os comentários e respostas não está 100% correta, um pedaço pequeno segue reto na curva." Falha do P22: a linha que desce vai até o fim da última curva e passa reta pelos 12 px onde ela dobra → P24 (vem antes do P23).
+2. "A função de curtir não estão funcionando" — no P22 os polegares eram só desenho (lição 7). Fazer funcionar exige a conta do YouTube → P25 (app) e P26 (tela).
+3. "ao clicar no balão pra responder, não quero que abra o app oficial, quero responder ali mesmo, igual no app oficial." Desfaz a suposição do P17 (escrever = abrir no YouTube) → P25 e P26; o rodapé "Adicione um comentário…" também passa a escrever ali mesmo.
+Suposições: a conta é a do botão Entrar da tela inicial do Legenda Dupla; só texto (sem emojis rápidos, GIF e câmera). Se o YouTube recusar as ações pelo app, o P26 vira "aguardando decisão".
