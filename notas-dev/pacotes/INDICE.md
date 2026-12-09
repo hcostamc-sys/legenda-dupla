@@ -16,10 +16,15 @@
 | P13 | Menu de configurações em quadros arredondados | 5 (log 07/12) | 2 | Sonnet | P12 | testar |
 | P14 | Áudio: bancada de validação da nota e da correção | 1 (log 07/12) | 4 | Opus | nada | concluído |
 | P15 | Áudio: aplicar o resultado da bancada (ou remover) | 1 (log 07/12) | 4 | Opus | P14 | testar |
-| P16 | Aparência de "Tratamento do áudio" na janela de idiomas | 2 (log 07/12) | 2 | Sonnet | P15, P13 | testar |
+| P16 | Aparência de "Tratamento do áudio" na janela de idiomas | 2 (log 07/12) | 2 | Sonnet | P15, P13 | testar (refeito no P19) |
 | P17 | Comentários do vídeo — parte A, app (APK) | 4b (log 07/12) | 4 | Opus | nada | testar |
 | P18 | Comentários do vídeo — parte B, botão com número e janela | 4b (log 07/12) | 4 | Sonnet | P17, P12 | testar |
 
+| P19 | "Qualidade do áudio" uma nota por linha e botão das Dicas numa linha | 1, 3 (log 09/12) | 2 | Sonnet | nada | pendente |
+| P20 | Tela inicial: nome no meio, Meus vídeos à esquerda, botão de informações (APK) | 2 (log 09/12) | 3 | Sonnet | nada | pendente |
+| P21 | Comentários — parte C, app: "Mais recentes" e leitura em lote (APK) | 4, 5 (log 09/12) | 4 | Opus | P17 | pendente |
+| P22 | Comentários — parte D, tela no estilo do YouTube com abas e lupa | 4 (log 09/12) | 4 | Opus | P21, P18 | pendente |
+| P23 | Comentários — parte E, busca com IA e ir até o comentário | 5 (log 09/12) | 4 | Opus | P22, P21, P06 | pendente |
 ## Lista normalizada (log de 28/11/2026)
 1. Folga: opções 0,18 / 0,3 / 0,45, padrão 0,3 → P01
 2. a) renomear o recurso "Modelo de separação de voz" (decisão: só renomear) → P01 (página) e P05 (textos nativos); b) download lento → P05
@@ -45,3 +50,10 @@ Observação: a ordem de execução é a ordem das linhas desta tabela (o P11 ve
 3. Tela cheia no canto inferior direito (o P02 tinha posto à esquerda a pedido) → P12.
 4. a) tirar o botão de loop da fala e encostar A–B, tradução e lista à esquerda → P12; b) botão de comentários com o número, lista de todos e, se der, escrever → P17 (app) e P18 (tela). Suposição: escrever = abrir o vídeo no YouTube do app, onde já há login.
 5. Ajustes em quadros com cantos arredondados → P13.
+
+## Lista normalizada (log de 09/12/2026)
+1. "Qualidade do áudio:" sem organização, uma nota e descrição por linha (o P16 pareceu igual) → P19 (Ajustes e janela de idiomas).
+2. Tela inicial: ícone e nome no meio, Meus vídeos no canto superior esquerdo, botão "i" com versão e detalhes úteis → P20 (APK).
+3. Botão "Ver como avançar e retroceder o vídeo" (Dicas) numa linha → P19.
+4. Comentários no estilo do YouTube com abas Principais / Mais recentes e lupa → P21 (app: ordem) e P22 (tela).
+5. Lupa: busca com IA pela chave do Gemini, rolar até o comentário, abrir a conversa, piscada com vinheta → P21 (app: leitura em lote) e P23 (tela). Suposição: busca nos primeiros 1000 comentários, com respostas; sem chave, busca simples por texto.
