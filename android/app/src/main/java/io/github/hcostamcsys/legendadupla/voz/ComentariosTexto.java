@@ -76,6 +76,10 @@ public final class ComentariosTexto {
 
     /** Um comentário já lido, no formato entregue à página. */
     public static final class Item {
+        /** P21: id do comentário no YouTube ("" se não veio). */
+        public String id = "";
+        /** P21: id do comentário principal, se este é uma resposta ("" se é principal). */
+        public String paiId = "";
         public String autor = "";
         public String texto = "";
         /** Curtidas exatas (-1: não informado). */
@@ -97,7 +101,7 @@ public final class ComentariosTexto {
         public boolean dono;
 
         public String json() {
-            return "{\"autor\":" + aspas(autor) + ",\"texto\":" + aspas(texto)
+            return "{\"id\":" + aspas(id) + ",\"paiId\":" + aspas(paiId) + ",\"autor\":" + aspas(autor) + ",\"texto\":" + aspas(texto)
                     + ",\"curtidas\":" + curtidas + ",\"curtidasTexto\":" + aspas(curtidasTexto)
                     + ",\"data\":" + aspas(data) + ",\"em\":" + em
                     + ",\"respostas\":" + respostas + ",\"respostasPagina\":" + aspas(respostasPagina)
@@ -113,6 +117,16 @@ public final class ComentariosTexto {
      */
     public static String resposta(String id, String pagina, String estado, int total,
                                   java.util.List<Item> itens, String proxima, String detalhe) {
+        return resposta(id, pagina, estado, total, itens, proxima, detalhe, "");
+    }
+
+    /**
+     * P21: o mesmo, com campos a mais no fim (extra = trecho JSON começando por vírgula, ex.: ,"ordem":"recentes").
+     * Campos do P21: ordem ("principais" ou "recentes") e ordemIndisponivel (true: o YouTube não mandou o menu de
+     * ordem; a lista veio em "Principais").
+     */
+    public static String resposta(String id, String pagina, String estado, int total,
+                                  java.util.List<Item> itens, String proxima, String detalhe, String extra) {
         StringBuilder r = new StringBuilder(256 + (itens == null ? 0 : itens.size() * 200));
         r.append("{\"id\":").append(aspas(id))
                 .append(",\"pagina\":").append(aspas(pagina))
@@ -126,7 +140,37 @@ public final class ComentariosTexto {
             }
         }
         r.append("],\"proxima\":").append(aspas(proxima))
-                .append(",\"detalhe\":").append(aspas(detalhe)).append('}');
+                .append(",\"detalhe\":").append(aspas(detalhe));
+        if (extra != null) r.append(extra);
+        return r.append('}').toString();
+    }
+
+    /**
+     * P21: resposta final da leitura em lote (window.ldComentariosTodos): principais e respostas na ordem da tela
+     * (cada principal seguido das suas respostas, com paiId). estado como em resposta; total = número do vídeo
+     * (-1: não veio); completo = leu tudo (false: parou no limite ou numa falha no meio, com o que já tinha).
+     */
+    public static String respostaTodos(String id, String estado, int total, int limite, boolean completo,
+                                       java.util.List<Item> itens, String detalhe) {
+        StringBuilder r = new StringBuilder(256 + (itens == null ? 0 : itens.size() * 220));
+        r.append("{\"id\":").append(aspas(id))
+                .append(",\"estado\":").append(aspas(estado))
+                .append(",\"total\":").append(total)
+                .append(",\"limite\":").append(limite)
+                .append(",\"completo\":").append(completo)
+                .append(",\"comentarios\":[");
+        if (itens != null) {
+            for (int i = 0; i < itens.size(); i++) {
+                if (i > 0) r.append(',');
+                r.append(itens.get(i).json());
+            }
+        }
+        r.append("],\"detalhe\":").append(aspas(detalhe)).append('}');
         return r.toString();
+    }
+
+    /** P21: andamento da leitura em lote: quantos comentários (com respostas) já foram lidos. */
+    public static String progressoTodos(String id, int lidos) {
+        return "{\"id\":" + aspas(id) + ",\"progresso\":" + lidos + "}";
     }
 }

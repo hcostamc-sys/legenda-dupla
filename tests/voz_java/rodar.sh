@@ -13,6 +13,6 @@ java -cp "$SAIDA" TesteVoz
 rm -rf "$SAIDA"
 # P17: partes puras dos comentários do vídeo
 SAIDA=$(mktemp -d)
-javac -encoding UTF-8 -d "$SAIDA" "$PASTA/ComentariosTexto.java" "$RAIZ/tests/voz_java/TesteComentarios.java"
+javac -encoding UTF-8 -d "$SAIDA" "$PASTA/ComentariosTexto.java" "$PASTA/ComentariosOrdem.java" "$RAIZ/tests/voz_java/TesteComentarios.java"
 java -cp "$SAIDA" TesteComentarios
 rm -rf "$SAIDA"

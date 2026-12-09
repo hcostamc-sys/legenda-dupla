@@ -74,6 +74,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import io.github.hcostamcsys.legendadupla.voz.Comentarios;
+import io.github.hcostamcsys.legendadupla.voz.ComentariosTexto;
 import io.github.hcostamcsys.legendadupla.voz.ObterAudio;
 
 /**
@@ -143,7 +144,7 @@ public class MainActivity extends Activity {
 
     private static final String ORIGEM_APP = "https://hcostamc-sys.github.io";
     private static final String PAGINA = ORIGEM_APP + "/legenda-dupla/";
-    private static final int VERSAO_APK = 32; // a página usa para saber o que o app sabe fazer
+    private static final int VERSAO_APK = 33; // a página usa para saber o que o app sabe fazer
     private static final int PEDIDO_NOTIFICACAO = 7;
     private static final String INICIO_YOUTUBE = "https://m.youtube.com/";
 
@@ -168,6 +169,8 @@ public class MainActivity extends Activity {
     private final ExecutorService vozExec = Executors.newSingleThreadExecutor();
     /** P17: comentários do vídeo (rede, alguns segundos): fila própria, para não atrasar o histórico nem a voz. */
     private final ExecutorService comentariosExec = Executors.newSingleThreadExecutor();
+    /** P21: leitura em lote dos comentários (pode levar minutos): fila própria, para não segurar as páginas da lista. */
+    private final ExecutorService comentariosTodosExec = Executors.newSingleThreadExecutor();
     /** Pedido de download esperando a permissão de notificações (null: nenhum). */
     private String pedidoPendente;
     /** A página já mostrou "o Android não pergunta mais": o próximo toque abre as configurações. */
@@ -1291,6 +1294,8 @@ public class MainActivity extends Activity {
         rede.shutdownNow();
         vozExec.shutdownNow();
         comentariosExec.shutdownNow();
+        Comentarios.novaLeituraTodos();
+        comentariosTodosExec.shutdownNow();
         if (ytWeb != null) ytWeb.destroy();
         if (web != null) web.destroy();
         super.onDestroy();
@@ -1366,12 +1371,32 @@ public class MainActivity extends Activity {
             if ("comentarios".equals(acao)) {
                 // P17: {acao:'comentarios', id, pagina} → window.ldComentarios(json) (ComentariosTexto.resposta).
                 // pagina vazia = primeira página com o número total; senão a ficha "proxima" ou "respostasPagina".
+                // P21 (APK 33): ordem 'recentes' na primeira página; ausente = 'principais'.
                 final String id = o.optString("id", "");
                 final String pagina = o.optString("pagina", "");
+                final String ordem = o.optString("ordem", "principais");
                 comentariosExec.execute(() -> {
                     ObterAudio.iniciar(Locale.getDefault().getCountry());
-                    final String json = Comentarios.buscar(id, pagina);
+                    final String json = Comentarios.buscar(id, pagina, ordem);
                     runOnUiThread(() -> chamarPagina("ldComentarios", json));
+                });
+                return;
+            }
+            if ("comentariosTodos".equals(acao)) {
+                // P21: {acao:'comentariosTodos', id, limite} → window.ldComentariosTodos(json): {id, progresso} a cada
+                // página e, no fim, ComentariosTexto.respostaTodos. Um pedido novo cancela o anterior (que não responde);
+                // {acao:'comentariosTodos', cancelar:true} só cancela.
+                final int geracao = Comentarios.novaLeituraTodos();
+                if (o.optBoolean("cancelar", false)) return;
+                final String id = o.optString("id", "");
+                final int limite = o.optInt("limite", Comentarios.LIMITE_TODOS);
+                comentariosTodosExec.execute(() -> {
+                    ObterAudio.iniciar(Locale.getDefault().getCountry());
+                    final String json = Comentarios.buscarTodos(id, limite, geracao, n -> {
+                        final String andamento = ComentariosTexto.progressoTodos(id, n);
+                        runOnUiThread(() -> chamarPagina("ldComentariosTodos", andamento));
+                    });
+                    if (json != null) runOnUiThread(() -> chamarPagina("ldComentariosTodos", json));
                 });
                 return;
             }
