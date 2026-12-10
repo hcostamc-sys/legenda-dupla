@@ -1971,6 +1971,7 @@ html[data-troca="volta"]::view-transition-old(root) { animation-name: vt-recua-d
   --yt-fundo: #0f0f0f;
   --yt-cinza-1: rgba(255, 255, 255, 0.1);
   --yt-cinza-2: rgba(255, 255, 255, 0.2);
+  --yt-linha: #3f3f3f; /* = --yt-cinza-2 sobre o fundo, sem transparência: linha e curva sobrepostas não clareiam */
   --yt-texto: #f1f1f1;
   --yt-texto-2: #aaaaaa;
   --yt-azul: #3ea6ff;
@@ -2121,16 +2122,16 @@ html[data-troca="volta"]::view-transition-old(root) { animation-name: vt-recua-d
   position: absolute;
   left: calc(-1 * (var(--com-espaco) + var(--com-foto) / 2) - 0.5px);
   top: calc(var(--com-foto) + 4px);
-  bottom: 18px;
-  border-left: 1px solid var(--yt-cinza-2);
+  bottom: 30px; /* para onde a curva do botão começa a dobrar: 18 px (fim da curva) + 12 px (raio) */
+  border-left: 1px solid var(--yt-linha);
 }
 .comentario-respostas > .comentario::before, .comentario-ver-respostas::before { /* curva até a resposta ou o botão */
   content: '';
   position: absolute;
   left: calc(-1 * (var(--com-espaco) + 12px) - 0.5px);
   width: calc(var(--com-espaco) + 8px);
-  border-left: 1px solid var(--yt-cinza-2);
-  border-bottom: 1px solid var(--yt-cinza-2);
+  border-left: 1px solid var(--yt-linha);
+  border-bottom: 1px solid var(--yt-linha);
   border-bottom-left-radius: 12px;
 }
 .comentario-respostas > .comentario { position: relative; }

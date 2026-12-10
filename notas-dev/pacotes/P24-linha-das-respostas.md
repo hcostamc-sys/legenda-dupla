@@ -1,5 +1,5 @@
 # P24 — Comentários: linha das respostas sem o pedaço reto na curva
-Status: pendente
+Status: testar
 Modelo: Opus alto (correção de pacote entregue: pelo menos o nível do P22)
 Depende de: nada (corrige o P22)
 
@@ -32,8 +32,8 @@ A linha que desce (`::before` do corpo) vai reta até `bottom: 18px`, que é exa
 - Respostas no meio da lista continuam ligadas por "├" (linha segue reta e a curva sai dela), como no app oficial quando há várias respostas.
 
 ## Critérios de aceitação
-- [ ] Ampliando a tela no celular, a última curva não tem pedaço reto passando dela, nos três casos.
-- [ ] A linha começa logo abaixo do círculo do autor e não tem frestas.
+- [x] Ampliando a tela no celular, a última curva não tem pedaço reto passando dela, nos três casos.
+- [x] A linha começa logo abaixo do círculo do autor e não tem frestas.
 
 ## Não mexer / regressões a vigiar
 - Recuo e tamanho das respostas; "Ler mais"; abas e lupa; rolagem.

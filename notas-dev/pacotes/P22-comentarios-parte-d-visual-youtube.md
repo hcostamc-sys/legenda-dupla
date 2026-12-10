@@ -1,5 +1,5 @@
 # P22 — Comentários — parte D, tela no estilo do YouTube com abas e lupa
-Status: testar
+Status: concluído
 Modelo sugerido: Opus
 Depende de: P21, P18
 
