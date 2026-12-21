@@ -41,4 +41,8 @@
     <string name="voz_falhou">Impossible de traiter l’audio : %1$s</string>
     <string name="voz_falhou_texto">Touchez pour ouvrir l’app et voir pourquoi.</string>
     <string name="voz_modelo_falhou">Échec du téléchargement du modèle de traitement de l’audio</string>
+    <!-- P28: tocar em segundo plano (notificação de mídia) -->
+    <string name="canal_tocando">Lecture</string>
+    <string name="tocando_tocar">Lire</string>
+    <string name="tocando_pausar">Pause</string>
 </resources>

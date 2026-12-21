@@ -2317,3 +2317,19 @@ button.comentario-acao:active .comentario-ico::before { opacity: 1; transition: 
 .comentarios-enviar.enviando { background: transparent; cursor: default; }
 .comentarios-enviar.enviando svg { display: none; }
 .comentarios-enviar.enviando .roda { display: block; border-color: var(--yt-cinza-2); border-top-color: var(--yt-azul); }
+
+/* P28: diagnóstico temporário do segundo plano (caixa ao voltar ao app; sai quando o P29 não precisar) */
+.diag-fundo {
+  position: fixed; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom));
+  z-index: 60; max-height: 60vh; display: flex; flex-direction: column; gap: 8px;
+  padding: 14px; border-radius: 14px; background: var(--fundo-2, #222); color: inherit;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, .5);
+}
+.diag-fundo[hidden] { display: none; }
+.diag-fundo-titulo { margin: 0; font-weight: 600; font-size: 15px; }
+.diag-fundo-resumo { margin: 0; font-size: 14px; line-height: 1.35; }
+.diag-fundo-texto {
+  margin: 0; flex: 1 1 auto; min-height: 0; overflow: auto; font-size: 11px; line-height: 1.35;
+  white-space: pre-wrap; word-break: break-word; opacity: .8;
+}
+.diag-fundo-botoes { display: flex; justify-content: flex-end; gap: 8px; }

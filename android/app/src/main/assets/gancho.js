@@ -16,10 +16,14 @@
 // 8) Relógio do vídeo (v6, voz mais clara): manda à página o tempo exato do vídeo várias vezes por segundo,
 //    com o instante da leitura (performance.timeOrigin + performance.now(), o mesmo relógio da página),
 //    para o áudio tratado tocar junto. A API do iframe só informa o tempo de vez em quando.
+// 9) Segundo plano (v7, P28): o player do YouTube pausa sozinho quando a página fica escondida (app fora da tela
+//    ou tela apagada). Aqui o quadro do player sempre se vê "visível" e o aviso visibilitychange não chega ao
+//    código do YouTube. A página e o app decidem se o vídeo segue tocando. O estado real vai à página
+//    ({ldFundo: true, evento}) para o diagnóstico.
 (function () {
   if (window.__ldGancho) return;
   window.__ldGancho = true;
-  var VERSAO = 6; // 3: ao vivo; 4: idioma do áudio original e player sem os enfeites do YouTube; 5: velocidade exata; 6: relógio
+  var VERSAO = 7; // 3: ao vivo; 4: idioma do áudio original e player sem os enfeites do YouTube; 5: velocidade exata; 6: relógio; 7: segundo plano
   var noPlayer = window.top !== window && /^\/embed\//.test(location.pathname);
   var contagemLegendas = 0; // legendas vistas (para saber se o player já baixou)
 
@@ -37,6 +41,43 @@
 
   function enviar(msg) {
     try { window.top.postMessage(msg, '*'); } catch (e) { /* nada */ }
+  }
+
+  // ---------------------------------------------------------------- segundo plano (v7, P28)
+
+  // Leitura verdadeira (do protótipo), para o diagnóstico; o código do YouTube só vê "visível".
+  var visReal = null;
+  try { visReal = Object.getOwnPropertyDescriptor(Document.prototype, 'visibilityState'); } catch (e) { /* nada */ }
+  function estadoReal() {
+    try { return visReal && visReal.get ? String(visReal.get.call(document)) : '?'; } catch (e) { return '?'; }
+  }
+  function avisarFundo(evento) {
+    enviar({ ldFundo: true, evento: evento, real: estadoReal() });
+  }
+  if (noPlayer) {
+    try {
+      Object.defineProperty(document, 'hidden', { configurable: true, get: function () { return false; } });
+      Object.defineProperty(document, 'visibilityState', { configurable: true, get: function () { return 'visible'; } });
+      Object.defineProperty(document, 'webkitHidden', { configurable: true, get: function () { return false; } });
+      Object.defineProperty(document, 'webkitVisibilityState', { configurable: true, get: function () { return 'visible'; } });
+    } catch (e) {
+      avisarFundo('não deu para fixar visível: ' + String((e && e.message) || e));
+    }
+    // Na captura do window, antes de qualquer ouvinte do YouTube (este código roda antes do dele).
+    ['visibilitychange', 'webkitvisibilitychange'].forEach(function (nome) {
+      window.addEventListener(nome, function (ev) {
+        ev.stopImmediatePropagation();
+        if (nome === 'visibilitychange') avisarFundo('quadro do player ' + (estadoReal() === 'hidden' ? 'escondido' : 'visível'));
+      }, true);
+    });
+    ['pause', 'play'].forEach(function (nome) {
+      document.addEventListener(nome, function (ev) {
+        var v = ev.target;
+        if (estadoReal() !== 'hidden' || !v || v.tagName !== 'VIDEO') return;
+        avisarFundo('vídeo ' + (nome === 'pause' ? 'pausou' : 'voltou a tocar') + ' com a página escondida em '
+          + (Number(v.currentTime) || 0).toFixed(1) + ' s');
+      }, true);
+    });
   }
 
   // Token (pot) que o próprio player usa nos pedidos de legenda: reaproveitado no download direto.

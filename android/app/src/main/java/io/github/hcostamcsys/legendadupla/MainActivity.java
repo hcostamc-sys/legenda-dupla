@@ -146,7 +146,7 @@ public class MainActivity extends Activity {
 
     private static final String ORIGEM_APP = "https://hcostamc-sys.github.io";
     private static final String PAGINA = ORIGEM_APP + "/legenda-dupla/";
-    private static final int VERSAO_APK = 36; // a página usa para saber o que o app sabe fazer
+    private static final int VERSAO_APK = 37; // a página usa para saber o que o app sabe fazer
     private static final int PEDIDO_NOTIFICACAO = 7;
     private static final String INICIO_YOUTUBE = "https://m.youtube.com/";
 
@@ -345,6 +345,15 @@ public class MainActivity extends Activity {
         // Voz mais clara: o estado vai para a página; trabalho que ficou pela metade continua.
         ServicoVoz.ouvinte = json -> runOnUiThread(() -> chamarPagina("ldVozEstado", json));
         vozExec.execute(() -> ServicoVoz.retomar(this));
+        // P28: comandos da notificação de mídia (tocar/pausar) e linhas do diagnóstico do segundo plano.
+        ServicoTocando.ouvinte = comando -> runOnUiThread(() -> chamarPagina("ldMidia", comando));
+        ServicoTocando.ouvinteDiag = linha -> runOnUiThread(() -> chamarPagina("ldDiagFundo", linha));
+        // A WebView (processo separado) segue com a prioridade do app também fora da tela.
+        try {
+            web.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, false);
+        } catch (Exception e) {
+            // nada
+        }
 
         String versaoWebView = "?";
         PackageInfo pacote = WebViewCompat.getCurrentWebViewPackage(this);
@@ -1218,6 +1227,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        diagFundo("app voltou à tela (onResume)");
         ServicoModelos.appVisivel = true;
         ServicoVoz.appVisivel = true;
         appNaTela = true;
@@ -1236,11 +1246,29 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onPause() {
+        diagFundo("app saiu da tela (onPause)");
         ServicoModelos.appVisivel = false;
         ServicoVoz.appVisivel = false;
         appNaTela = false;
         cancelarQuedaPendente();
         super.onPause();
+    }
+
+    @Override
+    protected void onStop() {
+        diagFundo("app parado pelo Android (onStop)");
+        super.onStop();
+    }
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        diagFundo("app de volta (onStart)");
+    }
+
+    /** P28: linha do diagnóstico do segundo plano, guardada pela página (tirar quando o P29 não precisar). */
+    private void diagFundo(String texto) {
+        chamarPagina("ldDiagFundo", texto);
     }
 
     // ------------------------------------------------------------------ internet
@@ -1362,6 +1390,9 @@ public class MainActivity extends Activity {
         }
         ServicoModelos.ouvinte = null;
         ServicoVoz.ouvinte = null;
+        ServicoTocando.ouvinte = null;
+        ServicoTocando.ouvinteDiag = null;
+        ServicoTocando.parar(this); // fechou o app: o som para e a notificação some
         rede.shutdownNow();
         vozExec.shutdownNow();
         comentariosExec.shutdownNow();
@@ -1500,6 +1531,13 @@ public class MainActivity extends Activity {
                     });
                     if (json != null) runOnUiThread(() -> chamarPagina("ldComentariosTodos", json));
                 });
+                return;
+            }
+            if ("midia".equals(acao)) {
+                // P28: {"acao":"midia","estado":"tocando"|"pausado"|"fechado","titulo":"..."}
+                final String estado = o.optString("estado");
+                final String titulo = o.optString("titulo");
+                runOnUiThread(() -> ServicoTocando.estado(this, estado, titulo));
                 return;
             }
             if ("historico".equals(acao)) {

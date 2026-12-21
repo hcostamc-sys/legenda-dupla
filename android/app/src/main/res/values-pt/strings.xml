@@ -41,4 +41,8 @@
     <string name="voz_falhou">Não deu para tratar o áudio: %1$s</string>
     <string name="voz_falhou_texto">Toque para abrir o app e ver o motivo.</string>
     <string name="voz_modelo_falhou">O download do modelo de tratamento do áudio falhou</string>
+    <!-- P28: tocar em segundo plano (notificação de mídia) -->
+    <string name="canal_tocando">Reprodução</string>
+    <string name="tocando_tocar">Tocar</string>
+    <string name="tocando_pausar">Pausar</string>
 </resources>
