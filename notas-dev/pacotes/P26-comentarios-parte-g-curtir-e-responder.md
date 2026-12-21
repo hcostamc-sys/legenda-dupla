@@ -1,5 +1,5 @@
 # P26 — Comentários — parte G, tela: curtir, não curtir e responder ali mesmo
-Status: pendente
+Status: testar
 Modelo: Opus alto
 Depende de: P25, P24
 
@@ -57,3 +57,12 @@ Na janela de comentários, os polegares e o balão funcionam como no app oficial
 
 ## Ao terminar
 Regra 9 do CLAUDE.md.
+
+## Entrega (21/12/2026)
+- Polegares e balão viram botões. Curtir/não curtir mudam na hora (polegar cheio azul, número +1/−1) e mandam `comentarioCurtir`; a resposta do app confirma, ou desfaz para o estado que o app sabe e mostra o aviso. O mesmo comentário nas duas abas muda junto. De 1 000 curtidas para cima o número fica como veio ("1,2 mil"): o YouTube só manda o arredondado e −1 mostraria "1,1 mil" sem saber.
+- Balão → campo no rodapé com "Respondendo para @autor", "@autor " escrito, cursor no fim, lista escurecida; resposta de resposta vai para o comentário raiz com o "@" de quem foi respondido. Rodapé → comentário novo. Enviar: círculo de espera; ok → resposta no fim da conversa (que se abre e carrega as que faltam; a primeira resposta cria a linha e "Ocultar respostas") ou comentário no topo da aba; erro → texto fica + aviso; 45 s sem resposta → libera com o aviso "pode ter publicado".
+- Sem conta (lista lida sem login ou app disse "sem conta") → só o aviso para entrar pelo botão Entrar; app antes do 36 → botões apagados + "Atualize o app para curtir e responder". Nada abre o app oficial (link do rodapé tirado).
+- Voltar do celular / Esc / tocar na lista escurecida ou fora da folha: fecha o campo ("Descartar o que você escreveu?" se há texto além do "@autor "), depois a busca, depois a janela. Diagnóstico do P25 removido. `CACHE` ld-v61.
+- Conferido com Playwright em 360 px e a ponte do app simulada: curtir/tirar/trocar/erro, responder uma resposta, primeira resposta, comentário novo, erro de envio, voltar, sem conta, app 33; altura menor (teclado) com o campo inteiro à vista. Sem erros no console.
+- Lições: 1 (polegares e balão nas duas abas, nas respostas e nos itens postos pela busca; os resultados da lupa não têm botões), 2 (prints em 360 px; aviso reposicionado acima do rodapé), 3 (tudo pelo `mandarAoApp`), 4 ("Sem internet" só com `navigator.onLine === false`), 6 (grep do `COM.diag` e funções do diagnóstico: nenhum uso sobrou), 7 (nenhum botão sem função).
+- Não provado aqui (só no celular): o YouTube aceitar `comentarioResponder` e `comentarioNovo` com a conta (o P25 só provou curtir) e o campo subir com o teclado de verdade.

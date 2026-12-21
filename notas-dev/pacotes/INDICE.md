@@ -28,7 +28,7 @@
 | P27 | Nome do app sempre ao lado do ícone, "i" menor e vídeo sem a nota da Wikipédia (APK) | 1, 2, 7 (log 21/12) | 3 | Sonnet alto | nada | concluído |
 | P23 | Comentários — parte E, busca com IA e ir até o comentário | 5 (log 09/12) | 4 | Opus alto | P22, P21, P06 | concluído |
 | P25 | Comentários — parte F, app: curtir e responder com a conta do YouTube (APK) | 2, 3 (2º log 09/12) | 4 | Opus extra alto | P21 | concluído |
-| P26 | Comentários — parte G, tela: curtir, não curtir e responder ali mesmo | 2, 3 (2º log 09/12) | 4 | Opus alto | P25, P24 | pendente |
+| P26 | Comentários — parte G, tela: curtir, não curtir e responder ali mesmo | 2, 3 (2º log 09/12) | 4 | Opus alto | P25, P24 | testar |
 | P28 | Tocar em segundo plano — parte A: som fora do app e com a tela apagada (APK + página) | 6 (log 21/12) | 4 | Opus extra alto | nada | pendente |
 | P29 | Tocar em segundo plano — parte B: tela de bloqueio, fone e notificação completa (APK) | 6 (log 21/12) | 4 | Opus alto | P28 | pendente |
 | P30 | Canal, Inscrever-se, compartilhar e copiar — parte A, app (APK) | 3, 5 (log 21/12) | 4 | Opus alto | P25 | pendente |

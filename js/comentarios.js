@@ -271,13 +271,16 @@ export function proximaCurtida(atual, lado) {
 
 /**
  * Número ao lado do polegar com a curtida da conta: o que o YouTube mandou (com a curtida que a conta já tinha)
- * +1 ao curtir, −1 ao tirar. Abreviado ("1,2 mil") muda só quando o abreviado muda; 0 = sem número.
+ * +1 ao curtir, −1 ao tirar; 0 = sem número. De mil para cima ("1,2 mil") fica como veio: o YouTube só manda o
+ * número arredondado, e +1/−1 nele poderia mostrar um número errado.
  * Sem o número exato (só o texto do YouTube), o texto fica como veio.
  */
 export function textoCurtidas(curtidas, curtidasTexto, original, atual) {
   const delta = (atual === 'curti' ? 1 : 0) - (original === 'curti' ? 1 : 0);
   const n = Number(curtidas);
   if (curtidas !== null && curtidas !== '' && Number.isFinite(n) && n >= 0) {
+    // De mil para cima o YouTube só manda o número arredondado ("1,2 mil" = 1.200 a 1.299): não dá para saber.
+    if (Math.floor(n) >= 1000) return abreviarNumero(n);
     const m = Math.max(0, Math.floor(n) + delta);
     return m ? abreviarNumero(m) : '';
   }

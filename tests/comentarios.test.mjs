@@ -222,6 +222,8 @@ test('P26 textoCurtidas: +1 ao curtir, −1 ao tirar, pela curtida que a conta j
   assert.equal(textoCurtidas(1, '', 'curti', 'naoCurti'), '');
   assert.equal(textoCurtidas(999, '', '', 'curti'), '1 mil');
   assert.equal(textoCurtidas(1200, '1,2 mil', '', 'curti'), '1,2 mil'); // abreviado não muda
+  assert.equal(textoCurtidas(1200, '1,2 mil', 'curti', ''), '1,2 mil'); // nem ao tirar (seria "1,1 mil" sem saber)
+  assert.equal(textoCurtidas(1000, '1 mil', 'curti', 'naoCurti'), '1 mil');
 });
 
 test('P26 textoCurtidas: sem o número exato, o texto do YouTube fica como veio', () => {

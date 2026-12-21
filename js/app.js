@@ -3164,6 +3164,7 @@ function abrirCampoComentario(modo, li = null) {
   campo.placeholder = modo === 'resposta' ? 'Adicione uma resposta…' : 'Adicione um comentário…';
   ajustarAlturaCampo();
   desenharEnvio();
+  if (!$('#toast').hidden) posicionarToast($('#toast')); // o rodapé cresceu: o aviso aberto sobe junto
   campo.focus();
   campo.setSelectionRange(campo.value.length, campo.value.length);
 }
@@ -3255,6 +3256,9 @@ function respostaEnvio(r) {
   if (!(Number(c.em) > 0)) c.em = Date.now();
   if (!(Number(c.curtidas) >= 0)) c.curtidas = 0;
   const { modo, raiz } = F;
+  const aviso = $('#toast'); // um aviso de erro de antes não fica por cima do que deu certo
+  aviso.classList.remove('visivel');
+  aviso.hidden = true;
   fecharCampoComentario(false);
   const li = modo === 'resposta' ? porRespostaNova(raiz, c) : porComentarioNovo(c);
   if (li) requestAnimationFrame(() => rolarAteComentario(li, () => {}));
