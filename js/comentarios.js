@@ -97,3 +97,159 @@ export function corAutor(autor) {
   for (const ch of String(autor || '')) h = (h * 31 + ch.codePointAt(0)) >>> 0;
   return CORES_AUTOR[h % CORES_AUTOR.length];
 }
+
+// ============================================================ busca nos comentários (P23)
+// A lupa procura no lote lido pelo app (P21, window.ldComentariosTodos). A busca simples (sem IA) acha as palavras
+// sem olhar acentos nem maiúsculas; a busca com IA (traducao.js) manda os comentários em lotes ao Gemini.
+
+/**
+ * Texto sem acentos e em minúsculas, com o mapa de volta: mapa[k] = posição no texto original do caractere que
+ * gerou norm[k] (mapa tem um item a mais, o fim do texto). Serve para destacar no texto original o que achou.
+ */
+export function normalizarBusca(texto) {
+  const s = String(texto ?? '');
+  let norm = '';
+  const mapa = [];
+  let pos = 0;
+  for (const ch of s) {
+    const n = ch.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('pt-BR');
+    for (let k = 0; k < n.length; k++) mapa.push(pos);
+    norm += n;
+    pos += ch.length;
+  }
+  mapa.push(pos);
+  return { norm, mapa };
+}
+
+/** Palavras da busca, já sem acentos e em minúsculas ("Café, PÃO!" → ["cafe", "pao"]). */
+export function palavrasBusca(busca) {
+  return normalizarBusca(busca).norm.split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+}
+
+const escaparRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+const letraOuNumero = (ch) => !!ch && /[\p{L}\p{N}]/u.test(ch);
+
+/**
+ * Posições de uma palavra da busca no texto normalizado. Palavra de até 2 letras ("a", "de") só vale inteira;
+ * as maiores valem também dentro de outra palavra ("corr" acha "corrida").
+ */
+function ocorrencias(norm, p) {
+  const r = [];
+  for (let k = norm.indexOf(p); k >= 0; k = norm.indexOf(p, k + 1)) {
+    if (p.length <= 2 && (letraOuNumero(norm[k - 1]) || letraOuNumero(norm[k + p.length]))) continue;
+    r.push(k);
+  }
+  return r;
+}
+
+/**
+ * Busca simples: comentários com todas as palavras da busca (em qualquer ordem; as de 3 letras ou mais também
+ * dentro de outra palavra).
+ * Devolve [{ i, nivel }] na ordem da lista: nivel 0 = a frase inteira aparece (ou a busca é uma palavra só);
+ * nivel 1 = todas as palavras, separadas.
+ */
+export function buscarSimples(lista, busca) {
+  const palavras = palavrasBusca(busca);
+  if (!palavras.length || !Array.isArray(lista)) return [];
+  const frase = new RegExp(palavras.map(escaparRegex).join('[^\\p{L}\\p{N}]+'), 'u');
+  const achados = [];
+  lista.forEach((c, i) => {
+    const t = normalizarBusca(c?.texto).norm;
+    if (!palavras.every((p) => ocorrencias(t, p).length)) return;
+    achados.push({ i, nivel: palavras.length === 1 || frase.test(t) ? 0 : 1 });
+  });
+  return achados;
+}
+
+/**
+ * Trecho do comentário para a lista de resultados, com as palavras da busca destacadas.
+ * Devolve pedaços [{ t, destaque }]. Texto maior que max: corta perto do 1º achado, com "…" no começo e/ou no fim.
+ */
+export function trechoComDestaque(texto, busca, max = 180) {
+  const s = String(texto ?? '').replace(/\s+/g, ' ').trim();
+  const { norm, mapa } = normalizarBusca(s);
+  let faixas = [];
+  for (const p of palavrasBusca(busca)) {
+    for (const k of ocorrencias(norm, p)) faixas.push([mapa[k], mapa[k + p.length]]);
+  }
+  faixas.sort((a, b) => a[0] - b[0]);
+  const juntas = [];
+  for (const f of faixas) {
+    const ult = juntas[juntas.length - 1];
+    if (ult && f[0] <= ult[1]) ult[1] = Math.max(ult[1], f[1]);
+    else juntas.push([...f]);
+  }
+  faixas = juntas;
+  let ini = 0;
+  let fim = s.length;
+  if (s.length > max) {
+    if (faixas.length && faixas[0][1] > max - 20) {
+      // O 1º achado fica longe do começo: começa um pouco antes dele, numa divisa de palavra.
+      ini = Math.max(0, faixas[0][0] - 50);
+      const espaco = s.indexOf(' ', ini);
+      if (ini > 0 && espaco >= 0 && espaco < faixas[0][0]) ini = espaco + 1;
+    }
+    fim = Math.min(s.length, ini + max);
+    const espaco = s.lastIndexOf(' ', fim);
+    if (fim < s.length && espaco > ini + max / 2 && (!faixas.length || espaco >= faixas[0][1])) fim = espaco;
+  }
+  const pedacos = [];
+  if (ini > 0) pedacos.push({ t: '…', destaque: false });
+  let k = ini;
+  for (const [a, b] of faixas) {
+    if (b <= ini || a >= fim) continue;
+    const a2 = Math.max(a, ini);
+    const b2 = Math.min(b, fim);
+    if (a2 > k) pedacos.push({ t: s.slice(k, a2), destaque: false });
+    pedacos.push({ t: s.slice(a2, b2), destaque: true });
+    k = b2;
+  }
+  if (k < fim) pedacos.push({ t: s.slice(k, fim), destaque: false });
+  if (fim < s.length) pedacos.push({ t: '…', destaque: false });
+  return pedacos;
+}
+
+/** Tamanhos dos lotes mandados à IA: itens por pedido, caracteres por pedido e corte de cada comentário. */
+export const LOTE_BUSCA = { maxItens: 200, maxCar: 30000, corte: 400 };
+
+/**
+ * Divide a lista em lotes para a IA: [[{ i, t }]] (i = posição na lista; t = texto numa linha, cortado em `corte`).
+ * Comentário sem texto fica de fora.
+ */
+export function lotesBusca(lista, { maxItens = LOTE_BUSCA.maxItens, maxCar = LOTE_BUSCA.maxCar, corte = LOTE_BUSCA.corte } = {}) {
+  const lotes = [];
+  let atual = [];
+  let car = 0;
+  (Array.isArray(lista) ? lista : []).forEach((c, i) => {
+    let t = String(c?.texto ?? '').replace(/\s+/g, ' ').trim();
+    if (!t) return;
+    if (t.length > corte) t = `${t.slice(0, corte)}…`;
+    if (atual.length && (atual.length >= maxItens || car + t.length > maxCar)) {
+      lotes.push(atual);
+      atual = [];
+      car = 0;
+    }
+    atual.push({ i, t });
+    car += t.length;
+  });
+  if (atual.length) lotes.push(atual);
+  return lotes;
+}
+
+/**
+ * Junta achados no mapa posição → nível (0 = frase igual, 1 = iguais / todas as palavras, 2 = relacionados).
+ * O mesmo comentário achado de dois jeitos fica com o nível menor.
+ */
+export function juntarAchados(mapa, indices, nivel) {
+  for (const i of indices || []) {
+    if (!Number.isInteger(i) || i < 0) continue;
+    if (!mapa.has(i) || mapa.get(i) > nivel) mapa.set(i, nivel);
+  }
+  return mapa;
+}
+
+/** Posições dos achados na ordem da tela de resultados: nível menor primeiro; no mesmo nível, a ordem da lista. */
+export function ordenarAchados(mapa) {
+  return [...mapa].sort((a, b) => a[1] - b[1] || a[0] - b[0]).map(([i]) => i);
+}

@@ -399,3 +399,88 @@ export async function sentidosIA(chave, texto, frase, de, para, sinal) {
   cacheSentidos.set(id, saida);
   return saida;
 }
+
+// ============================================================ Busca nos comentários com IA — P23
+// Cada pedido leva a busca e um lote de comentários numerados (0, 1, 2…; o número é a posição no lote, não o id
+// do YouTube: mais curto e sem risco de a IA inventar um id parecido). A IA devolve os números dos iguais e dos
+// relacionados; o app converte de volta para a posição na lista inteira.
+
+const ESQUEMA_BUSCA = {
+  type: 'object',
+  properties: {
+    iguais: { type: 'array', items: { type: 'integer' } },
+    relacionados: { type: 'array', items: { type: 'integer' } },
+  },
+  required: ['iguais', 'relacionados'],
+};
+
+const INSTRUCAO_BUSCA = [
+  'You search the comments of a YouTube video for a user.',
+  'You receive a QUERY and a numbered list of COMMENTS, one per line as "number: text". Query and comments may be in any language.',
+  '"iguais" = numbers of the comments that contain the query, or say the same thing as the query in other words or in another language.',
+  '"relacionados" = numbers of the comments about the same subject, idea, person or thing as the query, even without its words',
+  '(synonyms, examples, opinions, questions or jokes about it).',
+  'Leave out comments that are not about the query. Each number goes in at most one list. Use only numbers from the list.',
+  'Answer ONLY with JSON in this format: {"iguais":[0,5],"relacionados":[2]}',
+].join(' ');
+
+/** Texto do pedido: a busca e o lote numerado (lote = [{ i, t }] de lotesBusca). */
+export function montarPedidoBusca(busca, lote) {
+  const linhas = (lote || []).map((c, n) => `${n}: ${String(c?.t ?? '').replace(/\s+/g, ' ')}`);
+  return `QUERY: ${String(busca ?? '').trim()}\nCOMMENTS:\n${linhas.join('\n')}`;
+}
+
+/**
+ * Lê a resposta da IA. Devolve { iguais, relacionados } (números dentro do lote, sem repetir, na ordem do lote)
+ * ou null se a resposta não serve. Número inválido, fora do lote ou repetido é ignorado; um número nas duas
+ * listas fica só em "iguais".
+ */
+export function lerBuscaIA(texto, quantos) {
+  const d = jsonDaResposta(texto);
+  if (!d || (!Array.isArray(d.iguais) && !Array.isArray(d.relacionados))) return null;
+  const validos = (v) => {
+    const r = new Set();
+    for (const x of Array.isArray(v) ? v : []) {
+      const n = typeof x === 'string' && /^\s*\d+\s*$/.test(x) ? Number(x) : x;
+      if (Number.isInteger(n) && n >= 0 && n < quantos) r.add(n);
+    }
+    return r;
+  };
+  const iguais = validos(d.iguais);
+  const relacionados = [...validos(d.relacionados)].filter((n) => !iguais.has(n));
+  const ordem = (a, b) => a - b;
+  return { iguais: [...iguais].sort(ordem), relacionados: relacionados.sort(ordem) };
+}
+
+/**
+ * Procura a busca num lote de comentários com a IA. Devolve { ok: true, iguais, relacionados } com as posições na
+ * lista inteira (os `i` do lote), ou { ok: false, motivo, texto } (motivos de lerErroGemini, ou 'resposta').
+ * Falha de rede, demora ou Google sobrecarregado: tenta mais 1 vez sozinho (lição 4).
+ */
+export async function buscarComentariosIA(chave, busca, lote, sinal, { espera = 1500 } = {}) {
+  const entrada = montarPedidoBusca(busca, lote);
+  const base = { system_instruction: INSTRUCAO_BUSCA, store: false };
+  const completo = {
+    ...base,
+    response_format: { type: 'text', mime_type: 'application/json', schema: ESQUEMA_BUSCA },
+    generation_config: { thinking_level: 'low' },
+  };
+  const pedir = async () => {
+    let r = await pedirGemini(chave, entrada, { extras: pedidoSimples ? base : completo, sinal });
+    if (!r.ok && r.motivo === 'pedido' && !pedidoSimples) {
+      pedidoSimples = true; // o Google recusou o formato estruturado: o leitor aceita JSON solto
+      r = await pedirGemini(chave, entrada, { extras: base, sinal });
+    }
+    return r;
+  };
+  let r = await pedir();
+  if (!r.ok && ['rede', 'demora', 'servidor'].includes(r.motivo) && !celularSemRede()) {
+    await new Promise((ok) => setTimeout(ok, espera));
+    if (sinal?.aborted) throw new DOMException('cancelado', 'AbortError');
+    r = await pedir();
+  }
+  if (!r.ok) return r;
+  const lido = lerBuscaIA(r.texto, lote.length);
+  if (!lido) return { ok: false, motivo: 'resposta', texto: 'A IA respondeu de um jeito que o app não entendeu.' };
+  return { ok: true, iguais: lido.iguais.map((n) => lote[n].i), relacionados: lido.relacionados.map((n) => lote[n].i) };
+}

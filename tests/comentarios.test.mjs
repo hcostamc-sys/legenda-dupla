@@ -63,3 +63,136 @@ test('P22: inicial e cor do círculo do autor', () => {
   assert.ok(CORES_AUTOR.includes(corAutor('@qualquer')));
   assert.ok(CORES_AUTOR.includes(corAutor('')));
 });
+
+// ============================================================ P23: busca nos comentários
+import {
+  normalizarBusca, palavrasBusca, buscarSimples, trechoComDestaque, lotesBusca, juntarAchados, ordenarAchados,
+} from '../js/comentarios.js';
+import { lerBuscaIA, montarPedidoBusca, buscarComentariosIA } from '../js/traducao.js';
+
+const juntar = (pedacos) => pedacos.map((p) => (p.destaque ? `[${p.t}]` : p.t)).join('');
+
+test('normalizarBusca tira acentos e maiúsculas e mapeia de volta ao texto original', () => {
+  const { norm, mapa } = normalizarBusca('Ação É');
+  assert.equal(norm, 'acao e');
+  assert.equal(mapa.length, norm.length + 1);
+  assert.equal(mapa[2], 2); // "c" de "ç"
+  assert.equal(mapa[5], 5); // "e" de "É"
+  // letras fora do plano básico (emoji ocupa 2 posições no texto original)
+  const e = normalizarBusca('😀Olá');
+  assert.equal(e.norm, '😀ola');
+  assert.equal(e.mapa[e.norm.indexOf('o')], 2);
+  assert.deepEqual(palavrasBusca('  Café, PÃO!  '), ['cafe', 'pao']);
+  assert.deepEqual(palavrasBusca('!!!'), []);
+});
+
+test('buscarSimples: todas as palavras, sem acento; frase inteira = nível 0', () => {
+  const lista = [
+    { texto: 'Que música linda' },
+    { texto: 'A MUSICA é linda demais' },
+    { texto: 'linda, a música!' },
+    { texto: 'nada a ver' },
+    { texto: '' },
+    null,
+  ];
+  assert.deepEqual(buscarSimples(lista, 'musica'), [{ i: 0, nivel: 0 }, { i: 1, nivel: 0 }, { i: 2, nivel: 0 }]);
+  assert.deepEqual(buscarSimples(lista, 'música linda'), [{ i: 0, nivel: 0 }, { i: 1, nivel: 1 }, { i: 2, nivel: 1 }]);
+  // "a" (curta) só vale como palavra inteira: "música linda" não tem o "a" sozinho
+  assert.deepEqual(buscarSimples(lista, 'linda, a música'), [{ i: 1, nivel: 1 }, { i: 2, nivel: 0 }]);
+  assert.deepEqual(buscarSimples(lista, '   '), []);
+  assert.deepEqual(buscarSimples(null, 'x'), []);
+  // pedaço de palavra também acha ("corr" em "corrida")
+  assert.deepEqual(buscarSimples([{ texto: 'Que corrida!' }], 'corr'), [{ i: 0, nivel: 0 }]);
+});
+
+test('trechoComDestaque: destaca no texto original, com acentos', () => {
+  assert.equal(juntar(trechoComDestaque('Que Música linda, música boa', 'musica')), 'Que [Música] linda, [música] boa');
+  assert.equal(juntar(trechoComDestaque('sem nada', 'xyz')), 'sem nada');
+  assert.equal(juntar(trechoComDestaque('sem busca', '')), 'sem busca');
+  // palavras que se encostam viram um destaque só
+  assert.equal(juntar(trechoComDestaque('abcdef', 'abc cde')), '[abcde]f');
+  // palavra curta: só inteira
+  assert.equal(juntar(trechoComDestaque('a casa da avó', 'a')), '[a] casa da avó');
+});
+
+test('trechoComDestaque: texto longo corta perto do achado, com reticências', () => {
+  const longo = `${'palavra '.repeat(60)}achado no fim ${'mais '.repeat(40)}`;
+  const t = juntar(trechoComDestaque(longo, 'achado', 120));
+  assert.ok(t.startsWith('…palavra'), t);
+  assert.ok(t.includes('[achado]'), t);
+  assert.ok(t.endsWith('…'), t);
+  assert.ok(t.length <= 120 + 6, t.length);
+  // achado no começo: corta só o fim
+  const c = juntar(trechoComDestaque(`achado ${'x '.repeat(200)}`, 'achado', 100));
+  assert.ok(c.startsWith('[achado]'), c);
+  assert.ok(c.endsWith('…'), c);
+  // sem achado (resultado da IA): começo do texto
+  const s = juntar(trechoComDestaque('y '.repeat(200), 'zzz', 100));
+  assert.ok(s.startsWith('y y'), s);
+  assert.ok(s.endsWith('…'), s);
+});
+
+test('lotesBusca: limite de itens e de caracteres, corte e posições originais', () => {
+  const lista = [{ texto: 'a' }, { texto: '' }, { texto: '  b\n c ' }, { texto: 'd'.repeat(10) }, { texto: 'e' }];
+  const lotes = lotesBusca(lista, { maxItens: 2, maxCar: 100, corte: 5 });
+  assert.deepEqual(lotes, [[{ i: 0, t: 'a' }, { i: 2, t: 'b c' }], [{ i: 3, t: 'ddddd…' }, { i: 4, t: 'e' }]]);
+  const porCar = lotesBusca([{ texto: 'aaaa' }, { texto: 'bbbb' }, { texto: 'cccc' }], { maxItens: 99, maxCar: 8, corte: 99 });
+  assert.equal(porCar.length, 2);
+  assert.deepEqual(porCar[1], [{ i: 2, t: 'cccc' }]);
+  assert.deepEqual(lotesBusca([]), []);
+  assert.deepEqual(lotesBusca(null), []);
+  // padrão: 1000 comentários curtos = 5 lotes de 200
+  assert.equal(lotesBusca(Array.from({ length: 1000 }, () => ({ texto: 'oi' }))).length, 5);
+});
+
+test('juntarAchados fica com o menor nível; ordenarAchados = nível e depois a ordem da lista', () => {
+  const m = new Map();
+  juntarAchados(m, [5, 1], 2);
+  juntarAchados(m, [5, 9], 1);
+  juntarAchados(m, [3, -1, 2.5, 'x'], 0);
+  juntarAchados(m, [3], 2);
+  assert.deepEqual([...m].sort((a, b) => a[0] - b[0]), [[1, 2], [3, 0], [5, 1], [9, 1]]);
+  assert.deepEqual(ordenarAchados(m), [3, 5, 9, 1]);
+});
+
+test('lerBuscaIA: ids inválidos, repetidos e fora do lote são ignorados', () => {
+  assert.deepEqual(lerBuscaIA('{"iguais":[3,1,1,"2"],"relacionados":[1,4,9,-1,2.5,"x"]}', 5), { iguais: [1, 2, 3], relacionados: [4] });
+  assert.deepEqual(lerBuscaIA('```json\n{"iguais":[],"relacionados":[0]}\n```', 1), { iguais: [], relacionados: [0] });
+  assert.deepEqual(lerBuscaIA('{"iguais":[0]}', 1), { iguais: [0], relacionados: [] });
+  assert.equal(lerBuscaIA('{"outra":1}', 5), null);
+  assert.equal(lerBuscaIA('não sei', 5), null);
+  assert.equal(lerBuscaIA('', 5), null);
+});
+
+test('montarPedidoBusca numera o lote a partir de 0, uma linha por comentário', () => {
+  const p = montarPedidoBusca(' gatos ', [{ i: 7, t: 'meu gato' }, { i: 9, t: 'dois\nlinhas' }]);
+  assert.equal(p, 'QUERY: gatos\nCOMMENTS:\n0: meu gato\n1: dois linhas');
+});
+
+test('buscarComentariosIA devolve posições da lista inteira e tenta de novo 1 vez se a rede falha', async () => {
+  const original = globalThis.fetch;
+  let chamadas = 0;
+  try {
+    globalThis.fetch = async (url, op) => {
+      chamadas++;
+      if (chamadas === 1) throw new TypeError('Failed to fetch');
+      const corpo = JSON.parse(op.body);
+      assert.match(corpo.input, /QUERY: gato/);
+      const texto = JSON.stringify({ iguais: [1], relacionados: [0, 5] });
+      return { ok: true, status: 200, json: async () => ({ steps: [{ type: 'model_output', content: [{ type: 'text', text: texto }] }] }) };
+    };
+    const lote = [{ i: 10, t: 'cachorro' }, { i: 12, t: 'gato' }];
+    const r = await buscarComentariosIA('chave', 'gato', lote, undefined, { espera: 1 });
+    assert.deepEqual(r, { ok: true, iguais: [12], relacionados: [10] });
+    assert.equal(chamadas, 2);
+    // chave recusada: não tenta de novo
+    chamadas = 0;
+    globalThis.fetch = async () => { chamadas++; return { ok: false, status: 403, json: async () => ({}) }; };
+    const e = await buscarComentariosIA('chave', 'gato', lote, undefined, { espera: 1 });
+    assert.equal(e.ok, false);
+    assert.equal(e.motivo, 'chave');
+    assert.equal(chamadas, 1);
+  } finally {
+    globalThis.fetch = original;
+  }
+});
