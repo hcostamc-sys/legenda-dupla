@@ -746,8 +746,22 @@
       <div id="comentarios-carregando" class="roda roda-mini comentarios-roda" hidden aria-label="Carregando"></div>
       <button id="comentarios-tentar" type="button" class="btn" hidden>Tentar de novo</button>
     </div>
-    <div class="comentarios-rodape">
-      <a id="comentarios-escrever" class="comentarios-escrever" href="#" target="_blank" rel="noopener" title="Abre o vídeo no YouTube para escrever">Adicione um comentário…</a>
+    <!-- P26: lista escurecida enquanto o campo de escrever está aberto (tocar nela fecha o campo) -->
+    <div id="comentarios-escuro" class="comentarios-escuro" hidden></div>
+    <!-- P26: rodapé = foto da conta + "Adicione um comentário…", que vira o campo de escrever ali mesmo -->
+    <div id="comentarios-rodape" class="comentarios-rodape">
+      <p id="comentarios-respondendo" class="comentarios-respondendo" hidden>Respondendo para <span id="comentarios-respondendo-autor" translate="no"></span></p>
+      <form id="comentarios-campo" class="comentarios-campo" autocomplete="off">
+        <span id="comentarios-eu" class="comentario-foto comentarios-eu" hidden aria-hidden="true"></span>
+        <button id="comentarios-escrever" type="button" class="comentarios-escrever">Adicione um comentário…</button>
+        <div id="comentarios-campo-caixa" class="comentarios-campo-caixa" hidden>
+          <textarea id="comentarios-texto" rows="1" maxlength="10000" placeholder="Adicione um comentário…" aria-label="Escreva o comentário"></textarea>
+          <button id="comentarios-enviar" type="submit" class="comentarios-enviar" hidden aria-label="Enviar">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.01 21 23 12 2.01 3 2 10l15 2-15 2z"/></svg>
+            <span class="roda roda-mini" aria-hidden="true"></span>
+          </button>
+        </div>
+      </form>
     </div>
   </div>
   <!-- P23: vinheta e piscada em volta do comentário escolhido na busca (não recebe toques) -->

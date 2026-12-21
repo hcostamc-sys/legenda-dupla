@@ -26,6 +26,7 @@ import { criarVoz } from './voz.js';
 import {
   abreviarNumero, textoEstadoComentarios, dataCurta, inicialAutor, corAutor,
   buscarSimples, trechoComDestaque, lotesBusca, juntarAchados, ordenarAchados,
+  proximaCurtida, textoCurtidas, textoInicialResposta, podeEnviarComentario, textoErroAcao,
 } from './comentarios.js';
 import {
   carregarAjustes, salvarAjustes, salvarVideo, AJUSTES_PADRAO, obterVideo, listarVideos,
@@ -212,6 +213,13 @@ function toast(msg, ms = 2600) {
  */
 function posicionarToast(el) {
   el.style.bottom = '';
+  // P26: com a janela de comentários aberta, o aviso fica logo acima do rodapé dela (campo de escrever).
+  const rodape = !$('#tela-comentarios').hidden && $('#comentarios-rodape');
+  if (rodape) {
+    const topo = rodape.getBoundingClientRect().top;
+    if (topo > 0 && topo < window.innerHeight) el.style.bottom = `${Math.round(window.innerHeight - topo + 10)}px`;
+    return;
+  }
   const barra = $('#barra-botoes');
   if ($('#tela-assistir').hidden || !barra || document.body.classList.contains('imersivo')) return;
   const topo = barra.getBoundingClientRect().top;
@@ -2949,7 +2957,9 @@ const COM = {
   id: '', total: -1, aba: 'principais', abas: { principais: novaAbaComentarios(), recentes: novaAbaComentarios() },
   primeiras: [], fichas: new Map(), respostas: new Map(), tocava: false,
   lote: novoLoteComentarios(), busca: novaBuscaComentarios(),
-  minhas: new Map(), diag: novoDiagComentarios(), // P25: curtida da conta por id; diagnóstico provisório
+  // P26: conta (da lista: 'nao', 'sim'…), eu (foto e nome da conta), minhas (curtida mostrada por id),
+  // curtindo (ações de curtir ainda sem resposta, por id), campo (campo de escrever do rodapé)
+  conta: '', eu: null, contaPedida: false, minhas: new Map(), curtindo: new Map(), campo: novoCampoComentario(),
 };
 
 const listaComentarios = (aba) => $(aba === 'recentes' ? '#comentarios-lista-recentes' : '#comentarios-lista');
@@ -2968,9 +2978,9 @@ function iniciarComentarios(id) {
     id: id || '', total: -1, aba: 'principais', abas: { principais: novaAbaComentarios(), recentes: novaAbaComentarios() },
     primeiras: [], fichas: new Map(), respostas: new Map(),
     lote: novoLoteComentarios(), busca: novaBuscaComentarios(),
-    minhas: new Map(), diag: novoDiagComentarios(),
+    conta: '', eu: null, contaPedida: false, minhas: new Map(), curtindo: new Map(), campo: novoCampoComentario(),
   });
-  $('#comentarios-diag')?.remove(); // P25
+  desenharFotoConta();
   listaComentarios('principais').textContent = '';
   listaComentarios('recentes').textContent = '';
   $('#comentarios-resultados').textContent = '';
@@ -3013,120 +3023,300 @@ function atualizarBotaoComentarios() {
   $('#btn-comentarios').setAttribute('aria-label', numero ? `Comentários do vídeo: ${numero}` : 'Comentários do vídeo');
 }
 
-// ---------- P25: diagnóstico provisório da conta do YouTube (APK 36+). Sai no P26, que faz a tela de verdade. ----------
-// Uma linha no alto da lista: "Conta: sim · fichas: N de M"; os polegares mandam a ação ao app e o texto bruto da
-// resposta aparece com o botão Copiar (regra 6: o Heric testa só no celular).
+// ---------- P26: curtir, não curtir e escrever com a conta do YouTube (app 36+, P25) ----------
+// O app faz as ações com a conta em que o Heric entrou pelo botão Entrar da tela inicial (P25). Os polegares mudam
+// na hora e voltam ao estado do app se ele responder erro; o balão e o rodapé abrem o campo de escrever no rodapé.
 const APK_COMENTARIOS_CONTA = 36;
+const ENVIO_DEMORA_MS = 45000; // envio sem resposta do app depois disso: libera o campo com o aviso
+const CAMPO_MAX_PX = 120; // o campo cresce até 5 linhas; depois rola
 
-function novoDiagComentarios() {
-  return { conta: '', contaDetalhe: '', podeComentar: false, vistos: 0, comFichas: 0, comResposta: 0, nome: '', contaPedida: false, ultima: '' };
+/** Campo de escrever: modo 'resposta' (balão) ou 'novo' (rodapé); raiz = li do comentário que recebe a resposta. */
+function novoCampoComentario() {
+  return { aberto: false, modo: '', paiId: '', raiz: null, prefixo: '', enviando: null };
 }
 
-const ROTULO_CONTA_DIAG = {
-  nao: 'não (sem login no app)', sim: 'sim', naoReconhecida: 'cookies sim, mas o YouTube não reconheceu',
-  recusada: 'recusada pelo YouTube', falhou: 'a lista com a conta falhou', naoConferida: 'não conferida',
-};
-
-function contarDiagComentarios(r) {
-  const D = COM.diag;
-  if (r.conta) {
-    D.conta = r.conta;
-    D.contaDetalhe = r.contaDetalhe || '';
-  }
-  if (r.podeComentar) D.podeComentar = true;
-  for (const c of (Array.isArray(r.comentarios) ? r.comentarios : [])) {
-    D.vistos++;
-    if (c.acoes) D.comFichas++;
-    if (c.podeResponder) D.comResposta++;
-  }
-  desenharDiagComentarios();
+function podeAcoesComentarios() {
+  return APK >= APK_COMENTARIOS_CONTA;
 }
 
-function desenharDiagComentarios() {
-  if (APK < APK_COMENTARIOS_CONTA) return;
-  const D = COM.diag;
-  let caixa = $('#comentarios-diag');
-  if (!caixa) {
-    caixa = document.createElement('div');
-    caixa.id = 'comentarios-diag';
-    caixa.style.cssText = 'margin:4px 12px 8px;padding:8px 10px;border-radius:8px;background:rgba(255,255,255,.08);font-size:12px;line-height:1.4;';
-    $('#comentarios-rolagem').prepend(caixa);
-  }
-  caixa.textContent = '';
-  const linha = document.createElement('div');
-  const conta = ROTULO_CONTA_DIAG[D.conta] || (D.conta || '…');
-  linha.textContent = `Diagnóstico provisório · Conta: ${conta}${D.nome ? ` (${D.nome})` : ''} · fichas: ${D.comFichas} de ${D.vistos}`
-    + ` · responder: ${D.comResposta} de ${D.vistos} · comentar: ${D.podeComentar ? 'sim' : 'não'}`;
-  caixa.append(linha);
-  if (D.contaDetalhe) {
-    const det = document.createElement('div');
-    det.style.opacity = '.7';
-    det.textContent = D.contaDetalhe;
-    caixa.append(det);
-  }
-  if (D.ultima) {
-    const pre = document.createElement('pre');
-    pre.style.cssText = 'white-space:pre-wrap;word-break:break-all;max-height:160px;overflow:auto;margin:6px 0;font-size:11px;';
-    pre.textContent = D.ultima;
-    const botao = document.createElement('button');
-    botao.type = 'button';
-    botao.className = 'comentarios-busca-aviso-botao';
-    botao.textContent = 'Copiar';
-    botao.addEventListener('click', () => copiar(D.ultima));
-    caixa.append(pre, botao);
+/** Já se sabe que não há conta: a lista veio sem login ou o app disse "sem conta". */
+function semContaComentarios() {
+  return COM.conta === 'nao' || COM.eu?.logado === false;
+}
+
+/** Antes de uma ação: app antigo ou sem conta = só o aviso (nada abre fora do app). */
+function conferirAcaoComentario() {
+  if (!podeAcoesComentarios()) { toast(textoErroAcao('appAntigo'), 3200); return false; }
+  if (semContaComentarios()) { toast(textoErroAcao('semConta'), 4500); return false; }
+  return true;
+}
+
+/** Pinta os polegares e o número de todos os comentários com este id (o mesmo pode estar nas duas abas). */
+function pintarPolegares(id) {
+  for (const li of document.querySelectorAll('#tela-comentarios li.comentario')) {
+    if (li.ldCurtir && li.dataset.id === id) pintarPolegaresDe(li);
   }
 }
 
-/** Polegar tocado: curtir ↔ tirar a curtida, não curtir ↔ tirar, pelo estado que o app informou. */
-function curtirDiag(id, lado) {
-  const atual = COM.minhas.get(id) || '';
-  let tipo;
-  if (lado === 'curtir') tipo = atual === 'curti' ? 'tirarCurtida' : 'curtir';
-  else tipo = atual === 'naoCurti' ? 'tirarNaoCurtir' : 'naoCurtir';
-  COM.diag.ultima = `Enviando "${tipo}" ao app…`;
-  desenharDiagComentarios();
-  mandarAoApp({ acao: 'comentarioCurtir', video: COM.id, comentario: id, tipo });
+function pintarPolegaresDe(li) {
+  const { curtir, naoCurtir, numero, c } = li.ldCurtir;
+  const minha = c.id && COM.minhas.has(c.id) ? COM.minhas.get(c.id) : (c.minhaCurtida || '');
+  const n = textoCurtidas(c.curtidas, c.curtidasTexto, c.minhaCurtida || '', minha);
+  numero.textContent = n;
+  numero.hidden = !n;
+  for (const [b, marcado, nome] of [[curtir, minha === 'curti', 'Curtir'], [naoCurtir, minha === 'naoCurti', 'Não curtir']]) {
+    b.classList.toggle('ativa', marcado);
+    b.setAttribute('aria-pressed', String(marcado));
+    b.querySelector('path').setAttribute('d', ICONES_COMENTARIOS[marcado ? 'curtirCheio' : 'curtir']);
+    b.setAttribute('aria-label', b === curtir && n ? `${nome} (${n} curtidas)` : nome);
+  }
 }
 
-/** Polegar azul = a conta já curtiu / não curtiu (estado lido do YouTube ou da última ação). */
-function pintarPolegaresDiag(li) {
-  const p = li.ldPolegares;
-  if (!p) return;
-  const minha = COM.minhas.get(li.dataset.id) || '';
-  p.curtir.style.color = minha === 'curti' ? '#3ea6ff' : '';
-  p.naoCurtir.style.color = minha === 'naoCurti' ? '#3ea6ff' : '';
+/** Polegar tocado: muda na hora e manda ao app; a resposta dele confirma ou desfaz (ldComentarioAcao). */
+function tocarPolegar(li, lado) {
+  if (!conferirAcaoComentario()) return;
+  const c = li.ldCurtir.c;
+  if (!c.id) { toast(textoErroAcao('semFicha'), 3200); return; }
+  const atual = COM.minhas.get(c.id) ?? (c.minhaCurtida || '');
+  const { tipo, depois } = proximaCurtida(atual, lado);
+  COM.minhas.set(c.id, depois);
+  COM.curtindo.set(c.id, (COM.curtindo.get(c.id) || 0) + 1);
+  pintarPolegares(c.id);
+  vibrar();
+  mandarAoApp({ acao: 'comentarioCurtir', video: COM.id, comentario: c.id, tipo });
+}
+
+function respostaCurtida(r) {
+  const id = r.comentario || '';
+  const resta = Math.max(0, (COM.curtindo.get(id) || 0) - 1);
+  if (resta) COM.curtindo.set(id, resta); else COM.curtindo.delete(id);
+  if (r.estado === 'semConta') COM.conta = 'nao';
+  if (r.estado !== 'ok') toast(textoErroAcao(r.estado, navigator.onLine), r.estado === 'semConta' ? 4500 : 3200);
+  if (resta || !id) return; // outro toque no mesmo comentário ainda vai responder: vale o dele
+  COM.minhas.set(id, r.minhaCurtida || ''); // ok: o estado novo; erro: o que o app sabe (volta ao de antes)
+  pintarPolegares(id);
 }
 
 window.ldComentarioAcao = (json) => {
   let r;
   try { r = typeof json === 'string' ? JSON.parse(json) : json; } catch { return; }
-  if (!r || r.video !== COM.id) return;
-  if (r.estado === 'ok' && r.comentario) {
-    COM.minhas.set(r.comentario, r.minhaCurtida || '');
-    for (const li of document.querySelectorAll('#tela-comentarios li.comentario')) {
-      if (li.dataset.id === r.comentario) pintarPolegaresDiag(li);
-    }
-  }
-  COM.diag.ultima = JSON.stringify(r, null, 1);
-  desenharDiagComentarios();
+  if (!r || r.video !== COM.id) return; // de um vídeo anterior
+  if (r.acao === 'comentarioCurtir') respostaCurtida(r);
+  else if (r.acao === 'comentarioResponder' || r.acao === 'comentarioNovo') respostaEnvio(r);
 };
 
+// {logado, estado, nome, arroba, foto, detalhe}: a foto e o nome vão no rodapé, ao lado do campo.
 window.ldComentariosConta = (json) => {
   let r;
   try { r = typeof json === 'string' ? JSON.parse(json) : json; } catch { return; }
   if (!r) return;
-  const D = COM.diag;
-  if (r.estado === 'ok') D.nome = [r.nome, r.arroba].filter(Boolean).join(' ');
-  else if (r.logado) D.nome = `menu da conta: ${r.estado}${r.detalhe ? ` — ${r.detalhe}` : ''}`;
-  desenharDiagComentarios();
+  COM.eu = { logado: !!r.logado, nome: r.nome || '', arroba: r.arroba || '', foto: r.foto || '' };
+  desenharFotoConta();
 };
-// ---------- fim do diagnóstico do P25 ----------
+
+/** Círculo da conta no rodapé: a foto do canal (ou a inicial, se a foto não vier ou não abrir). */
+function desenharFotoConta() {
+  const el = $('#comentarios-eu');
+  const eu = COM.eu;
+  const nome = eu?.nome || eu?.arroba || '';
+  const tem = !!(eu?.logado && (nome || eu.foto));
+  el.hidden = !tem;
+  el.textContent = '';
+  el.style.background = '';
+  if (!tem) return;
+  el.textContent = inicialAutor(nome);
+  el.style.background = corAutor(nome);
+  if (eu.foto) {
+    const img = document.createElement('img');
+    img.alt = '';
+    img.referrerPolicy = 'no-referrer';
+    img.addEventListener('error', () => img.remove());
+    img.src = eu.foto;
+    el.append(img);
+  }
+}
+
+/** Balão (resposta) ou "Adicione um comentário…" (novo): abre o campo no rodapé com o teclado. */
+function abrirCampoComentario(modo, li = null) {
+  if (!conferirAcaoComentario()) return;
+  const F = COM.campo;
+  if (F.enviando) return;
+  let raiz = null;
+  let prefixo = '';
+  if (modo === 'resposta') {
+    // Resposta de uma resposta: vai para a mesma conversa (pai = comentário raiz), com o "@" de quem foi respondido.
+    raiz = li.parentElement?.closest('li.comentario') || li;
+    if (!raiz.dataset.id) { toast(textoErroAcao('semFicha'), 3200); return; }
+    prefixo = textoInicialResposta(li.ldCurtir?.c.autor);
+  } else if (buscaComentariosAberta()) {
+    fecharBuscaComentarios(); // o comentário novo aparece no topo da aba
+  }
+  Object.assign(F, { aberto: true, modo, paiId: raiz?.dataset.id || '', raiz, prefixo });
+  const faixa = $('#comentarios-respondendo');
+  faixa.hidden = modo !== 'resposta';
+  $('#comentarios-respondendo-autor').textContent = prefixo.trim();
+  $('#comentarios-escrever').hidden = true;
+  $('#comentarios-campo-caixa').hidden = false;
+  $('#comentarios-escuro').hidden = false;
+  desenharFotoConta();
+  const campo = $('#comentarios-texto');
+  campo.value = prefixo;
+  campo.placeholder = modo === 'resposta' ? 'Adicione uma resposta…' : 'Adicione um comentário…';
+  ajustarAlturaCampo();
+  desenharEnvio();
+  campo.focus();
+  campo.setSelectionRange(campo.value.length, campo.value.length);
+}
+
+/** Fecha o campo. perguntar: com texto além do "@autor ", pergunta antes de descartar. Devolve se fechou. */
+async function fecharCampoComentario(perguntar = true) {
+  const F = COM.campo;
+  if (!F.aberto) return true;
+  if (F.enviando && perguntar) { toast('Enviando… aguarde a resposta do YouTube.', 2200); return false; }
+  const campo = $('#comentarios-texto');
+  if (perguntar && podeEnviarComentario(campo.value, F.prefixo)) {
+    const { ok } = await dialogo({ texto: 'Descartar o que você escreveu?', ok: 'Descartar', cancelar: 'Continuar escrevendo' });
+    if (!ok) { campo.focus(); return false; }
+    if (!COM.campo.aberto) return true;
+  }
+  clearTimeout(F.enviando?.timer);
+  Object.assign(F, novoCampoComentario());
+  campo.blur();
+  campo.value = '';
+  $('#comentarios-respondendo').hidden = true;
+  $('#comentarios-campo-caixa').hidden = true;
+  $('#comentarios-escrever').hidden = false;
+  $('#comentarios-escuro').hidden = true;
+  desenharEnvio();
+  return true;
+}
+
+function campoComentarioAberto() {
+  return COM.campo.aberto;
+}
+
+/** O campo cresce com o texto até 5 linhas (depois rola por dentro). */
+function ajustarAlturaCampo() {
+  const campo = $('#comentarios-texto');
+  campo.style.height = 'auto';
+  campo.style.height = `${Math.min(campo.scrollHeight, CAMPO_MAX_PX)}px`;
+}
+
+/** Botão de enviar: aparece com texto para enviar; enviando = apagado com o círculo de espera. */
+function desenharEnvio() {
+  const F = COM.campo;
+  const campo = $('#comentarios-texto');
+  const b = $('#comentarios-enviar');
+  const enviando = !!F.enviando;
+  b.hidden = !F.aberto || (!enviando && !podeEnviarComentario(campo.value, F.prefixo));
+  b.disabled = enviando;
+  b.classList.toggle('enviando', enviando);
+  b.setAttribute('aria-label', enviando ? 'Enviando' : 'Enviar');
+  campo.readOnly = enviando;
+}
+
+function enviarComentario() {
+  const F = COM.campo;
+  const campo = $('#comentarios-texto');
+  const texto = campo.value.trim();
+  if (!F.aberto || F.enviando || !podeEnviarComentario(texto, F.prefixo)) return;
+  if (!conferirAcaoComentario()) return;
+  const acao = F.modo === 'resposta' ? 'comentarioResponder' : 'comentarioNovo';
+  const comentario = F.modo === 'resposta' ? F.paiId : '';
+  F.enviando = { acao, comentario, texto, timer: setTimeout(envioParado, ENVIO_DEMORA_MS) };
+  desenharEnvio();
+  mandarAoApp(acao === 'comentarioResponder' ? { acao, video: COM.id, comentario, texto } : { acao, video: COM.id, texto });
+}
+
+/** O app não respondeu ao envio: libera o campo (o texto fica) e avisa para conferir antes de mandar de novo. */
+function envioParado() {
+  const F = COM.campo;
+  if (!F.enviando) return;
+  F.enviando = null;
+  desenharEnvio();
+  toast(textoErroAcao('erro', navigator.onLine, navigator.onLine !== false), 4500);
+}
+
+function respostaEnvio(r) {
+  const F = COM.campo;
+  const E = F.enviando;
+  if (!E || r.acao !== E.acao || (r.comentario || '') !== E.comentario) return;
+  clearTimeout(E.timer);
+  F.enviando = null;
+  desenharEnvio();
+  if (r.estado !== 'ok') {
+    if (r.estado === 'semConta') COM.conta = 'nao';
+    toast(textoErroAcao(r.estado, navigator.onLine, /pode ter sido publicado/.test(r.detalhe || '')), 4500);
+    return; // o texto continua no campo
+  }
+  const c = r.comentarioNovo && typeof r.comentarioNovo === 'object' ? { ...r.comentarioNovo } : { texto: E.texto };
+  if (!c.texto) c.texto = E.texto;
+  if (!c.autor) c.autor = COM.eu?.arroba || COM.eu?.nome || 'Você';
+  if (!(Number(c.em) > 0)) c.em = Date.now();
+  if (!(Number(c.curtidas) >= 0)) c.curtidas = 0;
+  const { modo, raiz } = F;
+  fecharCampoComentario(false);
+  const li = modo === 'resposta' ? porRespostaNova(raiz, c) : porComentarioNovo(c);
+  if (li) requestAnimationFrame(() => rolarAteComentario(li, () => {}));
+}
+
+/** Resposta publicada: abre a conversa do pai (carrega as respostas, se ainda não vieram) e põe a nova no fim. */
+function porRespostaNova(raiz, c) {
+  if (!raiz?.isConnected) return null;
+  let f = raiz.ldFio;
+  if (!f) { // primeira resposta deste comentário: a conversa nasce como as outras (linha + "Ocultar respostas")
+    const corpo = raiz.querySelector(':scope > .comentario-corpo');
+    const botao = document.createElement('button');
+    botao.type = 'button';
+    botao.className = 'comentario-ver-respostas';
+    const fio = { pagina: '', ul: null, total: 0, aberto: false, proxima: '' };
+    botao.addEventListener('click', () => clicarRespostas(fio, corpo, botao));
+    corpo.append(botao);
+    raiz.classList.add('com-respostas');
+    f = { fio, corpo, botao };
+    raiz.ldFio = f;
+  }
+  const { fio, corpo, botao } = f;
+  fio.total++;
+  let carregar = false;
+  if (!fio.ul) {
+    fio.ul = document.createElement('ul');
+    fio.ul.className = 'comentario-respostas';
+    corpo.insertBefore(fio.ul, botao);
+    // As que já existiam ainda não foram lidas: "outras respostas" busca a primeira página (como o P23).
+    if (fio.pagina) { fio.proxima = fio.pagina; carregar = true; }
+  }
+  const li = elementoComentario(c, false);
+  li.classList.add('comentario-minha');
+  fio.ul.append(li);
+  fio.aberto = true;
+  fio.ul.hidden = false;
+  if (carregar && !botao.disabled) clicarRespostas(fio, corpo, botao);
+  else if (!botao.disabled) textoBotaoRespostas(botao, fio);
+  medirTextosComentarios(fio.ul);
+  return li;
+}
+
+/** Comentário novo publicado: no topo da aba aberta. */
+function porComentarioNovo(c) {
+  const ul = listaComentarios(COM.aba);
+  const li = elementoComentario(c, true);
+  li.classList.add('comentario-minha');
+  ul.prepend(li);
+  COM.abas[COM.aba].qtd++;
+  if (COM.total >= 0) COM.total++;
+  atualizarBotaoComentarios();
+  desenharEstadoComentarios();
+  medirTextosComentarios(ul);
+  return li;
+}
+// ---------- fim do P26 ----------
 
 window.ldComentarios = (json) => {
   let r;
   try { r = typeof json === 'string' ? JSON.parse(json) : json; } catch { return; }
   if (!r || r.id !== COM.id) return; // resposta de um vídeo anterior
-  if (APK >= APK_COMENTARIOS_CONTA) contarDiagComentarios(r); // P25: diagnóstico provisório
+  if (r.conta) COM.conta = r.conta; // P26: 'nao' = lista lida sem a conta (sem login no app)
   const pagina = r.pagina || '';
   const resp = COM.respostas.get(pagina);
   if (resp) { receberRespostas(resp, pagina, r); return; }
@@ -3165,6 +3355,8 @@ window.ldComentarios = (json) => {
 };
 
 const ICONES_COMENTARIOS = {
+  curtirCheio: 'M1 21h4V9H1v12zm22-11c0-1.1-.9-2-2-2h-6.31l.95-4.57.03-.32c0-.41-.17-.79-.44-1.06L14.17 1 7.59 7.59C7.22 7.95 7 8.45 7 9v10c0 1.1.9 2 2 2h9c.83 0 1.54-.5 1.84-1.22l3.02-7.05c.09-.23.14-.47.14-.73v-2z', // P26: curtido
+  enviar: 'M2.01 21 23 12 2.01 3 2 10l15 2-15 2z',
   curtir: 'M9 21h9c.83 0 1.54-.5 1.84-1.22l3.02-7.05c.09-.23.14-.47.14-.73v-2c0-1.1-.9-2-2-2h-6.31l.95-4.57.03-.32c0-.41-.17-.79-.44-1.06L14.17 1 7.58 7.59C7.22 7.95 7 8.45 7 9v10c0 1.1.9 2 2 2zM9 9l4.34-4.34L12 10h9v2l-3 7H9V9zM1 9h4v12H1z',
   responder: 'M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm0 14H5.17L4 17.17V4h16v12zM7 9h10v2H7zm0-3h10v2H7zm0 6h7v2H7z',
   seta: 'M7.41 8.59 12 13.17l4.59-4.58L18 10l-6 6-6-6 1.41-1.41z',
@@ -3224,30 +3416,27 @@ function elementoComentario(c, comRespostas) {
   caixaTexto.append(texto, lerMais);
   const acoes = document.createElement('div');
   acoes.className = 'comentario-acoes';
-  const curtidas = Number(c.curtidas) >= 0 ? abreviarNumero(c.curtidas) : (c.curtidasTexto || '');
-  const curtir = document.createElement('span');
-  curtir.className = 'comentario-acao';
-  curtir.append(iconeComentario('curtir'));
-  if (curtidas && curtidas !== '0') {
-    const n = document.createElement('span');
-    n.className = 'comentario-curtidas';
-    n.textContent = curtidas;
-    curtir.append(n);
-    curtir.setAttribute('aria-label', `${curtidas} curtidas`);
-  }
-  const naoCurtir = document.createElement('span');
-  naoCurtir.className = 'comentario-acao';
-  naoCurtir.append(iconeComentario('curtir', 'comentario-ico-baixo'));
-  if (APK >= APK_COMENTARIOS_CONTA && c.id) { // P25: diagnóstico provisório (sai no P26)
-    li.ldPolegares = { curtir, naoCurtir };
-    if (c.minhaCurtida && !COM.minhas.has(c.id)) COM.minhas.set(c.id, c.minhaCurtida);
-    pintarPolegaresDiag(li);
-    curtir.addEventListener('click', () => curtirDiag(c.id, 'curtir'));
-    naoCurtir.addEventListener('click', () => curtirDiag(c.id, 'naoCurtir'));
-  }
-  const responder = document.createElement('span');
-  responder.className = 'comentario-acao';
-  responder.append(iconeComentario('responder'));
+  // P26: polegares e balão de verdade (com a conta, P25); no app antes do 36 ficam apagados e só avisam.
+  const botaoAcao = (nome, rotulo, classe = '') => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = `comentario-acao${podeAcoesComentarios() ? '' : ' apagada'}`;
+    b.setAttribute('aria-label', rotulo);
+    b.append(iconeComentario(nome, classe));
+    return b;
+  };
+  const curtir = botaoAcao('curtir', 'Curtir');
+  const numero = document.createElement('span');
+  numero.className = 'comentario-curtidas';
+  curtir.append(numero);
+  const naoCurtir = botaoAcao('curtir', 'Não curtir', 'comentario-ico-baixo');
+  const responder = botaoAcao('responder', 'Responder');
+  li.ldCurtir = { curtir, naoCurtir, numero, c };
+  if (c.id && !COM.minhas.has(c.id)) COM.minhas.set(c.id, c.minhaCurtida || '');
+  pintarPolegaresDe(li);
+  curtir.addEventListener('click', () => tocarPolegar(li, 'curtir'));
+  naoCurtir.addEventListener('click', () => tocarPolegar(li, 'naoCurtir'));
+  responder.addEventListener('click', () => abrirCampoComentario('resposta', li));
   acoes.append(curtir, naoCurtir, responder);
   if (c.coracao) {
     const s = document.createElement('span');
@@ -3318,6 +3507,7 @@ function receberRespostas(resp, pagina, r) {
     const ja = idsDaLista(fio.ul); // P23: respostas postas pela busca não se repetem
     for (const c of (Array.isArray(r.comentarios) ? r.comentarios : [])) if (!c?.id || !ja.has(c.id)) frag.append(elementoComentario(c, false));
     fio.ul.append(frag);
+    for (const x of fio.ul.querySelectorAll(':scope > li.comentario-minha')) fio.ul.append(x); // P26: a nova fica no fim
     fio.ul.hidden = false;
     fio.aberto = true;
     fio.proxima = r.proxima || '';
@@ -3817,12 +4007,10 @@ function abrirComentarios() {
   fecharPaineis();
   COM.tocava = S.player.estado() === 1;
   if (COM.tocava) S.player.pausar();
-  $('#comentarios-escrever').href = `https://www.youtube.com/watch?v=${COM.id}`;
   $('#tela-comentarios').hidden = false;
-  if (APK >= APK_COMENTARIOS_CONTA) { // P25: diagnóstico provisório
-    desenharDiagComentarios();
-    if (!COM.diag.contaPedida) { COM.diag.contaPedida = true; mandarAoApp({ acao: 'comentariosConta' }); }
-  }
+  // P26: foto e nome da conta para o rodapé (uma vez por vídeo; sem conta o app responde sem ir ao YouTube)
+  if (podeAcoesComentarios() && !COM.contaPedida) { COM.contaPedida = true; mandarAoApp({ acao: 'comentariosConta' }); }
+  $('#comentarios-escrever').classList.toggle('apagada', !podeAcoesComentarios());
   // A primeira página falhou ou não chegou: pede de novo ao abrir.
   pedirPrimeiraSeFalta(COM.aba);
   medirTextosComentarios(listaComentarios(COM.aba));
@@ -3835,6 +4023,7 @@ function abrirComentarios() {
 function fecharComentarios(voltarATocar = true) {
   const estavaAberta = !$('#tela-comentarios').hidden;
   $('#tela-comentarios').hidden = true;
+  fecharCampoComentario(false); // P26
   fecharBuscaComentarios();
   fimVinheta?.(); // P23
   if (estavaAberta && voltarATocar && COM.tocava && S.player) S.player.tocar();
@@ -5229,7 +5418,7 @@ function aoTeclar(ev) {
   if ($('#tela-assistir').hidden || !S.player) return;
   if (!$('#dialogo').hidden || !$('#tela-chave-ia').hidden || !$('#tela-tutorial-ia').hidden) return;
   if (!$('#tela-comentarios').hidden) { // P18; P22: Esc fecha primeiro a busca
-    if (ev.key === 'Escape') { if (buscaComentariosAberta()) fecharBuscaComentarios(); else fecharComentarios(); }
+    if (ev.key === 'Escape') { if (campoComentarioAberto()) fecharCampoComentario(); else if (buscaComentariosAberta()) fecharBuscaComentarios(); else fecharComentarios(); }
     return;
   }
   if (ev.key === 'Escape') {
@@ -5391,7 +5580,10 @@ window.ldVoltar = () => {
   if (!$('#tela-tutorial-ia').hidden) { fecharTutorialIA(); return 'ok'; }
   if (!$('#tela-chave-ia').hidden) { fecharJanelaChave(); return 'ok'; }
   if (!$('#tela-tempo').hidden) { fecharTempoAssistido(); return 'ok'; }
-  if (!$('#tela-comentarios').hidden) { if (buscaComentariosAberta()) fecharBuscaComentarios(); else fecharComentarios(); return 'ok'; }
+  if (!$('#tela-comentarios').hidden) { // P26: primeiro o campo de escrever, depois a busca, depois a janela
+    if (campoComentarioAberto()) fecharCampoComentario(); else if (buscaComentariosAberta()) fecharBuscaComentarios(); else fecharComentarios();
+    return 'ok';
+  }
   if (!$('#tela-carregando').hidden) { cancelarCarregando(); return 'ok'; }
   if (!$('#tela-idioma').hidden) { $('#idioma-cancelar').click(); return 'ok'; }
   if (aberto($('#painel-ajustes')) || aberto($('#ajuda'))) { fecharPaineis(); return 'ok'; }
@@ -5724,7 +5916,15 @@ function ligarEventos() {
   // P18: comentários do vídeo
   $('#btn-comentarios').addEventListener('click', abrirComentarios);
   $('#comentarios-fechar').addEventListener('click', () => fecharComentarios());
-  $('#tela-comentarios').addEventListener('click', (ev) => { if (ev.target === ev.currentTarget) fecharComentarios(); });
+  $('#tela-comentarios').addEventListener('click', (ev) => {
+    if (ev.target !== ev.currentTarget) return;
+    if (campoComentarioAberto()) fecharCampoComentario(); else fecharComentarios();
+  });
+  // P26: escrever ali mesmo (comentário novo pelo rodapé, resposta pelo balão)
+  $('#comentarios-escrever').addEventListener('click', () => abrirCampoComentario('novo'));
+  $('#comentarios-escuro').addEventListener('click', () => fecharCampoComentario());
+  $('#comentarios-texto').addEventListener('input', () => { ajustarAlturaCampo(); desenharEnvio(); });
+  $('#comentarios-campo').addEventListener('submit', (ev) => { ev.preventDefault(); enviarComentario(); });
   $('#comentarios-rolagem').addEventListener('scroll', conferirFimComentarios, { passive: true });
   $('#comentarios-tentar').addEventListener('click', tentarComentariosDeNovo);
   // P22: abas e lupa

@@ -2157,18 +2157,24 @@ html[data-troca="volta"]::view-transition-old(root) { animation-name: vt-recua-d
 .comentarios-aviso { text-align: center; margin: 18px 16px; color: var(--yt-texto-2); }
 .comentarios-roda { margin: 14px auto; }
 #comentarios-tentar { display: flex; margin: 0 auto 12px; }
-/* rodapé fixo: campo falso que abre o YouTube para escrever */
+/* rodapé fixo: foto da conta + "Adicione um comentário…", que vira o campo de escrever (P26) */
 .comentarios-rodape { flex: none; padding: 8px 12px 10px; border-top: 1px solid var(--yt-cinza-1); }
 .comentarios-escrever {
+  flex: 1;
+  min-width: 0;
   display: flex;
   align-items: center;
   height: 44px;
   padding: 0 16px;
+  border: 0;
   border-radius: 22px;
   background: #272727;
   color: var(--yt-texto-2);
+  font: inherit;
   font-size: 15px;
-  text-decoration: none;
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
 }
 .comentarios-escrever:active { background: #3f3f3f; }
 /* P23: busca nos comentários. A janela fica logo abaixo das outras (chave do Tradutor com IA e tutorial abrem por cima). */
@@ -2209,3 +2215,105 @@ html[data-troca="volta"]::view-transition-old(root) { animation-name: vt-recua-d
 @media (prefers-reduced-motion: reduce) {
   .comentarios-vinheta.ativa .comentarios-vinheta-luz { animation: none; opacity: 0.08; }
 }
+
+/* ---- P26: curtir, não curtir e escrever ali mesmo ---- */
+.caixa-comentarios { position: relative; }
+/* polegares e balão = botões (área de toque maior que o desenho, sem mudar o espaçamento do P22) */
+button.comentario-acao {
+  position: relative;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+button.comentario-acao::after { content: ''; position: absolute; inset: 0 -12px; }
+.comentario-acao .comentario-ico { position: relative; isolation: isolate; }
+.comentario-acao .comentario-ico::before {
+  content: '';
+  position: absolute;
+  inset: -9px;
+  z-index: -1;
+  border-radius: 50%;
+  background: var(--yt-cinza-2);
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+button.comentario-acao:active .comentario-ico::before { opacity: 1; transition: none; }
+/* curtido / não curtido: polegar cheio, em azul (pedido do Heric; o app oficial usa branco) */
+.comentario-acao.ativa .comentario-ico { color: var(--yt-azul); }
+.comentario-acao.ativa .comentario-ico svg { animation: com-polegar 0.28s var(--curva-entra); }
+@keyframes com-polegar { 0% { scale: 1; } 45% { scale: 1.25; } 100% { scale: 1; } }
+.comentario-acao.apagada, .comentarios-escrever.apagada { opacity: 0.4; }
+/* resposta ou comentário que a conta acabou de publicar */
+.comentario-minha > .comentario-corpo .comentario-cabeca { color: var(--yt-texto); }
+/* lista escurecida enquanto escreve; o rodapé fica por cima, claro */
+.comentarios-escuro { position: absolute; inset: 0; z-index: 3; border-radius: inherit; background: rgba(0, 0, 0, 0.62); animation: tr-aparece 0.2s ease; }
+.comentarios-escuro[hidden] { display: none; }
+.comentarios-rodape { position: relative; z-index: 4; background: var(--yt-fundo); }
+.caixa-comentarios .comentarios-respondendo { margin: 0 0 8px; padding: 0 4px; font-size: 13px; line-height: 18px; color: var(--yt-texto-2); overflow-wrap: anywhere; }
+.comentarios-respondendo span { color: var(--yt-texto); }
+.comentarios-respondendo[hidden] { display: none; }
+.comentarios-campo { display: flex; align-items: flex-end; gap: 12px; margin: 0; }
+.comentarios-eu { --com-foto: 32px; position: relative; flex: none; margin-bottom: 6px; overflow: hidden; }
+.comentarios-eu[hidden] { display: none; }
+.comentarios-eu img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
+.comentarios-campo-caixa {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  min-height: 44px;
+  padding: 0 4px 0 16px;
+  border-radius: 22px;
+  background: #272727;
+}
+.comentarios-campo-caixa[hidden] { display: none; }
+.comentarios-campo-caixa textarea {
+  flex: 1;
+  min-width: 0;
+  height: 20px;
+  max-height: 120px;
+  margin: 12px 0;
+  padding: 0;
+  border: 0;
+  outline: none;
+  resize: none;
+  background: transparent;
+  color: var(--yt-texto);
+  caret-color: var(--yt-azul);
+  font: inherit;
+  font-size: 15px;
+  line-height: 20px;
+  overflow-y: auto;
+}
+.comentarios-campo-caixa textarea::placeholder { color: var(--yt-texto-2); }
+.comentarios-enviar {
+  flex: none;
+  position: relative;
+  width: 36px;
+  height: 36px;
+  margin: 4px 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--yt-azul);
+  color: #0f0f0f;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.comentarios-enviar[hidden] { display: none; }
+.comentarios-enviar svg { width: 20px; height: 20px; margin-left: 2px; fill: currentColor; }
+.comentarios-enviar:active { filter: brightness(0.85); }
+.comentarios-enviar .roda { display: none; }
+.comentarios-enviar.enviando { background: transparent; cursor: default; }
+.comentarios-enviar.enviando svg { display: none; }
+.comentarios-enviar.enviando .roda { display: block; border-color: var(--yt-cinza-2); border-top-color: var(--yt-azul); }
