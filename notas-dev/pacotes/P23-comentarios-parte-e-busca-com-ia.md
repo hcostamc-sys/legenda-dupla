@@ -55,6 +55,7 @@ Suposição a confirmar no teste: a busca olha os primeiros 1000 comentários (c
 - Conferido com Playwright em 360 px (ponte do app e Gemini simulados): ordem, destaques, "resposta a", abrir a conversa até a 46ª, centralizar, sem repetidos, aviso sem chave e janela da chave por cima.
 - Lições: 2 (prints em 360 px, estilo da janela do P22; corrigida a margem da linha de estado), 3 (comentários só pelo `mandarAoApp`), 4 (rede/demora/5xx = 1 nova tentativa; "Sem internet" só com `navigator.onLine === false`), 6 (`data-id`/`ldFio` novos; grep feito), 7 (nenhum botão novo sem função).
 - Suposição a confirmar no teste: primeiros 1000 comentários (com respostas).
+- Teste do Heric (21/12/2026): busca com IA ok (alguns achados pareceram pouco ligados ao assunto; não mexer sem exemplo concreto); ir até a resposta com vinheta "ficou ótimo"; teste sem chave ainda não feito. Pedido: 5000 comentários → `LIMITE_BUSCA` = 5000 (o app já aceitava até 5000, `LIMITE_MAX`; sem APK novo; página ld-v59).
 
 ## Ao terminar
 Regra 9 do CLAUDE.md.

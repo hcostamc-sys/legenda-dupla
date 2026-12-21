@@ -2915,12 +2915,12 @@ function fecharTempoAssistido() {
 // balão da barra de baixo; a janela mostra a lista e pede a próxima página ao chegar perto do fim.
 // P22: janela no jeito do YouTube no celular, com as abas "Principais" e "Mais recentes" (app 33+, P21), cada
 // uma com a sua lista guardada enquanto o vídeo está aberto, e a lupa.
-// P23: a lupa pede ao app o lote dos primeiros 1000 comentários com as respostas (P21) e procura nele: busca simples
+// P23: a lupa pede ao app o lote dos primeiros 5000 comentários com as respostas (P21) e procura nele: busca simples
 // pelas palavras sempre, e com a IA (chave do Tradutor com IA) pelo sentido. Tocar num resultado leva até ele.
 const COMENTARIOS_DEMORA_MS = 25000; // pedido sem resposta depois disso pode ser feito de novo
 const APK_COMENTARIOS_RECENTES = 33; // P21: ordem "Mais recentes"
 const APK_COMENTARIOS_TODOS = 33; // P21: leitura em lote (comentariosTodos), base da busca
-const LIMITE_BUSCA = 1000; // comentários lidos para a busca, contando as respostas
+const LIMITE_BUSCA = 5000; // comentários lidos para a busca, contando as respostas
 const LOTE_DEMORA_MS = 180000; // leitura em lote sem notícia depois disso pode ser pedida de novo
 const IA_JUNTAS = 2; // pedidos ao Gemini ao mesmo tempo (limite grátis por minuto da chave)
 const VINHETA_MS = 1600; // vinheta e piscada em volta do comentário achado

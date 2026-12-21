@@ -64,5 +64,10 @@ Depende de: nada
 - Nota: `.ytp-info-panel-*` e `[class*="info-panel"]` na lista `CSS`; sem anúncio escondido. Se a nota continuar no celular, o nome da classe é outro: fazer o diagnóstico da regra 6 (passo 3 deste arquivo).
 - Não compila aqui (sem Android SDK): conferir o APK no Actions. `node --test`: 144 de 145; o que falha é o teste de tempo "4.000 falas em menos de 100 ms" (700 ms neste computador), que falha igual sem as minhas mudanças.
 
+## Teste do Heric (21/12/2026) e correção (APK 0.35)
+- Passou: "i" menor, janela abre com 0.34. Falhou: a nota da Wikipédia continuava. "Pular anúncio" não testado (YouTube Premium, sem anúncios). Dúvida no passo do Entrar (explicado de novo no roteiro).
+- Causa: o player do celular desenha a nota como `ytm-embeds-info-panel-renderer` (classe `ytmEmbedsInfoPanelRendererHost`), sem hífen, e não `.ytp-info-panel-*`. Conferido abrindo o vídeo no player embutido com Playwright em modo Pixel 7.
+- Correção: esses nomes e `[class*="InfoPanelRenderer"]` na lista `CSS` do `gancho.js`. Com o `gancho.js` novo, no mesmo teste a nota fica `display: none` e o vídeo aparece normal. Versão 35 / '0.35'.
+
 ## Ao terminar
 Regra 9 do CLAUDE.md (mexe em android/: APK novo).

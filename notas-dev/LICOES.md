@@ -10,3 +10,4 @@ Fontes: pedido "Falhou:" e item de log que reclama de pacote já entregue. Entra
 6. Renomear ou mudar o formato de variável/estado → grep de todos os usos; `node --check` só vê sintaxe, não nome errado. (P07)
 7. Botão desenhado sem função → o Heric toca e acha que quebrou: não desenhar botão que não faz nada; se a função ficar para depois, deixar o botão apagado e mostrar um aviso ao tocar. (P22: curtir e responder "não funcionam")
 8. Reserva que esconde parte do pedido ("se não couber, o nome some") → é falha: antes, encolher o resto (letra, margens, botões) e medir nas larguras reais de celular (360–412 dp); esconder só com o Heric de acordo. (P20: o nome do app sumiu da barra)
+9. Mexer em algo de site de terceiros (nome de classe do YouTube) → abrir a página real em modo celular (Playwright com Pixel 7) e conferir o nome antes de entregar; nome suposto ou do computador falha no celular. (P27: a nota da Wikipédia continuou)

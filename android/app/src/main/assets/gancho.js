@@ -132,12 +132,14 @@
     '.branding-img-container, .annotation, .ytp-cards-teaser, .ytp-cards-button, .ytp-paid-content-overlay,',
     '.ytp-caption-window-container, .ytp-contextmenu,',
     // P27: nota de informação sobre o vídeo (Wikipédia etc.) no canto superior esquerdo.
-    '.ytp-info-panel-preview, .ytp-info-panel-detail, .ytp-info-panel-detail-skrim, .ytp-info-panel-action-item',
+    '.ytp-info-panel-preview, .ytp-info-panel-detail, .ytp-info-panel-detail-skrim, .ytp-info-panel-action-item,',
+    // No player do celular o nome é outro (conferido em 21/12/2026 no vídeo "How the CIA Found Osama bin Laden").
+    'ytm-embeds-info-panel-renderer, yt-embeds-info-panel-overview-view-model, .ytmEmbedsInfoPanelRendererHost',
     '{ display: none !important; }',
     // Variações de nome (player para celular): pelo pedaço do nome, sem tocar no que é de anúncio.
     ':is([class*="share-button"], [class*="watermark"], [class*="bezel"], [class*="pause-overlay"],',
     '[class*="player-controls"], [class*="play-pause"], [class*="chrome-top"], [class*="title-channel"],',
-    '[class*="info-panel"])',
+    '[class*="info-panel"], [class*="InfoPanelRenderer"])',
     ':not(.video-ads *):not([class*="ad-"]) { display: none !important; }',
     // Botão grande de tocar: só some depois que o vídeo tocou uma vez (antes, pode ser preciso tocar nele).
     'html.ld-tocou :is(.ytp-large-play-button, [class*="large-play-button"], .ytp-cued-thumbnail-overlay):not(.video-ads *)',
