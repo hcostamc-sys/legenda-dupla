@@ -20,8 +20,8 @@ Riscos: lição 5 (a IA não roda aqui: a chave é do Heric; validação = rotei
 Critérios: conferidos pelos testes do leitor (passo 4), print da linha do diagnóstico em 360 px e roteiro do Heric (busca que falhou, palavra exata, outro idioma, sem chave).
 
 ## Andamento
-- [ ] 1 traducao.js
+- [x] 1 traducao.js (`trechoNoComentario`, `lerBuscaIA(texto, lote)`, `buscarComentariosIA` → `achados`/`itens`/`ms`)
 - [ ] 2 app.js
 - [ ] 3 index.html/css
-- [ ] 4 testes
+- [x] 4 testes (comentarios.test.mjs, 24 passam)
 - [ ] 6 fechamento

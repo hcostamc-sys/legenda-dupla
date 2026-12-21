@@ -68,7 +68,7 @@ test('P22: inicial e cor do círculo do autor', () => {
 import {
   normalizarBusca, palavrasBusca, buscarSimples, trechoComDestaque, lotesBusca, juntarAchados, ordenarAchados,
 } from '../js/comentarios.js';
-import { lerBuscaIA, montarPedidoBusca, buscarComentariosIA } from '../js/traducao.js';
+import { lerBuscaIA, montarPedidoBusca, buscarComentariosIA, trechoNoComentario } from '../js/traducao.js';
 
 const juntar = (pedacos) => pedacos.map((p) => (p.destaque ? `[${p.t}]` : p.t)).join('');
 
@@ -155,21 +155,74 @@ test('juntarAchados fica com o menor nível; ordenarAchados = nível e depois a 
   assert.deepEqual(ordenarAchados(m), [3, 5, 9, 1]);
 });
 
-test('lerBuscaIA: ids inválidos, repetidos e fora do lote são ignorados', () => {
-  assert.deepEqual(lerBuscaIA('{"iguais":[3,1,1,"2"],"relacionados":[1,4,9,-1,2.5,"x"]}', 5), { iguais: [1, 2, 3], relacionados: [4] });
-  assert.deepEqual(lerBuscaIA('```json\n{"iguais":[],"relacionados":[0]}\n```', 1), { iguais: [], relacionados: [0] });
-  assert.deepEqual(lerBuscaIA('{"iguais":[0]}', 1), { iguais: [0], relacionados: [] });
-  assert.equal(lerBuscaIA('{"outra":1}', 5), null);
-  assert.equal(lerBuscaIA('não sei', 5), null);
-  assert.equal(lerBuscaIA('', 5), null);
+test('P32 trechoNoComentario: sem acento, caixa e pontuação; palavras inteiras; reticências; curto demais não vale', () => {
+  const c = 'Minha parte favorita é quando ele fala do CAFÉ da manhã!! 😂';
+  assert.equal(trechoNoComentario('quando ele fala do café', c), true);
+  assert.equal(trechoNoComentario('Quando ele, fala do cafe', c), true);
+  assert.equal(trechoNoComentario('minha parte ... do café', c), true);
+  assert.equal(trechoNoComentario('minha parte… do café', c), true);
+  assert.equal(trechoNoComentario('do café ... minha parte', c), false); // fora de ordem
+  assert.equal(trechoNoComentario('quando ela fala do café', c), false); // palavra trocada
+  assert.equal(trechoNoComentario('ando ele fa', c), false); // pedaço de palavra
+  assert.equal(trechoNoComentario('do', c), false); // curto demais
+  assert.equal(trechoNoComentario('😂', c), false);
+  assert.equal(trechoNoComentario('', c), false);
+  assert.equal(trechoNoComentario('lol', 'LOL'), true); // comentário curto: o trecho pode ser ele inteiro
+  assert.equal(trechoNoComentario('おもしろい', 'この動画はおもしろいです'), true); // escrita sem espaço
+  assert.equal(trechoNoComentario('2:31 bin Laden', '2:31 Bin Laden was found here'), true);
 });
 
-test('montarPedidoBusca numera o lote a partir de 0, uma linha por comentário', () => {
-  const p = montarPedidoBusca(' gatos ', [{ i: 7, t: 'meu gato' }, { i: 9, t: 'dois\nlinhas' }]);
-  assert.equal(p, 'QUERY: gatos\nCOMMENTS:\n0: meu gato\n1: dois linhas');
+test('P32 lerBuscaIA: trecho certo, do vizinho, inexistente, nota 1, fora do lote e repetido', () => {
+  const lote = [
+    { i: 10, t: 'Primeiro comentário sobre gatos fofos' },
+    { i: 11, t: 'Quem veio pelo TikTok?' },
+    { i: 12, t: 'O gato preto no minuto 3 é o melhor' },
+    { i: 13, t: 'Adoro a música do final' },
+    { i: 14, t: 'Meu cachorro latiu vendo isso' },
+  ];
+  const resp = JSON.stringify({ achados: [
+    { n: 2, trecho: 'o gato preto no minuto', tipo: 'igual', nota: 3 }, // certo
+    { n: 1, trecho: 'gatos fofos', tipo: 'igual', nota: 3 }, // número trocado: o trecho está no 0
+    { n: 3, trecho: 'gatos são independentes', tipo: 'relacionado', nota: 3 }, // trecho inventado
+    { n: 4, trecho: 'meu cachorro latiu', tipo: 'relacionado', nota: 1 }, // nota 1
+    { n: 9, trecho: 'qualquer coisa aqui', tipo: 'igual', nota: 3 }, // fora do lote
+    { n: 2, trecho: 'é o melhor', tipo: 'relacionado', nota: 2 }, // repetido: fica o nível menor
+    { n: '4', trecho: 'cachorro latiu vendo isso', tipo: 'relacionado', nota: 2 },
+  ] });
+  const r = lerBuscaIA(resp, lote);
+  assert.deepEqual(r.achados, [{ n: 0, nivel: 1 }, { n: 2, nivel: 1 }, { n: 4, nivel: 3 }]);
+  assert.deepEqual(r.itens.map((x) => [x.conferencia, x.final]), [
+    ['certo', 2], ['vizinho', 0], ['trecho', -1], ['nota', -1], ['numero', -1], ['repetido', 2], ['certo', 4],
+  ]);
 });
 
-test('buscarComentariosIA devolve posições da lista inteira e tenta de novo 1 vez se a rede falha', async () => {
+test('P32 lerBuscaIA: relacionado nota 3 = nível 2, nota 2 = nível 3; sem nota = 2; tipo em inglês', () => {
+  const lote = [{ i: 0, t: 'a história do Egito antigo' }, { i: 1, t: 'as pirâmides de Gizé são incríveis' }, { i: 2, t: 'faraós e múmias me assustam' }];
+  const r = lerBuscaIA(JSON.stringify({ achados: [
+    { n: 1, trecho: 'as pirâmides de Gizé', tipo: 'relacionado', nota: 3 },
+    { n: 2, trecho: 'faraós e múmias', tipo: 'relacionado' },
+    { n: 0, trecho: 'história do Egito antigo', tipo: 'same', nota: '3' },
+  ] }), lote);
+  assert.deepEqual(r.achados, [{ n: 0, nivel: 1 }, { n: 1, nivel: 2 }, { n: 2, nivel: 3 }]);
+});
+
+test('P32 lerBuscaIA: resposta antiga só com números é descartada (não dá para conferir); resposta ruim = null', () => {
+  const lote = [{ i: 0, t: 'meu gato' }, { i: 1, t: 'outro gato' }];
+  const r = lerBuscaIA('{"iguais":[0],"relacionados":[1]}', lote);
+  assert.deepEqual(r.achados, []);
+  assert.deepEqual(r.itens.map((x) => x.conferencia), ['trecho', 'trecho']);
+  assert.deepEqual(lerBuscaIA('```json\n{"achados":[]}\n```', lote), { achados: [], itens: [] });
+  assert.equal(lerBuscaIA('{"outra":1}', lote), null);
+  assert.equal(lerBuscaIA('não sei', lote), null);
+  assert.equal(lerBuscaIA('', lote), null);
+});
+
+test('montarPedidoBusca numera o lote a partir de 0 entre colchetes, uma linha por comentário', () => {
+  const p = montarPedidoBusca(' gatos ', [{ i: 7, t: 'meu gato' }, { i: 9, t: '2:31 dois\nlinhas' }]);
+  assert.equal(p, 'QUERY: gatos\nCOMMENTS:\n[0] meu gato\n[1] 2:31 dois linhas');
+});
+
+test('buscarComentariosIA devolve posições da lista inteira, confere o trecho e tenta de novo 1 vez se a rede falha', async () => {
   const original = globalThis.fetch;
   let chamadas = 0;
   try {
@@ -178,12 +231,20 @@ test('buscarComentariosIA devolve posições da lista inteira e tenta de novo 1 
       if (chamadas === 1) throw new TypeError('Failed to fetch');
       const corpo = JSON.parse(op.body);
       assert.match(corpo.input, /QUERY: gato/);
-      const texto = JSON.stringify({ iguais: [1], relacionados: [0, 5] });
+      assert.match(corpo.input, /\[1\] o gato dormiu/);
+      assert.ok(corpo.response_format.schema.properties.achados);
+      const texto = JSON.stringify({ achados: [
+        { n: 1, trecho: 'o gato dormiu', tipo: 'igual', nota: 3 },
+        { n: 0, trecho: 'um gato inventado', tipo: 'relacionado', nota: 3 },
+      ] });
       return { ok: true, status: 200, json: async () => ({ steps: [{ type: 'model_output', content: [{ type: 'text', text: texto }] }] }) };
     };
-    const lote = [{ i: 10, t: 'cachorro' }, { i: 12, t: 'gato' }];
+    const lote = [{ i: 10, t: 'cachorro' }, { i: 12, t: 'o gato dormiu no sofá' }];
     const r = await buscarComentariosIA('chave', 'gato', lote, undefined, { espera: 1 });
-    assert.deepEqual(r, { ok: true, iguais: [12], relacionados: [10] });
+    assert.equal(r.ok, true);
+    assert.deepEqual(r.achados, [{ i: 12, nivel: 1 }]);
+    assert.deepEqual(r.itens.map((x) => [x.conferencia, x.apontado, x.usado]), [['certo', 12, 12], ['trecho', 10, -1]]);
+    assert.ok(Number.isFinite(r.ms));
     assert.equal(chamadas, 2);
     // chave recusada: não tenta de novo
     chamadas = 0;
