@@ -1,5 +1,5 @@
 # P28 — Tocar em segundo plano — parte A: o som continua fora do app e com a tela apagada (APK + página)
-Status: testar
+Status: concluído
 Modelo: Opus extra alto (investigar: atravessa o app, a página e o player do YouTube; caminho ainda não provado)
 Depende de: nada (fila: depois do P26)
 
@@ -71,4 +71,5 @@ Regra 9 do CLAUDE.md (mexe em android/: APK novo). Tirar o diagnóstico se o P29
 - Repetição A–B e loop da fala seguem no laço de 1 s fora do app (podem passar até 1 s do fim antes de voltar).
 - 21/12, "Falhou" (APK 37): o diagnóstico mostrou o vídeo pausando ao esconder o app e de novo a cada "tocar" da notificação: quem pausa é o Chromium da WebView, não o código do YouTube. Correção no APK 38: `WebViewTocando` segue "visível" com um vídeo aberto; o app avisa a página por `ldAppFora` (o `visibilitychange` não chega mais).
 - Testado no computador com o player falso: escondida, o vídeo segue, o tempo assistido conta, tocar/pausar da notificação respondem, a caixa aparece ao voltar sem aviso de rede falso; no app 36 nada muda. No celular: falta o teste do Heric.
+- 21/12: teste do Heric no APK 38 passou (fora do app 11 s, o vídeo andou 11 s, tocou o tempo todo). Pacote concluído. A caixa do diagnóstico saiu da página (aparecia a cada volta ao app); as linhas do lado do Android (`diagFundo`, `ouvinteDiag`, `{ldFundo}` do gancho) ficaram sem efeito, para o P29 tirar ou reaproveitar.
 

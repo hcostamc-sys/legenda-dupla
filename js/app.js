@@ -115,9 +115,9 @@ const S = {
   saltoEm: 0,
   assistido: { pendente: 0, ultimo: 0 }, // P08: ms tocando ainda não gravados; último quadro que contou
   // P28: laço de 1 s com a página escondida (app fora da tela ou tela apagada) e o vídeo seguindo; `midia` = último
-  // estado mandado à notificação; diagnóstico temporário (linhas, quando saiu e o tempo do vídeo ao sair).
+  // estado mandado à notificação.
   lacoFundo: 0,
-  fundo: { midia: '', appFora: false, escondida: false, diag: [], escondidoEm: 0, tocavaAoEsconder: false, tempoAoEsconder: 0 },
+  fundo: { midia: '', appFora: false, escondida: false },
   loop: { ligado: false, alvo: null }, // loop da fala atual
   // Dedo segurando a legenda: { alvo: índice da fala } repete até soltar (pedido do Heric, 29/11/2026).
   // null = não está segurando. Não mexe em S.loop.
@@ -2439,8 +2439,6 @@ function aoMudarEstado(st) {
   }
   if (st === 1) avisarMidiaTocando();
   else if (st === 2 || st === 0) avisarMidia('pausado');
-  if (paginaEscondida() && st !== S.fundo.ultimoSt) fundoDiag(`player: estado ${st} em ${tempoDiag()}`);
-  S.fundo.ultimoSt = st;
   atualizarBotaoPlay();
   if (S.tocandoLogico !== antes) renderLegenda(false); // modo "só quando pausar"
   if (S.tocandoLogico) {
@@ -2882,10 +2880,8 @@ function aoMudarVisibilidade(doApp = false) {
     if (!podeFundo()) voz.desligar();
     salvarPosicao();
     gravarTempoAssistido(); // P08
-    escondeuDiag();
     iniciarLaco(); // escondida: o laço de 1 s (app 37+) ou nenhum
   } else {
-    voltouDiag();
     voltouAoApp();
     if (S.player) iniciarLaco(); else pararLaco();
     if (S.player?.estado() === 1) pedirTelaLigada();
@@ -2915,7 +2911,6 @@ function avisarMidiaTocando() {
 
 /** Tocar/pausar da notificação (e, na parte B, do fone e da tela de bloqueio). */
 window.ldMidia = (comando) => {
-  fundoDiag(`página recebeu "${comando}" (player: estado ${S.player?.estado() ?? '-'})`);
   const p = S.player;
   if (!p) { avisarMidia('fechado'); return; }
   if (comando === 'tocar') {
@@ -2924,72 +2919,6 @@ window.ldMidia = (comando) => {
     p.pausar();
   }
 };
-
-// Diagnóstico temporário (regra 6; sai quando o P29 não precisar): linhas com a hora, guardadas enquanto o app
-// está fora da tela, e uma caixa com Copiar ao voltar depois de sair com o vídeo tocando.
-function tempoDiag() {
-  const t = S.player?.tempo?.();
-  return Number.isFinite(t) ? `${t.toFixed(1)} s` : '-';
-}
-
-function fundoDiag(texto) {
-  if (!podeFundo()) return;
-  const d = S.fundo.diag;
-  d.push(`${new Date().toLocaleTimeString('pt-BR')} · ${texto}`);
-  if (d.length > 80) d.splice(0, d.length - 80);
-}
-
-window.ldDiagFundo = (texto) => fundoDiag(`app: ${texto}`);
-
-function escondeuDiag() {
-  const F = S.fundo;
-  F.escondidoEm = Date.now();
-  F.tocavaAoEsconder = S.player?.estado() === 1;
-  F.tempoAoEsconder = S.player?.tempo?.() ?? NaN;
-  F.ultimoSt = S.player?.estado();
-  fundoDiag(`página escondida (vídeo ${F.tocavaAoEsconder ? 'tocando' : 'parado'} em ${tempoDiag()})`);
-}
-
-function voltouDiag() {
-  const F = S.fundo;
-  if (!F.escondidoEm) return;
-  const fora = (Date.now() - F.escondidoEm) / 1000;
-  fundoDiag(`página visível de novo (vídeo em ${tempoDiag()}, estado ${S.player?.estado() ?? '-'})`);
-  F.escondidoEm = 0;
-  if (!podeFundo() || !F.tocavaAoEsconder || fora < 3 || !S.player) return;
-  const agora = S.player.tempo?.();
-  const andou = Number.isFinite(agora) && Number.isFinite(F.tempoAoEsconder) ? agora - F.tempoAoEsconder : NaN;
-  const resumo = `Fora do app: ${fora.toFixed(0)} s. Vídeo ao sair: ${Number.isFinite(F.tempoAoEsconder) ? F.tempoAoEsconder.toFixed(1) : '-'} s;`
-    + ` ao voltar: ${Number.isFinite(agora) ? agora.toFixed(1) : '-'} s`
-    + (Number.isFinite(andou) ? ` (andou ${andou.toFixed(0)} s${andou >= fora - 5 ? ', tocou o tempo todo' : ', parou no caminho'}).` : '.');
-  $('#diag-fundo-resumo').textContent = resumo;
-  $('#diag-fundo-texto').textContent = F.diag.join('\n');
-  $('#diag-fundo').hidden = false;
-}
-
-function fecharDiagFundo() {
-  $('#diag-fundo').hidden = true;
-  S.fundo.diag = [];
-}
-
-async function copiarDiagFundo() {
-  const t = [
-    `Diagnóstico do segundo plano · app ${APK} · ${navigator.userAgent}`,
-    $('#diag-fundo-resumo').textContent,
-    ...S.fundo.diag,
-  ].join('\n');
-  try {
-    await navigator.clipboard.writeText(t);
-  } catch {
-    const area = document.createElement('textarea');
-    area.value = t;
-    document.body.appendChild(area);
-    area.select();
-    try { document.execCommand('copy'); } catch { /* nada */ }
-    area.remove();
-  }
-  toast('Diagnóstico copiado. Cole na conversa com o Claude.', 3500);
-}
 
 // ============================================================ laço, relógio e exibição
 
@@ -6149,11 +6078,7 @@ function ligarEventos() {
   // Voz mais clara: relógio exato do vídeo, mandado pelo gancho (v6) de dentro do player
   window.addEventListener('message', (ev) => {
     if (ANDROID && ev.data && ev.data.ldTempo === true && deQuadroDoPlayer(ev)) voz.aoRelogio(ev.data);
-    // P28: diagnóstico do segundo plano mandado pelo gancho (v7)
-    if (ANDROID && ev.data && ev.data.ldFundo === true && deQuadroDoPlayer(ev)) fundoDiag(`player: ${String(ev.data.evento || '').slice(0, 160)}`);
   });
-  $('#diag-fundo-copiar').addEventListener('click', copiarDiagFundo);
-  $('#diag-fundo-fechar').addEventListener('click', fecharDiagFundo);
   voz.ligarEventos();
   $('#carregando-diag').addEventListener('click', copiarDiagnostico);
   $('#btn-pular').addEventListener('click', pularAnuncio);

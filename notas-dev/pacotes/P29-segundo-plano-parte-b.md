@@ -48,4 +48,4 @@ Completar o segundo plano como no YouTube Premium: notificação de mídia compl
 - Manual: os critérios acima, com e sem fone Bluetooth.
 
 ## Ao terminar
-Regra 9 do CLAUDE.md (mexe em android/: APK novo). Tirar o diagnóstico do P28, se ainda estiver lá.
+Regra 9 do CLAUDE.md (mexe em android/: APK novo). Diagnóstico do P28: a caixa da página já saiu (21/12); no Android ficaram `diagFundo`/`ouvinteDiag` (`MainActivity`, `ServicoTocando`) e o `{ldFundo}` do `gancho.js`, que a página ignora. Tirar no fim do P29 (ou reaproveitar com uma caixa nova, se precisar de diagnóstico).
