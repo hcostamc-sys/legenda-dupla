@@ -28,8 +28,33 @@ public final class BaixadorHttp extends Downloader {
     public static final String AGENTE =
             "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:153.0) Gecko/20100101 Firefox/153.0";
 
+    /**
+     * P25: pedidos dos comentários com a conta do YouTube. Só a thread que põe um gancho (Comentarios, na fila dos
+     * comentários) manda a conta; o download do áudio nunca põe e segue sem cookies.
+     */
+    public interface Conta {
+        /** Cabeçalhos a mais para este endereço (por cima dos do pedido); null = pedido sem a conta. */
+        Map<String, String> cabecalhos(String url);
+
+        /** Resposta de um pedido feito com a conta. true = o YouTube recusou a conta: repetir o pedido sem ela. */
+        boolean recebeu(String url, int codigo, String corpo);
+    }
+
+    /** P25: gancho da thread atual (null = sem conta, o normal). */
+    public static final ThreadLocal<Conta> CONTA = new ThreadLocal<>();
+
     @Override
     public Response execute(Request pedido) throws IOException, ReCaptchaException {
+        Conta conta = CONTA.get();
+        Map<String, String> extra = conta == null ? null : conta.cabecalhos(pedido.url());
+        if (extra != null && !extra.isEmpty()) {
+            Response r = executar(pedido, extra);
+            if (!conta.recebeu(pedido.url(), r.responseCode(), r.responseBody())) return r;
+        }
+        return executar(pedido, null);
+    }
+
+    private Response executar(Request pedido, Map<String, String> extra) throws IOException, ReCaptchaException {
         String metodo = pedido.httpMethod();
         String url = pedido.url();
         byte[] corpo = pedido.dataToSend();
@@ -52,6 +77,9 @@ public final class BaixadorHttp extends Downloader {
                         primeiro = false;
                     }
                 }
+            }
+            if (extra != null) {
+                for (Map.Entry<String, String> e : extra.entrySet()) c.setRequestProperty(e.getKey(), e.getValue());
             }
             if (corpo != null) {
                 c.setDoOutput(true);

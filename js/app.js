@@ -2949,6 +2949,7 @@ const COM = {
   id: '', total: -1, aba: 'principais', abas: { principais: novaAbaComentarios(), recentes: novaAbaComentarios() },
   primeiras: [], fichas: new Map(), respostas: new Map(), tocava: false,
   lote: novoLoteComentarios(), busca: novaBuscaComentarios(),
+  minhas: new Map(), diag: novoDiagComentarios(), // P25: curtida da conta por id; diagnóstico provisório
 };
 
 const listaComentarios = (aba) => $(aba === 'recentes' ? '#comentarios-lista-recentes' : '#comentarios-lista');
@@ -2967,7 +2968,9 @@ function iniciarComentarios(id) {
     id: id || '', total: -1, aba: 'principais', abas: { principais: novaAbaComentarios(), recentes: novaAbaComentarios() },
     primeiras: [], fichas: new Map(), respostas: new Map(),
     lote: novoLoteComentarios(), busca: novaBuscaComentarios(),
+    minhas: new Map(), diag: novoDiagComentarios(),
   });
+  $('#comentarios-diag')?.remove(); // P25
   listaComentarios('principais').textContent = '';
   listaComentarios('recentes').textContent = '';
   $('#comentarios-resultados').textContent = '';
@@ -3010,10 +3013,120 @@ function atualizarBotaoComentarios() {
   $('#btn-comentarios').setAttribute('aria-label', numero ? `Comentários do vídeo: ${numero}` : 'Comentários do vídeo');
 }
 
+// ---------- P25: diagnóstico provisório da conta do YouTube (APK 36+). Sai no P26, que faz a tela de verdade. ----------
+// Uma linha no alto da lista: "Conta: sim · fichas: N de M"; os polegares mandam a ação ao app e o texto bruto da
+// resposta aparece com o botão Copiar (regra 6: o Heric testa só no celular).
+const APK_COMENTARIOS_CONTA = 36;
+
+function novoDiagComentarios() {
+  return { conta: '', contaDetalhe: '', podeComentar: false, vistos: 0, comFichas: 0, comResposta: 0, nome: '', contaPedida: false, ultima: '' };
+}
+
+const ROTULO_CONTA_DIAG = {
+  nao: 'não (sem login no app)', sim: 'sim', naoReconhecida: 'cookies sim, mas o YouTube não reconheceu',
+  recusada: 'recusada pelo YouTube', falhou: 'a lista com a conta falhou', naoConferida: 'não conferida',
+};
+
+function contarDiagComentarios(r) {
+  const D = COM.diag;
+  if (r.conta) {
+    D.conta = r.conta;
+    D.contaDetalhe = r.contaDetalhe || '';
+  }
+  if (r.podeComentar) D.podeComentar = true;
+  for (const c of (Array.isArray(r.comentarios) ? r.comentarios : [])) {
+    D.vistos++;
+    if (c.acoes) D.comFichas++;
+    if (c.podeResponder) D.comResposta++;
+  }
+  desenharDiagComentarios();
+}
+
+function desenharDiagComentarios() {
+  if (APK < APK_COMENTARIOS_CONTA) return;
+  const D = COM.diag;
+  let caixa = $('#comentarios-diag');
+  if (!caixa) {
+    caixa = document.createElement('div');
+    caixa.id = 'comentarios-diag';
+    caixa.style.cssText = 'margin:4px 12px 8px;padding:8px 10px;border-radius:8px;background:rgba(255,255,255,.08);font-size:12px;line-height:1.4;';
+    $('#comentarios-rolagem').prepend(caixa);
+  }
+  caixa.textContent = '';
+  const linha = document.createElement('div');
+  const conta = ROTULO_CONTA_DIAG[D.conta] || (D.conta || '…');
+  linha.textContent = `Diagnóstico provisório · Conta: ${conta}${D.nome ? ` (${D.nome})` : ''} · fichas: ${D.comFichas} de ${D.vistos}`
+    + ` · responder: ${D.comResposta} de ${D.vistos} · comentar: ${D.podeComentar ? 'sim' : 'não'}`;
+  caixa.append(linha);
+  if (D.contaDetalhe) {
+    const det = document.createElement('div');
+    det.style.opacity = '.7';
+    det.textContent = D.contaDetalhe;
+    caixa.append(det);
+  }
+  if (D.ultima) {
+    const pre = document.createElement('pre');
+    pre.style.cssText = 'white-space:pre-wrap;word-break:break-all;max-height:160px;overflow:auto;margin:6px 0;font-size:11px;';
+    pre.textContent = D.ultima;
+    const botao = document.createElement('button');
+    botao.type = 'button';
+    botao.className = 'comentarios-busca-aviso-botao';
+    botao.textContent = 'Copiar';
+    botao.addEventListener('click', () => copiar(D.ultima));
+    caixa.append(pre, botao);
+  }
+}
+
+/** Polegar tocado: curtir ↔ tirar a curtida, não curtir ↔ tirar, pelo estado que o app informou. */
+function curtirDiag(id, lado) {
+  const atual = COM.minhas.get(id) || '';
+  let tipo;
+  if (lado === 'curtir') tipo = atual === 'curti' ? 'tirarCurtida' : 'curtir';
+  else tipo = atual === 'naoCurti' ? 'tirarNaoCurtir' : 'naoCurtir';
+  COM.diag.ultima = `Enviando "${tipo}" ao app…`;
+  desenharDiagComentarios();
+  mandarAoApp({ acao: 'comentarioCurtir', video: COM.id, comentario: id, tipo });
+}
+
+/** Polegar azul = a conta já curtiu / não curtiu (estado lido do YouTube ou da última ação). */
+function pintarPolegaresDiag(li) {
+  const p = li.ldPolegares;
+  if (!p) return;
+  const minha = COM.minhas.get(li.dataset.id) || '';
+  p.curtir.style.color = minha === 'curti' ? '#3ea6ff' : '';
+  p.naoCurtir.style.color = minha === 'naoCurti' ? '#3ea6ff' : '';
+}
+
+window.ldComentarioAcao = (json) => {
+  let r;
+  try { r = typeof json === 'string' ? JSON.parse(json) : json; } catch { return; }
+  if (!r || r.video !== COM.id) return;
+  if (r.estado === 'ok' && r.comentario) {
+    COM.minhas.set(r.comentario, r.minhaCurtida || '');
+    for (const li of document.querySelectorAll('#tela-comentarios li.comentario')) {
+      if (li.dataset.id === r.comentario) pintarPolegaresDiag(li);
+    }
+  }
+  COM.diag.ultima = JSON.stringify(r, null, 1);
+  desenharDiagComentarios();
+};
+
+window.ldComentariosConta = (json) => {
+  let r;
+  try { r = typeof json === 'string' ? JSON.parse(json) : json; } catch { return; }
+  if (!r) return;
+  const D = COM.diag;
+  if (r.estado === 'ok') D.nome = [r.nome, r.arroba].filter(Boolean).join(' ');
+  else if (r.logado) D.nome = `menu da conta: ${r.estado}${r.detalhe ? ` — ${r.detalhe}` : ''}`;
+  desenharDiagComentarios();
+};
+// ---------- fim do diagnóstico do P25 ----------
+
 window.ldComentarios = (json) => {
   let r;
   try { r = typeof json === 'string' ? JSON.parse(json) : json; } catch { return; }
   if (!r || r.id !== COM.id) return; // resposta de um vídeo anterior
+  if (APK >= APK_COMENTARIOS_CONTA) contarDiagComentarios(r); // P25: diagnóstico provisório
   const pagina = r.pagina || '';
   const resp = COM.respostas.get(pagina);
   if (resp) { receberRespostas(resp, pagina, r); return; }
@@ -3125,6 +3238,13 @@ function elementoComentario(c, comRespostas) {
   const naoCurtir = document.createElement('span');
   naoCurtir.className = 'comentario-acao';
   naoCurtir.append(iconeComentario('curtir', 'comentario-ico-baixo'));
+  if (APK >= APK_COMENTARIOS_CONTA && c.id) { // P25: diagnóstico provisório (sai no P26)
+    li.ldPolegares = { curtir, naoCurtir };
+    if (c.minhaCurtida && !COM.minhas.has(c.id)) COM.minhas.set(c.id, c.minhaCurtida);
+    pintarPolegaresDiag(li);
+    curtir.addEventListener('click', () => curtirDiag(c.id, 'curtir'));
+    naoCurtir.addEventListener('click', () => curtirDiag(c.id, 'naoCurtir'));
+  }
   const responder = document.createElement('span');
   responder.className = 'comentario-acao';
   responder.append(iconeComentario('responder'));
@@ -3699,6 +3819,10 @@ function abrirComentarios() {
   if (COM.tocava) S.player.pausar();
   $('#comentarios-escrever').href = `https://www.youtube.com/watch?v=${COM.id}`;
   $('#tela-comentarios').hidden = false;
+  if (APK >= APK_COMENTARIOS_CONTA) { // P25: diagnóstico provisório
+    desenharDiagComentarios();
+    if (!COM.diag.contaPedida) { COM.diag.contaPedida = true; mandarAoApp({ acao: 'comentariosConta' }); }
+  }
   // A primeira página falhou ou não chegou: pede de novo ao abrir.
   pedirPrimeiraSeFalta(COM.aba);
   medirTextosComentarios(listaComentarios(COM.aba));

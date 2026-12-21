@@ -1,6 +1,8 @@
 package io.github.hcostamcsys.legendadupla.voz;
 
+import com.grack.nanojson.JsonBuilder;
 import com.grack.nanojson.JsonObject;
+import com.grack.nanojson.JsonParser;
 import com.grack.nanojson.JsonWriter;
 
 import org.schabi.newpipe.extractor.ListExtractor.InfoItemsPage;
@@ -9,6 +11,7 @@ import org.schabi.newpipe.extractor.Page;
 import org.schabi.newpipe.extractor.ServiceList;
 import org.schabi.newpipe.extractor.comments.CommentsInfo;
 import org.schabi.newpipe.extractor.comments.CommentsInfoItem;
+import org.schabi.newpipe.extractor.downloader.Response;
 import org.schabi.newpipe.extractor.exceptions.ContentNotAvailableException;
 import org.schabi.newpipe.extractor.exceptions.ReCaptchaException;
 import org.schabi.newpipe.extractor.localization.ContentCountry;
@@ -23,7 +26,10 @@ import java.net.SocketTimeoutException;
 import java.net.UnknownHostException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -65,6 +71,140 @@ public final class Comentarios {
      */
     public static String buscar(String videoId, String pagina) {
         return buscar(videoId, pagina, "principais");
+    }
+
+    /**
+     * P25: o mesmo, com a conta do YouTube (cookie do youtube.com; null ou sem SAPISID = sem conta, como antes).
+     * Com conta, os pedidos "next" vão com ela (gancho do BaixadorHttp nesta thread), cada comentário ganha
+     * minhaCurtida/acoes/podeResponder e as fichas ficam guardadas no app (ComentariosConta). Campos a mais na
+     * resposta: conta ("nao" sem conta; "sim" o YouTube reconheceu; "naoReconhecida" tratou como visitante;
+     * "recusada" respondeu 401/403; "falhou" a lista com a conta falhou e veio sem ela; "naoConferida" nenhuma resposta
+     * disse), contaDetalhe, podeComentar.
+     * A lista nunca depende da conta: recusa ou falha com ela = o mesmo pedido de novo sem ela.
+     */
+    public static String buscar(String videoId, String pagina, String ordem, String cookie) {
+        String id = videoId == null ? "" : videoId.trim();
+        if (!ComentariosConta.temConta(cookie)) {
+            return comCampos(buscar(id, pagina, ordem), ",\"conta\":\"nao\",\"contaDetalhe\":\"\",\"podeComentar\":false");
+        }
+        ContaDaBusca conta = new ContaDaBusca(cookie);
+        String r;
+        BaixadorHttp.CONTA.set(conta);
+        try {
+            r = buscar(id, pagina, ordem);
+        } finally {
+            BaixadorHttp.CONTA.remove();
+        }
+        conta.lerNovos();
+        String estado = estadoDe(r);
+        String situacao = conta.situacao();
+        String detalhe = conta.recusa;
+        if (!"ok".equals(estado) && !"semInternet".equals(estado) && !"desativados".equals(estado)
+                && !"aoVivo".equals(estado) && !"indisponivel".equals(estado)) {
+            // Falhou com a conta (o YouTube pode mandar algo que o leitor não conhece): de novo, sem ela.
+            String sem = buscar(id, pagina, ordem);
+            if ("ok".equals(estadoDe(sem))) {
+                situacao = "falhou";
+                detalhe = "com a conta: " + estado + " " + detalheDe(r);
+                r = sem;
+            }
+        }
+        if (id.matches("[A-Za-z0-9_-]{11}")) ComentariosConta.guardar(id, conta.fichas, conta.fichaNovo);
+        boolean podeComentar = !ComentariosConta.fichaNovoDe(id).isEmpty();
+        return comCampos(r, ",\"conta\":" + ComentariosTexto.aspas(situacao) + ",\"contaDetalhe\":"
+                + ComentariosTexto.aspas(detalhe) + ",\"podeComentar\":" + podeComentar);
+    }
+
+    /** P25: põe campos no fim do objeto JSON (extra começa por vírgula). */
+    private static String comCampos(String json, String extra) {
+        int fim = json.lastIndexOf('}');
+        return fim < 0 ? json : json.substring(0, fim) + extra + json.substring(fim);
+    }
+
+    private static String estadoDe(String json) {
+        try {
+            return JsonParser.object().from(json).getString("estado", "erro");
+        } catch (Exception e) {
+            return "erro";
+        }
+    }
+
+    private static String detalheDe(String json) {
+        try {
+            return JsonParser.object().from(json).getString("detalhe", "");
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
+    /**
+     * P25: conta de uma busca de comentários (gancho do BaixadorHttp na thread dos comentários). Guarda os corpos
+     * das respostas que vieram com a conta para ler as fichas; 401/403 = recusada (os pedidos seguintes vão sem ela).
+     */
+    private static final class ContaDaBusca implements BaixadorHttp.Conta {
+        final String cookie;
+        final List<String> corpos = new ArrayList<>();
+        int lidos = 0;
+        final Map<String, ComentariosConta.Fichas> fichas = new HashMap<>();
+        String fichaNovo = "";
+        boolean recusada;
+        String recusa = "";
+        /** null = nenhuma resposta disse; true/false = o YouTube reconheceu / não reconheceu a conta. */
+        Boolean reconhecida;
+
+        ContaDaBusca(String cookie) {
+            this.cookie = cookie;
+        }
+
+        @Override
+        public Map<String, String> cabecalhos(String url) {
+            if (recusada || url == null || !url.startsWith(YoutubeParsingHelper.YOUTUBEI_V1_URL)) return null;
+            return ComentariosConta.cabecalhos(cookie, System.currentTimeMillis() / 1000L);
+        }
+
+        @Override
+        public boolean recebeu(String url, int codigo, String corpo) {
+            if (codigo == 401 || codigo == 403) {
+                recusada = true;
+                recusa = "HTTP " + codigo + ": " + trecho(corpo, 300);
+                return true;
+            }
+            if (codigo == 200 && corpo != null) corpos.add(corpo);
+            return false;
+        }
+
+        /** Lê as fichas das respostas que chegaram desde a última leitura. */
+        void lerNovos() {
+            while (lidos < corpos.size()) {
+                String corpo = corpos.get(lidos);
+                corpos.set(lidos, null); // libera a memória (cada resposta tem ~300 KB)
+                lidos++;
+                try {
+                    JsonObject j = JsonParser.object().from(corpo);
+                    Boolean rec = ComentariosConta.reconhecida(j);
+                    if (rec != null && reconhecida == null) reconhecida = rec;
+                    if (rec != null && !rec) reconhecida = false;
+                    ComentariosConta.lerFichas(j, fichas);
+                    String novo = ComentariosConta.fichaComentarioNovo(j);
+                    if (!novo.isEmpty()) fichaNovo = novo;
+                } catch (Exception e) {
+                    // resposta que não é JSON (o NewPipe já tratou o erro): sem fichas
+                }
+            }
+        }
+
+        String situacao() {
+            if (recusada) return "recusada";
+            if (Boolean.TRUE.equals(reconhecida)) return "sim";
+            if (Boolean.FALSE.equals(reconhecida)) return "naoReconhecida";
+            return "naoConferida"; // nenhuma resposta disse (falha de rede, por exemplo)
+        }
+    }
+
+    private static String trecho(String s, int max) {
+        if (s == null) return "";
+        String t = s.replaceAll("\\s+", " ").trim();
+        return t.length() > max ? t.substring(0, max) + "…" : t;
     }
 
     /**
@@ -309,6 +449,215 @@ public final class Comentarios {
             it.dono = c.isChannelOwner();
             r.add(it);
         }
+        // P25: com a conta (só na thread de uma busca com ela), as fichas lidas das mesmas respostas.
+        BaixadorHttp.Conta g = BaixadorHttp.CONTA.get();
+        if (g instanceof ContaDaBusca) {
+            ContaDaBusca conta = (ContaDaBusca) g;
+            conta.lerNovos();
+            for (ComentariosTexto.Item it : r) {
+                ComentariosConta.Fichas f = conta.fichas.get(it.id);
+                if (f == null) continue;
+                it.minhaCurtida = f.minhaCurtida;
+                it.acoes = f.podeCurtir();
+                it.podeResponder = !f.responder.isEmpty();
+            }
+        }
         return r;
+    }
+
+    // ------------------------------------------------------------------ P25: ações com a conta
+
+    /** Resultado de um pedido de ação: código HTTP, corpo e o JSON lido (null se não é JSON). */
+    private static final class Resultado {
+        int codigo;
+        String corpo = "";
+        JsonObject json;
+    }
+
+    /**
+     * Pedido POST ao youtubei/v1 com a conta (cliente web do NewPipe, os cabeçalhos do NewPipe por cima dos quais vão
+     * os da conta). repetirSe5xx: falha passageira ou 5xx = mais 1 tentativa (lição 4); as ações que publicam só
+     * repetem quando a conexão nem abriu, para não publicar duas vezes.
+     */
+    private static Resultado postar(String endpoint, JsonBuilder<JsonObject> corpo, String cookie, boolean repetirSe5xx)
+            throws Exception {
+        byte[] bytes = JsonWriter.string(corpo.done()).getBytes(StandardCharsets.UTF_8);
+        for (int tentativa = 0; ; tentativa++) {
+            try {
+                Map<String, List<String>> cab = new HashMap<>(YoutubeParsingHelper.getYouTubeHeaders());
+                for (Map.Entry<String, String> e : ComentariosConta.cabecalhos(cookie, System.currentTimeMillis() / 1000L).entrySet()) {
+                    cab.put(e.getKey(), Collections.singletonList(e.getValue()));
+                }
+                Response resp = NewPipe.getDownloader().postWithContentTypeJson(
+                        YoutubeParsingHelper.YOUTUBEI_V1_URL + endpoint + "?" + YoutubeParsingHelper.DISABLE_PRETTY_PRINT_PARAMETER,
+                        cab, bytes, NewPipe.getPreferredLocalization());
+                Resultado r = new Resultado();
+                r.codigo = resp.responseCode();
+                r.corpo = resp.responseBody() == null ? "" : resp.responseBody();
+                if (r.codigo >= 500 && repetirSe5xx && tentativa == 0) continue;
+                try {
+                    r.json = JsonParser.object().from(r.corpo);
+                } catch (Exception e) {
+                    r.json = null;
+                }
+                return r;
+            } catch (Exception e) {
+                boolean naoSaiu = e instanceof UnknownHostException || e instanceof ConnectException
+                        || e instanceof NoRouteToHostException;
+                if (tentativa == 0 && (repetirSe5xx ? !(e instanceof ReCaptchaException) : naoSaiu)) continue;
+                throw e;
+            }
+        }
+    }
+
+    private static JsonBuilder<JsonObject> corpoBase() throws Exception {
+        return YoutubeParsingHelper.prepareDesktopJsonBuilder(NewPipe.getPreferredLocalization(),
+                NewPipe.getPreferredContentCountry());
+    }
+
+    /** Estado de uma resposta do YouTube a uma ação: ok, recusado ou erro (com o detalhe). */
+    private static String[] avaliar(Resultado r) {
+        if (r.codigo == 401 || r.codigo == 403) {
+            return new String[]{"recusado", "HTTP " + r.codigo + ": " + (r.json != null ? ComentariosConta.erroYoutube(r.json) : trecho(r.corpo, 200))};
+        }
+        if (r.codigo == 429) return new String[]{"recusado", "HTTP 429 (o YouTube pediu verificação)"};
+        if (r.codigo != 200 || r.json == null) {
+            return new String[]{"erro", "HTTP " + r.codigo + (r.json != null ? ": " + ComentariosConta.erroYoutube(r.json) : "")};
+        }
+        String erro = ComentariosConta.erroYoutube(r.json);
+        if (!erro.isEmpty()) return new String[]{"recusado", erro};
+        String status = ComentariosConta.status(r.json);
+        if (status.isEmpty() || "STATUS_SUCCEEDED".equals(status)) {
+            return new String[]{"ok", status.isEmpty() ? "a resposta não trouxe status" : status};
+        }
+        return new String[]{"recusado", status};
+    }
+
+    private static String estadoDaFalha(Throwable e) {
+        if (e instanceof ReCaptchaException) return "recusado";
+        return semInternet(e) ? "semInternet" : "erro";
+    }
+
+    /**
+     * P25: curtir / tirar a curtida / não curtir / tirar o "não curti" de um comentário com a conta.
+     * tipo: "curtir", "tirarCurtida", "naoCurtir" ou "tirarNaoCurtir". Sem conta: semConta, sem chamar o YouTube.
+     */
+    public static String curtir(String video, String comentario, String tipo, String cookie) {
+        final String acao = "comentarioCurtir";
+        String v = video == null ? "" : video;
+        String c = comentario == null ? "" : comentario;
+        if (!ComentariosConta.temConta(cookie)) {
+            return ComentariosConta.respostaAcao(acao, v, c, tipo, "semConta", "", null, "", "");
+        }
+        ComentariosConta.Fichas f = ComentariosConta.fichasDe(v, c);
+        String ficha = f == null ? "" : f.ficha(tipo);
+        if (ficha.isEmpty()) {
+            return ComentariosConta.respostaAcao(acao, v, c, tipo, "semFicha", f == null ? "" : f.minhaCurtida, null,
+                    f == null ? "comentário sem fichas (lido sem a conta?)" : "o YouTube não mandou a ficha de " + tipo, "");
+        }
+        try {
+            Resultado r = postar("comment/perform_comment_action", corpoBase().array("actions").value(ficha).end(), cookie, true);
+            String[] av = avaliar(r);
+            String minha = f.minhaCurtida;
+            if ("ok".equals(av[0])) {
+                minha = ComentariosConta.curtidaDepois(tipo);
+                ComentariosConta.mudouCurtida(v, c, minha);
+            }
+            return ComentariosConta.respostaAcao(acao, v, c, tipo, av[0], minha, null, av[1], r.corpo);
+        } catch (Throwable e) {
+            return ComentariosConta.respostaAcao(acao, v, c, tipo, estadoDaFalha(e), f.minhaCurtida, null, detalheErro(e), "");
+        }
+    }
+
+    /** P25: responder a um comentário com a conta. comentarioNovo = a resposta criada (formato dos comentários, paiId = c). */
+    public static String responder(String video, String comentario, String texto, String cookie) {
+        final String acao = "comentarioResponder";
+        String v = video == null ? "" : video;
+        String c = comentario == null ? "" : comentario;
+        String t = texto == null ? "" : texto.trim();
+        if (!ComentariosConta.temConta(cookie)) return ComentariosConta.respostaAcao(acao, v, c, "", "semConta", "", null, "", "");
+        if (t.isEmpty()) return ComentariosConta.respostaAcao(acao, v, c, "", "erro", "", null, "texto vazio", "");
+        ComentariosConta.Fichas f = ComentariosConta.fichasDe(v, c);
+        if (f == null || f.responder.isEmpty()) {
+            return ComentariosConta.respostaAcao(acao, v, c, "", "semFicha", "", null,
+                    f == null ? "comentário sem fichas (lido sem a conta?)" : "o YouTube não mandou a ficha de resposta", "");
+        }
+        try {
+            Resultado r = postar("comment/create_comment_reply",
+                    corpoBase().value("createReplyParams", f.responder).value("commentText", t), cookie, false);
+            return criado(acao, v, c, t, r, c);
+        } catch (Throwable e) {
+            return ComentariosConta.respostaAcao(acao, v, c, "", estadoDaFalha(e), "", null, detalheErro(e)
+                    + (e instanceof SocketTimeoutException ? " (pode ter sido publicado: confira antes de tentar de novo)" : ""), "");
+        }
+    }
+
+    /** P25: comentário novo no vídeo com a conta (ficha do cabeçalho da primeira página lida com a conta). */
+    public static String comentar(String video, String texto, String cookie) {
+        final String acao = "comentarioNovo";
+        String v = video == null ? "" : video;
+        String t = texto == null ? "" : texto.trim();
+        if (!ComentariosConta.temConta(cookie)) return ComentariosConta.respostaAcao(acao, v, "", "", "semConta", "", null, "", "");
+        if (t.isEmpty()) return ComentariosConta.respostaAcao(acao, v, "", "", "erro", "", null, "texto vazio", "");
+        String ficha = ComentariosConta.fichaNovoDe(v);
+        if (ficha.isEmpty()) {
+            return ComentariosConta.respostaAcao(acao, v, "", "", "semFicha", "", null,
+                    "sem a ficha de comentário novo (primeira página lida sem a conta?)", "");
+        }
+        try {
+            Resultado r = postar("comment/create_comment",
+                    corpoBase().value("createCommentParams", ficha).value("commentText", t), cookie, false);
+            return criado(acao, v, "", t, r, "");
+        } catch (Throwable e) {
+            return ComentariosConta.respostaAcao(acao, v, "", "", estadoDaFalha(e), "", null, detalheErro(e)
+                    + (e instanceof SocketTimeoutException ? " (pode ter sido publicado: confira antes de tentar de novo)" : ""), "");
+        }
+    }
+
+    /** Resposta de comentário / resposta criados: lê o item criado e guarda as fichas dele (curtir o próprio). */
+    private static String criado(String acao, String v, String c, String texto, Resultado r, String pai) {
+        String[] av = avaliar(r);
+        String novo = null;
+        if ("ok".equals(av[0])) {
+            ComentariosTexto.Item it = ComentariosConta.lerCriado(r.json);
+            if (it == null) {
+                // Publicado, mas o formato da resposta é outro: devolve o texto, sem id (a página mostra igual).
+                it = new ComentariosTexto.Item();
+                it.texto = texto;
+                it.curtidas = 0;
+                it.respostas = 0;
+                av[1] = av[1] + "; comentário criado não lido da resposta";
+            }
+            it.paiId = pai;
+            it.em = System.currentTimeMillis();
+            Map<String, ComentariosConta.Fichas> fichas = new HashMap<>();
+            ComentariosConta.lerFichas(r.json, fichas);
+            ComentariosConta.Fichas f = fichas.get(it.id);
+            if (f != null) {
+                it.acoes = f.podeCurtir();
+                it.podeResponder = !f.responder.isEmpty();
+            }
+            ComentariosConta.guardar(v, fichas, "");
+            novo = it.json();
+        }
+        return ComentariosConta.respostaAcao(acao, v, c, "", av[0], "", novo, av[1], r.corpo);
+    }
+
+    /** P25: a conta (logado, nome, @ e foto do canal) pelo account/account_menu. Sem conta: logado false, sem pedido. */
+    public static String conta(String cookie) {
+        if (!ComentariosConta.temConta(cookie)) return ComentariosConta.respostaConta(false, "semConta", "", "", "", "");
+        try {
+            Resultado r = postar("account/account_menu", corpoBase(), cookie, true);
+            String[] av = avaliar(r);
+            if (!"ok".equals(av[0])) return ComentariosConta.respostaConta(true, av[0], "", "", "", av[1]);
+            String[] dados = ComentariosConta.contaDoMenu(r.json);
+            Boolean rec = ComentariosConta.reconhecida(r.json);
+            if (Boolean.FALSE.equals(rec) || dados[0].isEmpty()) {
+                return ComentariosConta.respostaConta(true, "naoReconhecida", "", "", "", trecho(r.corpo, 300));
+            }
+            return ComentariosConta.respostaConta(true, "ok", dados[0], dados[1], dados[2], "");
+        } catch (Throwable e) {
+            return ComentariosConta.respostaConta(true, estadoDaFalha(e), "", "", "", detalheErro(e));
+        }
     }
 }

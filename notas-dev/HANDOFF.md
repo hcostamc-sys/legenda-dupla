@@ -34,4 +34,4 @@ P25 em andamento (Opus 5.5). P23 e P27 marcados como concluídos.
 8. Conferir critérios e lições 3, 4, 6, 7; MAPA, INDICE (P25 = APK 36; P28 37, P29 38, P30 39), commit e push.
 
 ## Feito
-- (nada ainda)
+- Passos 1–6 escritos (Java + página + testes). Falta: rodar os testes Java e compilar no Actions (branch voz-p25), depois MAPA/INDICE e levar à main.

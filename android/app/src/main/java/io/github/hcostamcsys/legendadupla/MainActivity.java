@@ -146,7 +146,7 @@ public class MainActivity extends Activity {
 
     private static final String ORIGEM_APP = "https://hcostamc-sys.github.io";
     private static final String PAGINA = ORIGEM_APP + "/legenda-dupla/";
-    private static final int VERSAO_APK = 35; // a página usa para saber o que o app sabe fazer
+    private static final int VERSAO_APK = 36; // a página usa para saber o que o app sabe fazer
     private static final int PEDIDO_NOTIFICACAO = 7;
     private static final String INICIO_YOUTUBE = "https://m.youtube.com/";
 
@@ -623,6 +623,12 @@ public class MainActivity extends Activity {
         String m = CookieManager.getInstance().getCookie("https://m.youtube.com");
         if (m != null) c = c + "; " + m;
         return c.contains("LOGIN_INFO=");
+    }
+
+    /** P25: cookie do youtube.com para os comentários com a conta (null sem a conta conectada). */
+    private String cookieDaConta() {
+        if (!conectadoAoYoutube()) return null;
+        return CookieManager.getInstance().getCookie("https://www.youtube.com");
     }
 
     private void atualizarBotaoEntrar() {
@@ -1440,10 +1446,41 @@ public class MainActivity extends Activity {
                 final String id = o.optString("id", "");
                 final String pagina = o.optString("pagina", "");
                 final String ordem = o.optString("ordem", "principais");
+                // P25 (APK 36): com a conta do botão Entrar, a lista vem com a curtida da conta e as fichas das ações.
+                final String cookie = cookieDaConta();
                 comentariosExec.execute(() -> {
                     ObterAudio.iniciar(Locale.getDefault().getCountry());
-                    final String json = Comentarios.buscar(id, pagina, ordem);
+                    final String json = Comentarios.buscar(id, pagina, ordem, cookie);
                     runOnUiThread(() -> chamarPagina("ldComentarios", json));
+                });
+                return;
+            }
+            if ("comentarioCurtir".equals(acao) || "comentarioResponder".equals(acao) || "comentarioNovo".equals(acao)) {
+                // P25 (APK 36): ações com a conta → window.ldComentarioAcao(json) (ComentariosConta.respostaAcao).
+                // {acao:'comentarioCurtir', video, comentario, tipo:'curtir'|'tirarCurtida'|'naoCurtir'|'tirarNaoCurtir'}
+                // {acao:'comentarioResponder', video, comentario, texto} · {acao:'comentarioNovo', video, texto}
+                final String cookie = cookieDaConta();
+                final String video = o.optString("video", "");
+                final String comentario = o.optString("comentario", "");
+                final String tipo = o.optString("tipo", "");
+                final String texto = o.optString("texto", "");
+                comentariosExec.execute(() -> {
+                    ObterAudio.iniciar(Locale.getDefault().getCountry());
+                    final String json;
+                    if ("comentarioCurtir".equals(acao)) json = Comentarios.curtir(video, comentario, tipo, cookie);
+                    else if ("comentarioResponder".equals(acao)) json = Comentarios.responder(video, comentario, texto, cookie);
+                    else json = Comentarios.comentar(video, texto, cookie);
+                    runOnUiThread(() -> chamarPagina("ldComentarioAcao", json));
+                });
+                return;
+            }
+            if ("comentariosConta".equals(acao)) {
+                // P25 (APK 36): {acao:'comentariosConta'} → window.ldComentariosConta({logado, estado, nome, arroba, foto, detalhe}).
+                final String cookie = cookieDaConta();
+                comentariosExec.execute(() -> {
+                    ObterAudio.iniciar(Locale.getDefault().getCountry());
+                    final String json = Comentarios.conta(cookie);
+                    runOnUiThread(() -> chamarPagina("ldComentariosConta", json));
                 });
                 return;
             }

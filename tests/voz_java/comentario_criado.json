@@ -1,0 +1,102 @@
+{
+ "responseContext": {
+  "mainAppWebResponseContext": {
+   "loggedOut": false
+  }
+ },
+ "actions": [
+  {
+   "createCommentReplyAction": {
+    "contents": {
+     "commentViewModel": {
+      "commentViewModel": {
+       "commentKey": "K_N",
+       "toolbarStateKey": "E_N",
+       "toolbarSurfaceKey": "S_N",
+       "commentId": "NOVO_1.xyz"
+      }
+     }
+    }
+   }
+  }
+ ],
+ "actionResult": {
+  "status": "STATUS_SUCCEEDED"
+ },
+ "frameworkUpdates": {
+  "entityBatchUpdate": {
+   "mutations": [
+    {
+     "entityKey": "K_N",
+     "payload": {
+      "commentEntityPayload": {
+       "key": "K_N",
+       "properties": {
+        "commentId": "NOVO_1.xyz",
+        "content": {
+         "content": "Minha resposta"
+        },
+        "publishedTime": "0 seconds ago",
+        "replyLevel": 1
+       },
+       "author": {
+        "channelId": "UCx",
+        "displayName": "@heric",
+        "isVerified": false,
+        "isCurrentUser": true,
+        "isCreator": false
+       }
+      }
+     }
+    },
+    {
+     "entityKey": "E_N",
+     "payload": {
+      "engagementToolbarStateEntityPayload": {
+       "key": "E_N",
+       "likeState": "TOOLBAR_LIKE_STATE_INDIFFERENT"
+      }
+     }
+    },
+    {
+     "entityKey": "S_N",
+     "payload": {
+      "engagementToolbarSurfaceEntityPayload": {
+       "key": "S_N",
+       "likeCommand": {
+        "innertubeCommand": {
+         "clickTrackingParams": "x",
+         "commandMetadata": {
+          "webCommandMetadata": {
+           "sendPost": true,
+           "apiUrl": "/youtubei/v1/comment/perform_comment_action"
+          }
+         },
+         "performCommentActionEndpoint": {
+          "action": "N_CURTIR",
+          "clientActions": []
+         }
+        }
+       },
+       "unlikeCommand": {
+        "innertubeCommand": {
+         "clickTrackingParams": "x",
+         "commandMetadata": {
+          "webCommandMetadata": {
+           "sendPost": true,
+           "apiUrl": "/youtubei/v1/comment/perform_comment_action"
+          }
+         },
+         "performCommentActionEndpoint": {
+          "action": "N_TIRAR",
+          "clientActions": []
+         }
+        }
+       }
+      }
+     }
+    }
+   ]
+  }
+ }
+}

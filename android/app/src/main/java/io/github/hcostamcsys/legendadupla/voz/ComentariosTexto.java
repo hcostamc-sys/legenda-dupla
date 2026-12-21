@@ -99,6 +99,12 @@ public final class ComentariosTexto {
         public boolean verificado;
         /** Comentário do dono do canal. */
         public boolean dono;
+        /** P25: curtida da conta neste comentário: "curti", "naoCurti" ou "" (sem conta ou sem curtida). */
+        public String minhaCurtida = "";
+        /** P25: o app tem as fichas para curtir / tirar a curtida deste comentário com a conta. */
+        public boolean acoes;
+        /** P25: o app tem a ficha para responder a este comentário com a conta. */
+        public boolean podeResponder;
 
         public String json() {
             return "{\"id\":" + aspas(id) + ",\"paiId\":" + aspas(paiId) + ",\"autor\":" + aspas(autor) + ",\"texto\":" + aspas(texto)
@@ -106,7 +112,8 @@ public final class ComentariosTexto {
                     + ",\"data\":" + aspas(data) + ",\"em\":" + em
                     + ",\"respostas\":" + respostas + ",\"respostasPagina\":" + aspas(respostasPagina)
                     + ",\"fixado\":" + fixado + ",\"coracao\":" + coracao
-                    + ",\"verificado\":" + verificado + ",\"dono\":" + dono + "}";
+                    + ",\"verificado\":" + verificado + ",\"dono\":" + dono
+                    + ",\"minhaCurtida\":" + aspas(minhaCurtida) + ",\"acoes\":" + acoes + ",\"podeResponder\":" + podeResponder + "}";
         }
     }
 
