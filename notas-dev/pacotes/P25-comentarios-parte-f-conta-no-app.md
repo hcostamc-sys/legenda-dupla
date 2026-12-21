@@ -1,5 +1,5 @@
 # P25 — Comentários — parte F, app: curtir, não curtir e responder com a conta do YouTube (APK)
-Status: testar
+Status: concluído
 Modelo: Opus extra alto (investigar: o caminho com a conta ainda não foi provado)
 Depende de: P21
 
@@ -70,4 +70,4 @@ Regra 9 do CLAUDE.md (mexe em android/: APK novo).
 - Sem conta: `estado: semConta`, sem chamar o YouTube.
 - 2º teste (21/12): as quatro ações com `estado: ok` e `STATUS_SUCCEEDED` no mesmo comentário: curtir (`FEEDBACK_LIKE`), tirar curtida (`FEEDBACK_UNLIKE`), não curtir (`FEEDBACK_DISLIKE`), tirar não curtir (sem `feedback`, só o status).
 - Responder não tinha botão neste pacote (é do P26): `comentarioResponder` e `comentarioNovo` só serão provados no P26; se falharem lá, o `bruto` mostra a recusa.
-- Falta confirmar: a curtida aparece no app oficial; números "fichas" e "responder" da linha do diagnóstico.
+- 3º teste (21/12): curtir e tirar de novo, ok. Heric deu o teste por encerrado; P25 concluído.
