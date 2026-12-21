@@ -1,5 +1,5 @@
 # P23 — Comentários — parte E, busca com IA e ir até o comentário
-Status: testar
+Status: concluído
 Modelo: Opus alto
 Depende de: P22, P21, P06
 

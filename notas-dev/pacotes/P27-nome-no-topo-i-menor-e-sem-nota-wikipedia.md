@@ -1,5 +1,5 @@
 # P27 — Nome do app sempre ao lado do ícone, "i" menor e vídeo sem a nota da Wikipédia (APK)
-Status: testar
+Status: concluído
 Modelo: Sonnet alto
 Depende de: nada
 
