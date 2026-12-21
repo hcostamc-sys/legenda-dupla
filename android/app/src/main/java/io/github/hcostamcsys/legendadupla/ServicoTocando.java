@@ -47,6 +47,8 @@ public class ServicoTocando extends Service {
     public static volatile Ouvinte ouvinte;
     /** Linhas do diagnóstico do segundo plano (para a página mostrar; tirar quando o P29 não precisar). */
     public static volatile Ouvinte ouvinteDiag;
+    /** O serviço parou (pausado por 10 min, notificação apagada, vídeo fechado): a WebView pode se esconder. */
+    public static volatile Runnable aoEncerrar;
     /** O serviço está em primeiro plano agora. */
     private static volatile boolean rodando = false;
 
@@ -170,6 +172,8 @@ public class ServicoTocando extends Service {
             sessao = null;
         }
         rodando = false;
+        Runnable fim = aoEncerrar;
+        if (fim != null) fim.run();
         try { stopForeground(STOP_FOREGROUND_REMOVE); } catch (Exception e) { /* nada */ }
         if (startId < 0) stopSelf();
         else stopSelf(startId); // um "tocando" que chegou depois (outro vídeo) não é cancelado

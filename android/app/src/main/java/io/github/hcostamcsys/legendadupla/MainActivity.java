@@ -146,11 +146,11 @@ public class MainActivity extends Activity {
 
     private static final String ORIGEM_APP = "https://hcostamc-sys.github.io";
     private static final String PAGINA = ORIGEM_APP + "/legenda-dupla/";
-    private static final int VERSAO_APK = 37; // a página usa para saber o que o app sabe fazer
+    private static final int VERSAO_APK = 38; // a página usa para saber o que o app sabe fazer
     private static final int PEDIDO_NOTIFICACAO = 7;
     private static final String INICIO_YOUTUBE = "https://m.youtube.com/";
 
-    private WebView web;
+    private WebViewTocando web;
     private FrameLayout raiz;
     private LinearLayout painelYt;
     private WebView ytWeb;
@@ -221,7 +221,7 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle salvo) {
         super.onCreate(salvo);
         WebView.setWebContentsDebuggingEnabled(true); // permite inspecionar pelo chrome://inspect do notebook
-        web = new WebView(this);
+        web = new WebViewTocando(this);
         raiz = new FrameLayout(this);
         raiz.setBackgroundColor(Color.parseColor("#111111"));
         raiz.addView(web, new FrameLayout.LayoutParams(
@@ -348,6 +348,7 @@ public class MainActivity extends Activity {
         // P28: comandos da notificação de mídia (tocar/pausar) e linhas do diagnóstico do segundo plano.
         ServicoTocando.ouvinte = comando -> runOnUiThread(() -> chamarPagina("ldMidia", comando));
         ServicoTocando.ouvinteDiag = linha -> runOnUiThread(() -> chamarPagina("ldDiagFundo", linha));
+        ServicoTocando.aoEncerrar = () -> runOnUiThread(() -> { if (web != null) web.manterVisivel(false); });
         // A WebView (processo separado) segue com a prioridade do app também fora da tela.
         try {
             web.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, false);
@@ -1257,6 +1258,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onStop() {
         diagFundo("app parado pelo Android (onStop)");
+        chamarPagina("ldAppFora", "true"); // P28: a WebView pode seguir "visível"; a página sabe por aqui
         super.onStop();
     }
 
@@ -1264,6 +1266,31 @@ public class MainActivity extends Activity {
     protected void onStart() {
         super.onStart();
         diagFundo("app de volta (onStart)");
+        chamarPagina("ldAppFora", "false");
+    }
+
+    /**
+     * P28 (APK 38): WebView que pode continuar "visível" para o navegador com o app fora da tela ou a tela apagada.
+     * Escondida, o Chromium pausa o vídeo da página (e o pausa de novo a cada "tocar"); o gancho não alcança isso.
+     * Liga com um vídeo aberto (estado "tocando"/"pausado"); desliga ao fechar o vídeo ou o serviço parar.
+     */
+    static class WebViewTocando extends WebView {
+        private boolean manter = false;
+        private int real = View.VISIBLE;
+
+        WebViewTocando(android.content.Context c) { super(c); }
+
+        @Override
+        protected void onWindowVisibilityChanged(int visibilidade) {
+            real = visibilidade;
+            super.onWindowVisibilityChanged(manter ? View.VISIBLE : visibilidade);
+        }
+
+        void manterVisivel(boolean m) {
+            if (m == manter) return;
+            manter = m;
+            if (real != View.VISIBLE) super.onWindowVisibilityChanged(manter ? View.VISIBLE : real);
+        }
     }
 
     /** P28: linha do diagnóstico do segundo plano, guardada pela página (tirar quando o P29 não precisar). */
@@ -1537,7 +1564,12 @@ public class MainActivity extends Activity {
                 // P28: {"acao":"midia","estado":"tocando"|"pausado"|"fechado","titulo":"..."}
                 final String estado = o.optString("estado");
                 final String titulo = o.optString("titulo");
-                runOnUiThread(() -> ServicoTocando.estado(this, estado, titulo));
+                runOnUiThread(() -> {
+                    // P28 (APK 38): com um vídeo aberto, a WebView segue "visível" fora da tela; senão o navegador
+                    // pausa o vídeo ao esconder o app (visto no diagnóstico do APK 37).
+                    web.manterVisivel(!"fechado".equals(estado));
+                    ServicoTocando.estado(this, estado, titulo);
+                });
                 return;
             }
             if ("historico".equals(acao)) {

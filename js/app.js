@@ -117,7 +117,7 @@ const S = {
   // P28: laço de 1 s com a página escondida (app fora da tela ou tela apagada) e o vídeo seguindo; `midia` = último
   // estado mandado à notificação; diagnóstico temporário (linhas, quando saiu e o tempo do vídeo ao sair).
   lacoFundo: 0,
-  fundo: { midia: '', diag: [], escondidoEm: 0, tocavaAoEsconder: false, tempoAoEsconder: 0 },
+  fundo: { midia: '', appFora: false, escondida: false, diag: [], escondidoEm: 0, tocavaAoEsconder: false, tempoAoEsconder: 0 },
   loop: { ligado: false, alvo: null }, // loop da fala atual
   // Dedo segurando a legenda: { alvo: índice da fala } repete até soltar (pedido do Heric, 29/11/2026).
   // null = não está segurando. Não mexe em S.loop.
@@ -860,7 +860,7 @@ let telaACaminho = null;
 function trocarTela(mudar, destino, naHora) {
   const doApp = trocaDoApp;
   trocaDoApp = false;
-  const animar = !naHora && !doApp && !REDUZIR_MOVIMENTO && !document.hidden
+  const animar = !naHora && !doApp && !REDUZIR_MOVIMENTO && !paginaEscondida()
     && typeof document.startViewTransition === 'function';
   if (!animar) {
     mudar();
@@ -2439,7 +2439,7 @@ function aoMudarEstado(st) {
   }
   if (st === 1) avisarMidiaTocando();
   else if (st === 2 || st === 0) avisarMidia('pausado');
-  if (document.hidden && st !== S.fundo.ultimoSt) fundoDiag(`player: estado ${st} em ${tempoDiag()}`);
+  if (paginaEscondida() && st !== S.fundo.ultimoSt) fundoDiag(`player: estado ${st} em ${tempoDiag()}`);
   S.fundo.ultimoSt = st;
   atualizarBotaoPlay();
   if (S.tocandoLogico !== antes) renderLegenda(false); // modo "só quando pausar"
@@ -2618,7 +2618,7 @@ function pedirInicio() {
 function atualizarCarregandoVideo() {
   const r = S.rede;
   const parado = !!r.travadoDesde && performance.now() - r.travadoDesde >= CARREGANDO_ATRASO_MS;
-  const mostrar = parado && !!S.player && !document.hidden && !$('#tela-assistir').hidden && !S.anuncio.ativo &&
+  const mostrar = parado && !!S.player && !paginaEscondida() && !$('#tela-assistir').hidden && !S.anuncio.ativo &&
     $('#aviso-rede').hidden && $('#video-preparando').hidden && $('#erro-player').hidden && $('#aviso-toque').hidden;
   const el = $('#video-carregando');
   if (el.hidden === mostrar) el.hidden = !mostrar;
@@ -2635,7 +2635,7 @@ function atualizarAvisoRede(forcar = false) {
   const andando = agora - r.andandoEm < 1500;
   const semInternet = !r.online && !andando;
   // App em segundo plano, ou acabou de voltar: nada de aviso (falso alarme ao sair do app e voltar).
-  if (document.hidden || agora < r.gracaAte) {
+  if (paginaEscondida() || agora < r.gracaAte) {
     if (!$('#aviso-rede').hidden) $('#aviso-rede').hidden = true;
     if (agora < r.gracaAte) {
       clearTimeout(timerGracaRede);
@@ -2793,7 +2793,7 @@ function aoMudarRede(online) {
   r.online = online;
   diag(`internet: ${online ? 'voltou' : 'caiu'}`);
   if (!online) {
-    if (!document.hidden) r.querTocar = r.querTocar || S.tocandoLogico;
+    if (!paginaEscondida()) r.querTocar = r.querTocar || S.tocandoLogico;
     atualizarAvisoRede(true);
     return;
   }
@@ -2839,7 +2839,7 @@ async function pedirTelaLigada() {
   // App Android: a própria janela fica acesa (o Wake Lock pode não existir na WebView).
   try { if (ANDROID) window.LDNativo?.postMessage(JSON.stringify({ acao: 'telaLigada', ligada: true })); } catch { /* nada */ }
   try {
-    if (!('wakeLock' in navigator) || S.telaLigada || document.visibilityState !== 'visible') return;
+    if (!('wakeLock' in navigator) || S.telaLigada || paginaEscondida()) return;
     S.telaLigada = await navigator.wakeLock.request('screen');
     S.telaLigada.addEventListener('release', () => { S.telaLigada = null; });
   } catch {
@@ -2862,6 +2862,41 @@ const APK_FUNDO = 37;
 function podeFundo() {
   return ANDROID && APK >= APK_FUNDO && !!window.LDNativo;
 }
+
+/**
+ * Página fora da vista. Com um vídeo aberto, o app 38+ mantém a WebView "visível" para o navegador não pausar o
+ * vídeo (o document.visibilityState fica 'visible'); por isso o app avisa à parte quando sai e volta (ldAppFora).
+ */
+function paginaEscondida() {
+  return document.visibilityState !== 'visible' || S.fundo.appFora;
+}
+
+/** Saiu ou voltou ao app. O aviso do navegador sempre vale; o do app (ldAppFora) só quando muda algo. */
+function aoMudarVisibilidade(doApp = false) {
+  const escondida = paginaEscondida();
+  if (doApp && escondida === S.fundo.escondida) return;
+  S.fundo.escondida = escondida;
+  if (escondida) {
+    soltarAceleracao(); // saiu do app segurando o dedo no vídeo: volta à velocidade normal
+    // P28: no app 37+ o vídeo segue tocando e o áudio tratado também (laço de 1 s); antes, parava com o laço.
+    if (!podeFundo()) voz.desligar();
+    salvarPosicao();
+    gravarTempoAssistido(); // P08
+    escondeuDiag();
+    iniciarLaco(); // escondida: o laço de 1 s (app 37+) ou nenhum
+  } else {
+    voltouDiag();
+    voltouAoApp();
+    if (S.player) iniciarLaco(); else pararLaco();
+    if (S.player?.estado() === 1) pedirTelaLigada();
+  }
+}
+
+/** O app (38+) avisa: true = saiu da tela (início, outro app, tela apagada); false = voltou. */
+window.ldAppFora = (fora) => {
+  S.fundo.appFora = fora === true || fora === 'true';
+  aoMudarVisibilidade(true);
+};
 
 /** Estado do vídeo para a notificação do app: 'tocando', 'pausado' ou 'fechado' (só manda o que mudou). */
 function avisarMidia(estado) {
@@ -2969,7 +3004,7 @@ function pararLaco() {
 function iniciarLaco() {
   pararLaco();
   if (!S.player) return;
-  if (document.visibilityState !== 'visible') {
+  if (paginaEscondida()) {
     // P28: escondida, o requestAnimationFrame não roda; no app 37+ o vídeo segue tocando, então um laço de 1 s
     // continua a repetição, o tempo assistido, o ponto salvo e a sincronia do áudio tratado.
     if (podeFundo()) S.lacoFundo = setInterval(() => { try { tique(true); } catch (e) { console.error(e); } }, 1000);
@@ -3019,7 +3054,7 @@ function tique(fundo = false) {
 function contarTempoAssistido(st, agora, fundo = false) {
   const a = S.assistido;
   // P28: no segundo plano o tempo ouvido conta (laço de 1 s; até 2,5 s por volta, o Android atrasa o relógio).
-  const conta = st === 1 && !S.anuncio.ativo && !S.yt.preparando && !S.yt.fase && (fundo || !document.hidden);
+  const conta = st === 1 && !S.anuncio.ativo && !S.yt.preparando && !S.yt.fase && (fundo || !paginaEscondida());
   if (conta && a.ultimo) a.pendente += Math.min(agora - a.ultimo, fundo ? 2500 : 1000); // quadro longo (app travou): no máximo 1 s
   a.ultimo = conta ? agora : 0;
   if (a.pendente >= 10000) gravarTempoAssistido(false);
@@ -6227,22 +6262,7 @@ function ligarEventos() {
     atualizarImersivo();
   });
   mqDeitado.addEventListener?.('change', atualizarImersivo);
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'hidden') {
-      soltarAceleracao(); // saiu do app segurando o dedo no vídeo: volta à velocidade normal
-      // P28: no app 37+ o vídeo segue tocando e o áudio tratado também (laço de 1 s); antes, parava com o laço.
-      if (!podeFundo()) voz.desligar();
-      salvarPosicao();
-      gravarTempoAssistido(); // P08
-      escondeuDiag();
-      iniciarLaco(); // escondida: o laço de 1 s (app 37+) ou nenhum
-    } else {
-      voltouDiag();
-      voltouAoApp();
-      if (S.player) iniciarLaco(); else pararLaco();
-      if (S.player?.estado() === 1) pedirTelaLigada();
-    }
-  });
+  document.addEventListener('visibilitychange', () => aoMudarVisibilidade());
   window.addEventListener('pagehide', () => { salvarPosicao(); gravarTempoAssistido(); });
 }
 

@@ -69,5 +69,6 @@ Regra 9 do CLAUDE.md (mexe em android/: APK novo). Tirar o diagnóstico se o P29
 - Diagnóstico (passo 1) e caminho A no mesmo APK 37: um teste só mostra se o som segue e, se não, quem pausou (caixa "Teste do segundo plano" ao voltar ao app, com "Copiar diagnóstico").
 - O serviço entra em primeiro plano quando o vídeo começa a tocar no app (o Android 12+ não deixa começar fora da tela); a notificação aparece já tocando no app, como no YouTube. Pausado por 10 min, some.
 - Repetição A–B e loop da fala seguem no laço de 1 s fora do app (podem passar até 1 s do fim antes de voltar).
+- 21/12, "Falhou" (APK 37): o diagnóstico mostrou o vídeo pausando ao esconder o app e de novo a cada "tocar" da notificação: quem pausa é o Chromium da WebView, não o código do YouTube. Correção no APK 38: `WebViewTocando` segue "visível" com um vídeo aberto; o app avisa a página por `ldAppFora` (o `visibilitychange` não chega mais).
 - Testado no computador com o player falso: escondida, o vídeo segue, o tempo assistido conta, tocar/pausar da notificação respondem, a caixa aparece ao voltar sem aviso de rede falso; no app 36 nada muda. No celular: falta o teste do Heric.
 
