@@ -253,3 +253,64 @@ export function juntarAchados(mapa, indices, nivel) {
 export function ordenarAchados(mapa) {
   return [...mapa].sort((a, b) => a[1] - b[1] || a[0] - b[0]).map(([i]) => i);
 }
+
+// ---------------------------------------------------------------- P26: curtir e escrever com a conta
+
+/** Limite do YouTube para o texto de um comentário ou resposta. */
+export const LIMITE_COMENTARIO = 10000;
+
+/**
+ * Polegar tocado: ação a mandar ao app e estado depois dela, como no YouTube.
+ * atual: 'curti' | 'naoCurti' | ''. lado: 'curtir' | 'naoCurtir'.
+ * Curtir com "não curti" marcado troca direto (o YouTube tira o "não curti" sozinho), e vice-versa.
+ */
+export function proximaCurtida(atual, lado) {
+  if (lado === 'naoCurtir') return atual === 'naoCurti' ? { tipo: 'tirarNaoCurtir', depois: '' } : { tipo: 'naoCurtir', depois: 'naoCurti' };
+  return atual === 'curti' ? { tipo: 'tirarCurtida', depois: '' } : { tipo: 'curtir', depois: 'curti' };
+}
+
+/**
+ * Número ao lado do polegar com a curtida da conta: o que o YouTube mandou (com a curtida que a conta já tinha)
+ * +1 ao curtir, −1 ao tirar. Abreviado ("1,2 mil") muda só quando o abreviado muda; 0 = sem número.
+ * Sem o número exato (só o texto do YouTube), o texto fica como veio.
+ */
+export function textoCurtidas(curtidas, curtidasTexto, original, atual) {
+  const delta = (atual === 'curti' ? 1 : 0) - (original === 'curti' ? 1 : 0);
+  const n = Number(curtidas);
+  if (curtidas !== null && curtidas !== '' && Number.isFinite(n) && n >= 0) {
+    const m = Math.max(0, Math.floor(n) + delta);
+    return m ? abreviarNumero(m) : '';
+  }
+  const t = String(curtidasTexto || '').trim();
+  if (t && t !== '0') return t;
+  return delta > 0 ? '1' : '';
+}
+
+/** "@autor " já escrito no campo ao responder (o YouTube manda o autor com "@"; sem "@", põe). */
+export function textoInicialResposta(autor) {
+  const a = String(autor || '').trim();
+  if (!a) return '';
+  return `${a.startsWith('@') ? a : `@${a}`} `;
+}
+
+/** Dá para enviar? Não: vazio, só espaços, só o "@autor " que já veio escrito, ou passou do limite do YouTube. */
+export function podeEnviarComentario(texto, prefixo = '') {
+  const t = String(texto || '').trim();
+  if (!t || t.length > LIMITE_COMENTARIO) return false;
+  return t !== String(prefixo || '').trim();
+}
+
+/**
+ * Aviso curto quando o app responde erro a uma ação (curtir, responder, comentar).
+ * online: navigator.onLine (só false conta como "sem internet", lição 4).
+ * talvez: o YouTube demorou depois de receber o texto (o app avisa que pode ter sido publicado).
+ */
+export function textoErroAcao(estado, online = true, talvez = false) {
+  if (estado === 'semConta') return 'Para curtir e responder, entre na sua conta do YouTube pelo botão Entrar da tela inicial.';
+  if (estado === 'appAntigo') return 'Atualize o app para curtir e responder.';
+  if (estado === 'semFicha') return 'O YouTube não liberou esta ação aqui. Feche e abra o vídeo de novo e tente outra vez.';
+  if (estado === 'recusado') return 'O YouTube recusou. Tente de novo mais tarde.';
+  if (talvez) return 'O YouTube demorou a responder e pode ter publicado. Confira antes de enviar de novo.';
+  if (online === false) return 'Sem internet. Tente de novo quando a conexão voltar.';
+  return 'Não foi possível falar com o YouTube agora. Tente de novo.';
+}

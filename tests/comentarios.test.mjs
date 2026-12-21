@@ -196,3 +196,68 @@ test('buscarComentariosIA devolve posições da lista inteira e tenta de novo 1 
     globalThis.fetch = original;
   }
 });
+
+// ---------------------------------------------------------------- P26: curtir e escrever com a conta
+import {
+  proximaCurtida, textoCurtidas, textoInicialResposta, podeEnviarComentario, textoErroAcao, LIMITE_COMENTARIO,
+} from '../js/comentarios.js';
+
+test('P26 proximaCurtida: curtir e não curtir alternam, e um troca o outro', () => {
+  assert.deepEqual(proximaCurtida('', 'curtir'), { tipo: 'curtir', depois: 'curti' });
+  assert.deepEqual(proximaCurtida('curti', 'curtir'), { tipo: 'tirarCurtida', depois: '' });
+  assert.deepEqual(proximaCurtida('naoCurti', 'curtir'), { tipo: 'curtir', depois: 'curti' });
+  assert.deepEqual(proximaCurtida('', 'naoCurtir'), { tipo: 'naoCurtir', depois: 'naoCurti' });
+  assert.deepEqual(proximaCurtida('naoCurti', 'naoCurtir'), { tipo: 'tirarNaoCurtir', depois: '' });
+  assert.deepEqual(proximaCurtida('curti', 'naoCurtir'), { tipo: 'naoCurtir', depois: 'naoCurti' });
+});
+
+test('P26 textoCurtidas: +1 ao curtir, −1 ao tirar, pela curtida que a conta já tinha', () => {
+  assert.equal(textoCurtidas(0, '', '', ''), '');
+  assert.equal(textoCurtidas(0, '', '', 'curti'), '1');
+  assert.equal(textoCurtidas(12, '', '', 'curti'), '13');
+  assert.equal(textoCurtidas(12, '', '', 'naoCurti'), '12'); // não curtir não mostra número
+  assert.equal(textoCurtidas(13, '', 'curti', ''), '12'); // a conta já tinha curtido e tirou
+  assert.equal(textoCurtidas(13, '', 'curti', 'curti'), '13');
+  assert.equal(textoCurtidas(1, '', 'curti', ''), ''); // só a curtida da conta: some o número
+  assert.equal(textoCurtidas(1, '', 'curti', 'naoCurti'), '');
+  assert.equal(textoCurtidas(999, '', '', 'curti'), '1 mil');
+  assert.equal(textoCurtidas(1200, '1,2 mil', '', 'curti'), '1,2 mil'); // abreviado não muda
+});
+
+test('P26 textoCurtidas: sem o número exato, o texto do YouTube fica como veio', () => {
+  assert.equal(textoCurtidas(-1, '1,2 mil', '', 'curti'), '1,2 mil');
+  assert.equal(textoCurtidas(undefined, '15 mil', 'curti', ''), '15 mil');
+  assert.equal(textoCurtidas(-1, '', '', 'curti'), '1');
+  assert.equal(textoCurtidas(null, '', '', ''), '');
+});
+
+test('P26 textoInicialResposta: "@autor " com espaço no fim', () => {
+  assert.equal(textoInicialResposta('@maestrosdaia'), '@maestrosdaia ');
+  assert.equal(textoInicialResposta(' @maestrosdaia '), '@maestrosdaia ');
+  assert.equal(textoInicialResposta('Fulano'), '@Fulano ');
+  assert.equal(textoInicialResposta(''), '');
+  assert.equal(textoInicialResposta(undefined), '');
+});
+
+test('P26 podeEnviarComentario: vazio, só espaços, só o "@autor " ou longo demais não vai', () => {
+  assert.equal(podeEnviarComentario(''), false);
+  assert.equal(podeEnviarComentario('   \n '), false);
+  assert.equal(podeEnviarComentario('Ótimo vídeo'), true);
+  assert.equal(podeEnviarComentario('@maestrosdaia ', '@maestrosdaia '), false);
+  assert.equal(podeEnviarComentario('@maestrosdaia', '@maestrosdaia '), false);
+  assert.equal(podeEnviarComentario('@maestrosdaia obrigado!', '@maestrosdaia '), true);
+  assert.equal(podeEnviarComentario('obrigado!', '@maestrosdaia '), true); // apagou o @ e escreveu
+  assert.equal(podeEnviarComentario('a'.repeat(LIMITE_COMENTARIO)), true);
+  assert.equal(podeEnviarComentario('a'.repeat(LIMITE_COMENTARIO + 1)), false);
+});
+
+test('P26 textoErroAcao: "sem internet" só com o celular sem rede', () => {
+  assert.match(textoErroAcao('semConta'), /botão Entrar da tela inicial/);
+  assert.match(textoErroAcao('appAntigo'), /Atualize o app/);
+  assert.match(textoErroAcao('semFicha'), /não liberou/);
+  assert.match(textoErroAcao('recusado'), /recusou/);
+  assert.match(textoErroAcao('semInternet', false), /^Sem internet/);
+  assert.doesNotMatch(textoErroAcao('semInternet', true), /Sem internet/);
+  assert.match(textoErroAcao('erro', true), /Não foi possível/);
+  assert.match(textoErroAcao('erro', true, true), /pode ter publicado/);
+});
