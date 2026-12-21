@@ -9,3 +9,4 @@ Fontes: pedido "Falhou:" e item de log que reclama de pacote já entregue. Entra
 5. Nota, limite ou medida inventada → validar com casos reais ou gabarito externo antes de entregar, nunca com metas escolhidas pelo próprio Claude. (P09/P10: documentário bom levou 3/10; triagem de 07/12)
 6. Renomear ou mudar o formato de variável/estado → grep de todos os usos; `node --check` só vê sintaxe, não nome errado. (P07)
 7. Botão desenhado sem função → o Heric toca e acha que quebrou: não desenhar botão que não faz nada; se a função ficar para depois, deixar o botão apagado e mostrar um aviso ao tocar. (P22: curtir e responder "não funcionam")
+8. Reserva que esconde parte do pedido ("se não couber, o nome some") → é falha: antes, encolher o resto (letra, margens, botões) e medir nas larguras reais de celular (360–412 dp); esconder só com o Heric de acordo. (P20: o nome do app sumiu da barra)

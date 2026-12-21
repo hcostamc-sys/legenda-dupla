@@ -14,7 +14,7 @@ O app passa a fazer, com a conta do YouTube em que o Heric entrou pelo botão "E
 - `voz/Comentarios.java` — `pedirNext` (P21: pedido "next" próprio, cliente web), `buscar`, `buscarTodos`.
 - `voz/ComentariosOrdem.java` / `voz/ComentariosTexto.java` — leitura pura do JSON do YouTube (lugar das leituras novas).
 - `voz/BaixadorHttp.java` — só se o pedido com a conta passar por ele; NÃO pôr cookies nos pedidos do áudio.
-- `MainActivity.java` — `aoMensagem` (ações novas na fila `comentariosExec`), `entrarNaConta`, `CookieManager` (cookies do `ytWeb`), `chamarPagina`; `VERSAO_APK`, `versionCode`/`versionName` (hoje 33 → 34).
+- `MainActivity.java` — `aoMensagem` (ações novas na fila `comentariosExec`), `entrarNaConta`, `CookieManager` (cookies do `ytWeb`), `chamarPagina`; `VERSAO_APK`, `versionCode`/`versionName` (hoje 33; o P27 sobe para 34 → este vai a 35).
 - `js/app.js` — só o diagnóstico provisório na janela de comentários (texto + Copiar), removido no P26.
 
 ## O que fazer
@@ -30,7 +30,7 @@ O app passa a fazer, com a conta do YouTube em que o Heric entrou pelo botão "E
    - Resposta: `{acao, video, comentario, estado, comentarioNovo?, detalhe}` com `estado` = ok | semConta | recusado | semInternet | erro. Sem conta não chama o YouTube.
 4. `{acao:'comentariosConta'}` → `window.ldComentariosConta({logado, nome, foto})` (nome/foto do canal da conta, se for barato; a página usa no campo de escrever).
 5. Diagnóstico provisório (regra 6): na janela de comentários, uma linha pequena "Conta: sim/não · fichas: N de M" e, ao tocar no polegar, o texto bruto da resposta do app com botão Copiar. Sai no P26.
-6. Subir `versionCode`/`versionName` para 34/0.34 e `VERSAO_APK` = 34.
+6. Subir `versionCode`/`versionName` para 35/0.35 e `VERSAO_APK` = 35 (o P27 usa o 34).
 7. Testes puros (sem rede) em `TesteComentarios` para as leituras novas, com pedaços de JSON reais anotados no teste (fichas, estado da curtida, comentário criado). O ambiente do Claude não alcança o YouTube: os JSON de exemplo vêm do formato público conhecido e são conferidos no celular pelo diagnóstico.
 
 ## Lições que se aplicam

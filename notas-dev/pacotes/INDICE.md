@@ -25,9 +25,14 @@
 | P21 | Comentários — parte C, app: "Mais recentes" e leitura em lote (APK) | 4, 5 (log 09/12) | 4 | Opus | P17 | concluído |
 | P22 | Comentários — parte D, tela no estilo do YouTube com abas e lupa | 4 (log 09/12) | 4 | Opus alto | P21, P18 | concluído |
 | P24 | Comentários: linha das respostas sem o pedaço reto na curva | 1 (2º log 09/12) | 1 | Opus alto | nada | testar |
+| P27 | Nome do app sempre ao lado do ícone, "i" menor e vídeo sem a nota da Wikipédia (APK) | 1, 2, 7 (log 21/12) | 3 | Sonnet alto | nada | pendente |
 | P23 | Comentários — parte E, busca com IA e ir até o comentário | 5 (log 09/12) | 4 | Opus alto | P22, P21, P06 | pendente |
 | P25 | Comentários — parte F, app: curtir e responder com a conta do YouTube (APK) | 2, 3 (2º log 09/12) | 4 | Opus extra alto | P21 | pendente |
 | P26 | Comentários — parte G, tela: curtir, não curtir e responder ali mesmo | 2, 3 (2º log 09/12) | 4 | Opus alto | P25, P24 | pendente |
+| P28 | Tocar em segundo plano — parte A: som fora do app e com a tela apagada (APK + página) | 6 (log 21/12) | 4 | Opus extra alto | nada | pendente |
+| P29 | Tocar em segundo plano — parte B: tela de bloqueio, fone e notificação completa (APK) | 6 (log 21/12) | 4 | Opus alto | P28 | pendente |
+| P30 | Canal, Inscrever-se, compartilhar e copiar — parte A, app (APK) | 3, 5 (log 21/12) | 4 | Opus alto | P25 | pendente |
+| P31 | Canal, Inscrever-se, compartilhar e copiar — parte B, linha no topo da caixa de legenda | 3, 5 (log 21/12) | 4 | Opus médio | P30, P26 | pendente |
 ## Lista normalizada (log de 28/11/2026)
 1. Folga: opções 0,18 / 0,3 / 0,45, padrão 0,3 → P01
 2. a) renomear o recurso "Modelo de separação de voz" (decisão: só renomear) → P01 (página) e P05 (textos nativos); b) download lento → P05
@@ -66,3 +71,15 @@ Observação: a ordem de execução é a ordem das linhas desta tabela (o P11 ve
 2. "A função de curtir não estão funcionando" — no P22 os polegares eram só desenho (lição 7). Fazer funcionar exige a conta do YouTube → P25 (app) e P26 (tela).
 3. "ao clicar no balão pra responder, não quero que abra o app oficial, quero responder ali mesmo, igual no app oficial." Desfaz a suposição do P17 (escrever = abrir no YouTube) → P25 e P26; o rodapé "Adicione um comentário…" também passa a escrever ali mesmo.
 Suposições: a conta é a do botão Entrar da tela inicial do Legenda Dupla; só texto (sem emojis rápidos, GIF e câmera). Se o YouTube recusar as ações pelo app, o P26 vira "aguardando decisão".
+
+## Lista normalizada (log de 21/12/2026)
+(O Heric numerou 1, 2, 3, 5, 6, 7, 8; não há item 4.)
+1. "Deve haver nome do app junto do ícone no meio do topo página home do app, deixando visualmente tudo bem posicionado" — falha do P20: `ajustarCentroBarra` esconde o nome quando não cabe (sem conta, com o botão Entrar, em celulares de ~360–400 dp). Lição 8 → P27.
+2. "Círculo externo do Ícone "I" ficou muito grande, diminua um pouco" (38 dp) → P27 (suposição: 30 dp, do tamanho do ícone; área de toque mantida).
+3. Foto do canal num círculo no canto superior esquerdo da caixa de legenda (toque = página do canal) e "Inscrever-se" ao lado, funcionando com a conta → P30 (app, depois do caminho da conta do P25) e P31 (tela). Suposição: página do canal no YouTube de dentro do app.
+5. Compartilhar no canto superior direito da caixa e "copiar" (só ícone) à direita dele, tamanhos alinhados → P30 e P31. Suposições: compartilhar = link do vídeo no segundo atual; copiar = a fala da tela (original + tradução).
+6. Tocar em segundo plano como no YouTube Premium → P28 (som fora do app e com a tela apagada; investigar) e P29 (tela de bloqueio, fone, notificação completa). Suposição: só o vídeo aberto no Legenda Dupla; sem janelinha (picture-in-picture), que não foi pedida.
+7. Nota de informação do YouTube (Wikipédia, "Morte de Osama bin …") sobre o vídeo → P27 (esconder o painel de informação no `gancho.js`; print anexado).
+8. Era pergunta: curtir e responder nos comentários já estão na fila → P25 (app, conta do YouTube) e P26 (tela). Nada novo.
+
+Ordem: o P27 entra antes do P23 (rápido e corrige falha do P20). Versões do APK na ordem da tabela: P27 = 34, P25 = 35, P28 = 36, P29 = 37, P30 = 38.

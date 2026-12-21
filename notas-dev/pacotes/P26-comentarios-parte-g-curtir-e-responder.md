@@ -24,7 +24,7 @@ Na janela de comentários, os polegares e o balão funcionam como no app oficial
 3. Rodapé "Adicione um comentário…": abre o mesmo campo sem a faixa e envia `comentarioNovo`.
 4. Enviar (botão de enviar aparece quando há texto): desliga o botão, mostra o círculo de espera; com `ok`, fecha o campo, abre a conversa do pai e põe a resposta no fim dela (comentário novo: no topo da aba aberta), com o mesmo desenho dos outros. Com erro, o texto fica no campo e aparece o aviso.
 5. Sem conta (`semConta` ou `ldComentariosConta` com `logado:false`): tocar em polegar, balão ou rodapé mostra "Para curtir e responder, entre na sua conta do YouTube pelo botão Entrar da tela inicial." — sem abrir o app oficial.
-6. App antes do 34: botões apagados com o aviso "Atualize o app para curtir e responder" (lição 7).
+6. App antes do 35 (versão do P25): botões apagados com o aviso "Atualize o app para curtir e responder" (lição 7).
 7. Remover o link `youtube.com/watch` do rodapé e o diagnóstico do P25. Trocar `CACHE`.
 
 ## Lições que se aplicam
