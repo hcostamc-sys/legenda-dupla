@@ -68,4 +68,6 @@ Regra 9 do CLAUDE.md (mexe em android/: APK novo).
 ## Teste no celular (21/12/2026)
 - Com conta: curtir → `estado: ok`, YouTube `STATUS_SUCCEEDED` / `FEEDBACK_LIKE`, `loggedOut: false` (a conta foi reconhecida pelo caminho A). Polegar ficou azul depois de 1 a 2 s (tempo da ida ao YouTube; a tela do P26 muda na hora).
 - Sem conta: `estado: semConta`, sem chamar o YouTube.
-- Falta confirmar: tocar de novo tira a curtida; a curtida aparece no app oficial. Responder não tinha botão neste pacote (é do P26).
+- 2º teste (21/12): as quatro ações com `estado: ok` e `STATUS_SUCCEEDED` no mesmo comentário: curtir (`FEEDBACK_LIKE`), tirar curtida (`FEEDBACK_UNLIKE`), não curtir (`FEEDBACK_DISLIKE`), tirar não curtir (sem `feedback`, só o status).
+- Responder não tinha botão neste pacote (é do P26): `comentarioResponder` e `comentarioNovo` só serão provados no P26; se falharem lá, o `bruto` mostra a recusa.
+- Falta confirmar: a curtida aparece no app oficial; números "fichas" e "responder" da linha do diagnóstico.
