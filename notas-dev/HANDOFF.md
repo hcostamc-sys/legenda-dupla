@@ -19,3 +19,4 @@ P26 (curtir, não curtir e responder na janela de comentários) em andamento —
 
 ## Feito até agora
 - Etapa 1 (comentarios.js + testes) feita e com commit.
+- Etapa 2 (app.js, index.html, app.css, sw.js ld-v61) feita e com commit. Falta: prints em 360 px e conferência; MAPA, INDICE, pacote.
