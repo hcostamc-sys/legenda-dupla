@@ -27,7 +27,7 @@
 | P24 | Comentários: linha das respostas sem o pedaço reto na curva | 1 (2º log 09/12) | 1 | Opus alto | nada | concluído |
 | P27 | Nome do app sempre ao lado do ícone, "i" menor e vídeo sem a nota da Wikipédia (APK) | 1, 2, 7 (log 21/12) | 3 | Sonnet alto | nada | concluído |
 | P23 | Comentários — parte E, busca com IA e ir até o comentário | 5 (log 09/12) | 4 | Opus alto | P22, P21, P06 | concluído |
-| P25 | Comentários — parte F, app: curtir e responder com a conta do YouTube (APK) | 2, 3 (2º log 09/12) | 4 | Opus extra alto | P21 | pendente |
+| P25 | Comentários — parte F, app: curtir e responder com a conta do YouTube (APK) | 2, 3 (2º log 09/12) | 4 | Opus extra alto | P21 | testar |
 | P26 | Comentários — parte G, tela: curtir, não curtir e responder ali mesmo | 2, 3 (2º log 09/12) | 4 | Opus alto | P25, P24 | pendente |
 | P28 | Tocar em segundo plano — parte A: som fora do app e com a tela apagada (APK + página) | 6 (log 21/12) | 4 | Opus extra alto | nada | pendente |
 | P29 | Tocar em segundo plano — parte B: tela de bloqueio, fone e notificação completa (APK) | 6 (log 21/12) | 4 | Opus alto | P28 | pendente |
@@ -82,4 +82,4 @@ Suposições: a conta é a do botão Entrar da tela inicial do Legenda Dupla; s�
 7. Nota de informação do YouTube (Wikipédia, "Morte de Osama bin …") sobre o vídeo → P27 (esconder o painel de informação no `gancho.js`; print anexado).
 8. Era pergunta: curtir e responder nos comentários já estão na fila → P25 (app, conta do YouTube) e P26 (tela). Nada novo.
 
-Ordem: o P27 entra antes do P23 (rápido e corrige falha do P20). Versões do APK na ordem da tabela: P27 = 34, P25 = 35, P28 = 36, P29 = 37, P30 = 38.
+Ordem: o P27 entra antes do P23 (rápido e corrige falha do P20). Versões do APK na ordem da tabela: P27 = 34, P25 = 35, P28 = 36, P29 = 37, P30 = 38. (21/12: a correção do P27 usou a 35; o P25 ficou com a 36, e os seguintes sobem 1: P28 = 37, P29 = 38, P30 = 39.)

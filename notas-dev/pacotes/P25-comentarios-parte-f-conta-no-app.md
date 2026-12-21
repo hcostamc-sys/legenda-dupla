@@ -1,5 +1,5 @@
 # P25 — Comentários — parte F, app: curtir, não curtir e responder com a conta do YouTube (APK)
-Status: pendente
+Status: testar
 Modelo: Opus extra alto (investigar: o caminho com a conta ainda não foi provado)
 Depende de: P21
 
@@ -30,7 +30,7 @@ O app passa a fazer, com a conta do YouTube em que o Heric entrou pelo botão "E
    - Resposta: `{acao, video, comentario, estado, comentarioNovo?, detalhe}` com `estado` = ok | semConta | recusado | semInternet | erro. Sem conta não chama o YouTube.
 4. `{acao:'comentariosConta'}` → `window.ldComentariosConta({logado, nome, foto})` (nome/foto do canal da conta, se for barato; a página usa no campo de escrever).
 5. Diagnóstico provisório (regra 6): na janela de comentários, uma linha pequena "Conta: sim/não · fichas: N de M" e, ao tocar no polegar, o texto bruto da resposta do app com botão Copiar. Sai no P26.
-6. Subir `versionCode`/`versionName` para 35/0.35 e `VERSAO_APK` = 35 (o P27 usa o 34).
+6. Subir `versionCode`/`versionName` para 35/0.35 e `VERSAO_APK` = 35 (o P27 usa o 34). (Feito: 36/0.36, porque a correção do P27 já usou a 35.)
 7. Testes puros (sem rede) em `TesteComentarios` para as leituras novas, com pedaços de JSON reais anotados no teste (fichas, estado da curtida, comentário criado). O ambiente do Claude não alcança o YouTube: os JSON de exemplo vêm do formato público conhecido e são conferidos no celular pelo diagnóstico.
 
 ## Lições que se aplicam
@@ -59,3 +59,9 @@ O app passa a fazer, com a conta do YouTube em que o Heric entrou pelo botão "E
 
 ## Ao terminar
 Regra 9 do CLAUDE.md (mexe em android/: APK novo).
+
+## Entrega (21/12/2026)
+- Investigação: daqui o YouTube responde (sem conta). Formato real conferido: `commentViewModel` + mutações (`engagementToolbarSurfaceEntityPayload` com os comandos, `engagementToolbarStateEntityPayload.likeState`); sem conta os comandos vêm vazios e há `prepareAccountCommand`; `responseContext.mainAppWebResponseContext.loggedOut` diz se o YouTube reconheceu a conta. O formato com conta (fichas dentro de cada comando) é o público do site; só o celular confirma.
+- Caminho A (pelo app): `voz/ComentariosConta.java` (puro: SAPISIDHASH + 1P/3P, fichas, estado, comentário criado, menu da conta, guarda por vídeo); gancho por thread em `BaixadorHttp` (`CONTA`) que só a busca dos comentários liga; 401/403 repete sem a conta. `Comentarios.buscar(…, cookie)`, `curtir`, `responder`, `comentar`, `conta`. Caminho B não foi preciso escrever; se o celular mostrar "recusada" ou "não reconheceu", ele é o próximo passo.
+- Testes Java (no Actions, branch `voz-p25`): exemplo real sem conta, exemplo com conta montado do formato público, comentário criado, cabeçalho conferido com o hashlib do Python.
+

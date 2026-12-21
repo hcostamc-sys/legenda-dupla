@@ -13,6 +13,7 @@ Na janela de comentários, os polegares e o balão funcionam como no app oficial
 
 ## Onde mexer (do MAPA)
 - `js/app.js` — seção comentários: `elementoComentario` (hoje os polegares e o balão são `span` só de desenho), `iconeComentario` (ícones cheios para "curtido"), `receberRespostas`, `abrirComentarios`/`fecharComentarios`, `#comentarios-escrever` (hoje link para `youtube.com/watch`, que abre o app oficial); `window.ldComentarioAcao` e `window.ldComentariosConta` (P25); tirar o diagnóstico provisório do P25.
+- Entregue pelo P25 (APK 36): cada comentário traz `minhaCurtida` ('curti' | 'naoCurti' | ''), `acoes` (pode curtir) e `podeResponder`; a resposta da página traz `conta` (nao | sim | naoReconhecida | recusada | falhou | naoConferida), `contaDetalhe` e `podeComentar`. `ldComentarioAcao` traz `estado` = ok | semConta | semFicha (comentário sem ficha: lido sem a conta ou o YouTube não mandou) | recusado | semInternet | erro, `minhaCurtida`, `comentarioNovo` e `bruto` (começo da resposta do YouTube, só para diagnóstico). Diagnóstico a tirar: bloco `// ---------- P25: diagnóstico provisório` em `js/app.js` (`#comentarios-diag`, `curtirDiag`, `pintarPolegaresDiag`, `li.ldPolegares`, chamadas em `elementoComentario`, `ldComentarios` e `abrirComentarios`).
 - `index.html` — `#tela-comentarios`: rodapé vira campo de verdade (faixa "Respondendo para…", foto/inicial da conta, campo, botão enviar).
 - `css/app.css` — `.comentario-acao` ativa/curtida, rodapé de escrever, escurecer a lista enquanto escreve.
 - `js/comentarios.js` — partes puras: novo número de curtidas ao curtir/tirar (com "1,2 mil" sem mudar se não der para saber), texto inicial "@autor " da resposta, validar texto (vazio, só espaços, limite do YouTube de 10 000 caracteres).
@@ -24,7 +25,7 @@ Na janela de comentários, os polegares e o balão funcionam como no app oficial
 3. Rodapé "Adicione um comentário…": abre o mesmo campo sem a faixa e envia `comentarioNovo`.
 4. Enviar (botão de enviar aparece quando há texto): desliga o botão, mostra o círculo de espera; com `ok`, fecha o campo, abre a conversa do pai e põe a resposta no fim dela (comentário novo: no topo da aba aberta), com o mesmo desenho dos outros. Com erro, o texto fica no campo e aparece o aviso.
 5. Sem conta (`semConta` ou `ldComentariosConta` com `logado:false`): tocar em polegar, balão ou rodapé mostra "Para curtir e responder, entre na sua conta do YouTube pelo botão Entrar da tela inicial." — sem abrir o app oficial.
-6. App antes do 35 (versão do P25): botões apagados com o aviso "Atualize o app para curtir e responder" (lição 7).
+6. App antes do 36 (versão do P25; o P27 usou a 35): botões apagados com o aviso "Atualize o app para curtir e responder" (lição 7).
 7. Remover o link `youtube.com/watch` do rodapé e o diagnóstico do P25. Trocar `CACHE`.
 
 ## Lições que se aplicam

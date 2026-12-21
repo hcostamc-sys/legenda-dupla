@@ -21,7 +21,7 @@ Com um vídeo aberto no Legenda Dupla, sair do app (botão de início, trocar de
 - `android/app/src/main/assets/gancho.js` — dentro do player: o que o faz pausar quando escondido.
 - `js/app.js` — ouvinte `visibilitychange` (não parar o som quando o app manda tocar em segundo plano), `voltouAoApp`, `salvarPosicao`; `js/voz.js` — áudio tratado em segundo plano.
 - `res/values*/strings.xml` — textos da notificação (en, es, fr, pt).
-- `android/app/build.gradle` e `VERSAO_APK` — +1 sobre a versão do momento (36 se a ordem do INDICE for seguida).
+- `android/app/build.gradle` e `VERSAO_APK` — +1 sobre a versão do momento (37 se a ordem do INDICE for seguida; o P25 usou a 36).
 
 ## O que fazer
 1. Investigar primeiro, com diagnóstico na tela (regra 6): uma lista com hora de cada evento (página escondida/visível, estado do player 1/2, `document.hidden` dentro do iframe, `onPause`/`onStop` do app) que fica guardada e aparece ao voltar ao app, com botão Copiar. Teste: tocar vídeo → botão de início → esperar 30 s → voltar; e o mesmo apagando a tela. Anotar no HANDOFF quem pausa (o player do YouTube pelo `visibilitychange`, o Chromium ao esconder a WebView, ou o Android ao parar a Activity).
@@ -32,7 +32,7 @@ Com um vídeo aberto no Legenda Dupla, sair do app (botão de início, trocar de
    d) na página: com o segundo plano ativo, não desligar o áudio tratado nem parar o relógio; trocar o laço por um `setInterval` de 1 s só para `salvarPosicao`, `gravarTempoAssistido` e a sincronia do áudio tratado (o `requestAnimationFrame` não roda escondido).
 3. Caminho B (se o A não segurar o som com a tela apagada): ao ir para segundo plano, pausar o vídeo e tocar no app o áudio do mesmo ponto pelo NewPipe (`ObterAudio`, o mesmo do tratamento do áudio; se o vídeo já foi tratado, o arquivo tratado local) com o `MediaPlayer` do Android; ao voltar, levar o vídeo ao ponto do áudio e continuar. Sem biblioteca nova. Anotar no HANDOFF o atraso para começar.
 4. Se nenhum caminho funcionar: parar, escrever o que foi visto e passar o P29 para "aguardando decisão".
-5. Sem o app 36+ (página aberta num APK antigo): nada muda.
+5. Sem o app 37+ (página aberta num APK antigo): nada muda.
 6. Subir a versão; textos da notificação nas 4 línguas.
 
 ## Lições que se aplicam
