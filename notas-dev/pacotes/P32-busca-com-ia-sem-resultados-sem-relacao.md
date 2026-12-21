@@ -1,5 +1,5 @@
 # P32 — Busca com IA nos comentários: tirar os resultados sem relação com a busca
-Status: pendente
+Status: testar
 Modelo: Opus extra alto (falha de pacote entregue; causa ainda não provada; resultado de IA precisa de validação com casos reais — lição 5)
 Depende de: nada (página só; fila: depois do P28)
 
@@ -56,3 +56,13 @@ A lupa dos comentários só mostra comentários que têm a ver com o que foi dig
 
 ## Ao terminar
 Regra 9 do CLAUDE.md (só página: trocar `CACHE` em sw.js; sem APK).
+
+## Como foi feito (21/12/2026)
+- Conferido no código: o caminho número da IA → comentário mostrado estava certo; a falha vinha da resposta da IA. Achado a mais: o lote ia como "0: texto", e comentário que começa com minuto do vídeo ("57: 2:31 …") confunde o número. Agora vai "[57] 2:31 …".
+- Passos 1 a 3 no mesmo envio (como no P28: um teste só mostra o resultado e, se falhar, o porquê): a IA devolve `{"achados":[{"n","trecho","tipo","nota"}]}`; o app confere o trecho no comentário n (sem acento, caixa e pontuação; palavras inteiras; "..." vale); se está num vizinho até ±3, corrige o número; senão descarta. Nota 1 descartada. Resposta antiga só com números: descartada (não dá para conferir).
+- Instrução mais estrita: "relacionado" só do mesmo assunto específico; ser sobre o vídeo em geral não basta; na dúvida, de fora; no máximo 40 por lote.
+- Ordem na tela: frase igual (busca simples), todas as palavras ou "igual" da IA, relacionado nota 3, relacionado nota 2.
+- Passo 4 (lote menor): não feito; o trecho já corrige número trocado e lote menor multiplica os pedidos. Decidir pelo diagnóstico.
+- Passo 5: a IA não roda no ambiente do Claude (a chave é do Heric). Conferido com testes do leitor e com o app e a IA simulados no navegador (print em 360 px). A validação com buscas reais é o roteiro do Heric, com o diagnóstico: linha "Teste da IA: aceitos · corrigidos · descartados" e o botão "Copiar diagnóstico" abaixo do número de resultados.
+- Pedido da busca com até 40 s (antes 20 s), porque a resposta ficou maior com os trechos.
+- Falta: o teste do Heric; depois, tirar o diagnóstico (passo 6).

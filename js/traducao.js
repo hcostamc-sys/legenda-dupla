@@ -421,7 +421,7 @@ const ESQUEMA_BUSCA = {
         properties: {
           n: { type: 'integer' },
           trecho: { type: 'string' },
-          tipo: { type: 'string', enum: ['igual', 'relacionado'] },
+          tipo: { type: 'string' }, // "igual" ou "relacionado" (sem enum: o esquema fica como o dos sentidos, já aceito)
           nota: { type: 'integer' },
         },
         required: ['n', 'trecho', 'tipo', 'nota'],

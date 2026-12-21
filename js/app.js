@@ -12,7 +12,7 @@ import {
 } from './modelos.js';
 import {
   textosPendentes, aplicarMapa, traduzirTodos, detectarIdiomaTexto, significadoPalavra, testarChaveGemini, limparChave, sentidosIA,
-  buscarComentariosIA,
+  buscarComentariosIA, MODELO_GEMINI,
 } from './traducao.js';
 import {
   listaIdiomas, nomeIdioma, nomeCodigoIdioma, idiomaDoSistema, idiomaInterface, codigoTradutor, mesmoIdioma, urlDicionario,
@@ -3767,11 +3767,12 @@ window.ldComentariosTodos = (json) => {
  * P23: procura no lote. A busca simples (palavras, sem acento) sai na hora; com a chave "Pronto", a IA procura
  * pelo sentido em lotes de até 200 comentários (2 pedidos ao mesmo tempo) e os achados entram conforme cada
  * lote volta. Sem chave, chave recusada ou falha da IA: fica a busca simples, com o aviso do motivo.
+ * P32: cada achado da IA só entra se o trecho que ela copiou estiver no comentário (buscarComentariosIA).
  */
 async function rodarBuscaComentarios(texto) {
   const B = COM.busca;
   B.ctl?.abort();
-  Object.assign(B, { texto, achados: new Map(), ctl: null, procurando: false, falhas: 0, aviso: '', rolagem: 0 });
+  Object.assign(B, { texto, achados: new Map(), ctl: null, procurando: false, falhas: 0, aviso: '', rolagem: 0, diag: null });
   $('#comentarios-rolagem').scrollTop = 0;
   if (!texto || COM.lote.estado !== 'ok') { // sem busca, ou o lote ainda não chegou (a busca roda quando chegar)
     if (texto) pedirLoteComentarios();
@@ -3787,6 +3788,7 @@ async function rodarBuscaComentarios(texto) {
     return;
   }
   const lotes = lotesBusca(lista);
+  B.diag = { inicio: Date.now(), fim: 0, simples: B.achados.size, lotes: lotes.length, linhas: [], aceitos: 0, corrigidos: 0, descartados: 0, falhas: 0 }; // P32
   const ctl = new AbortController();
   B.ctl = ctl;
   B.procurando = lotes.length > 0;
@@ -3795,13 +3797,14 @@ async function rodarBuscaComentarios(texto) {
   let proximo = 0;
   const trabalhar = async () => {
     while (proximo < lotes.length && !parou) {
-      const lote = lotes[proximo++];
+      const k = proximo++;
+      const lote = lotes[k];
       let r;
       try { r = await buscarComentariosIA(chave.chave, texto, lote, ctl.signal); } catch { return; } // cancelada
       if (ctl.signal.aborted) return;
+      anotarDiagBusca(B.diag, k, lote, r); // P32
       if (r.ok) {
-        juntarAchados(B.achados, r.iguais, 1);
-        juntarAchados(B.achados, r.relacionados, 2);
+        for (const a of r.achados) juntarAchados(B.achados, [a.i], a.nivel); // P32: 1 = igual; 2 e 3 = relacionado
       } else if (r.motivo === 'chave' || r.motivo === 'cota') {
         parou = r;
       } else {
@@ -3814,6 +3817,7 @@ async function rodarBuscaComentarios(texto) {
   if (ctl.signal.aborted || B.ctl !== ctl) return;
   B.procurando = false;
   B.ctl = null;
+  B.diag.fim = Date.now();
   if (parou?.motivo === 'chave') {
     salvarChaveIA(chave.chave, false); // o selo vira "Indisponível" até testar uma chave nova (como no P11)
     atualizarCartoesIA();
@@ -3895,10 +3899,86 @@ function desenharBuscaComentarios() {
   b.hidden = !botao;
   b.textContent = botao;
   b.dataset.acao = acao;
+  const D = B.diag; // P32: diagnóstico temporário
+  $('#comentarios-busca-diag').hidden = !(D && B.texto && L.estado === 'ok');
+  if (D) $('#comentarios-busca-diag-texto').textContent = `Teste da IA: aceitos ${D.aceitos} · corrigidos ${D.corrigidos} · descartados ${D.descartados}`;
   const ul = $('#comentarios-resultados');
   const frag = document.createDocumentFragment();
   if (L.estado === 'ok' && B.texto) for (const i of ordenarAchados(B.achados)) frag.append(elementoResultado(i, B.texto));
   ul.replaceChildren(frag);
+}
+
+// P32: diagnóstico temporário da busca com IA (regra 6; sai quando o Heric aprovar a busca). Guarda, para cada lote,
+// o tempo e cada achado da IA com o que o app fez com ele; a linha "Teste da IA" mostra as contas e copia o texto.
+const CONFERENCIA_DIAG = {
+  certo: 'aceito',
+  vizinho: 'corrigido',
+  repetido: 'repetido',
+  trecho: 'descartado (o trecho não está no comentário)',
+  numero: 'descartado (número fora do lote)',
+  nota: 'descartado (nota 1)',
+};
+
+function inicioComentarioDiag(i) {
+  const c = COM.lote.lista[i];
+  return c ? `"${String(c.texto || '').replace(/\s+/g, ' ').trim().slice(0, 80)}"` : '-';
+}
+
+const segundosDiag = (ms) => ((ms || 0) / 1000).toFixed(1).replace('.', ',');
+
+function anotarDiagBusca(D, k, lote, r) {
+  if (!D) return;
+  const faixa = `comentários ${lote[0].i + 1}–${lote[lote.length - 1].i + 1}, ${lote.length} itens`;
+  if (!r.ok) {
+    D.falhas++;
+    D.linhas.push(`Lote ${k + 1} (${faixa}): falhou em ${segundosDiag(r.ms)} s — ${r.motivo}: ${r.texto || ''}`);
+    return;
+  }
+  D.linhas.push(`Lote ${k + 1} (${faixa}): ${segundosDiag(r.ms)} s, ${r.itens.length} achados da IA`);
+  for (const x of r.itens) {
+    if (x.conferencia === 'certo') D.aceitos++;
+    else if (x.conferencia === 'vizinho') D.corrigidos++;
+    else if (x.conferencia !== 'repetido') D.descartados++;
+    let linha = `  ${x.tipo} nota ${x.nota} · nº ${Number.isInteger(x.n) ? x.n : '?'} → ${CONFERENCIA_DIAG[x.conferencia] || x.conferencia}`;
+    if (x.conferencia === 'vizinho') linha += ` para o nº ${x.final}`;
+    linha += ` · trecho "${x.trecho}"`;
+    if (x.usado >= 0) linha += ` · comentário: ${inicioComentarioDiag(x.usado)}`;
+    if (x.apontado >= 0 && x.apontado !== x.usado) linha += ` · o nº ${x.n} é: ${inicioComentarioDiag(x.apontado)}`;
+    D.linhas.push(linha);
+  }
+}
+
+function textoDiagBusca() {
+  const B = COM.busca;
+  const D = B.diag;
+  const primeiros = ordenarAchados(B.achados).slice(0, 10)
+    .map((i, k) => `  ${k + 1}. nível ${B.achados.get(i)} · ${inicioComentarioDiag(i)}`);
+  return [
+    `Diagnóstico da busca com IA · app ${APK} · ${MODELO_GEMINI} · ${navigator.userAgent}`,
+    `Busca: "${B.texto}"`,
+    `Comentários lidos: ${COM.lote.lista.length}; a busca simples achou ${D.simples}; lotes mandados à IA: ${D.lotes}${D.fim ? '' : ' (ainda procurando)'}`,
+    `Tempo total: ${segundosDiag((D.fim || Date.now()) - D.inicio)} s · aceitos ${D.aceitos} · corrigidos ${D.corrigidos} · descartados ${D.descartados} · lotes com falha ${D.falhas}`,
+    'Níveis: 0 = frase igual (busca simples); 1 = todas as palavras (busca simples) ou "igual" da IA; 2 = relacionado nota 3; 3 = relacionado nota 2.',
+    'Primeiros 10 na tela:',
+    ...primeiros,
+    ...D.linhas,
+  ].join('\n');
+}
+
+async function copiarDiagBusca() {
+  if (!COM.busca.diag) return;
+  const t = textoDiagBusca();
+  try {
+    await navigator.clipboard.writeText(t);
+  } catch {
+    const area = document.createElement('textarea');
+    area.value = t;
+    document.body.appendChild(area);
+    area.select();
+    try { document.execCommand('copy'); } catch { /* nada */ }
+    area.remove();
+  }
+  toast('Diagnóstico copiado. Cole na conversa com o Claude.', 3500);
 }
 
 /** Um resultado: círculo | "@autor • data", "resposta a @fulano" e o trecho com as palavras da busca destacadas. */
@@ -6038,6 +6118,7 @@ function ligarEventos() {
     if (!ev.target.value.trim() && COM.busca.texto) rodarBuscaComentarios('');
   });
   $('#comentarios-busca-aviso-botao').addEventListener('click', (ev) => acaoAvisoBusca(ev.currentTarget.dataset.acao));
+  $('#comentarios-busca-diag-copiar').addEventListener('click', copiarDiagBusca); // P32: diagnóstico temporário
   $('#comentarios-resultados').addEventListener('click', (ev) => {
     const li = ev.target.closest?.('.comentario-resultado');
     if (li) irParaComentario(Number(li.dataset.i));
