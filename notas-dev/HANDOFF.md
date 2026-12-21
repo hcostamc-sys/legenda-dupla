@@ -18,4 +18,4 @@ P26 (curtir, não curtir e responder na janela de comentários) em andamento —
 7. Regra 9: commit "P26: …", MAPA, pacote e INDICE em "testar", HANDOFF limpo, push.
 
 ## Feito até agora
-- (nada ainda)
+- Etapa 1 (comentarios.js + testes) feita e com commit.
