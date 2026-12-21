@@ -1,5 +1,5 @@
 # P27 — Nome do app sempre ao lado do ícone, "i" menor e vídeo sem a nota da Wikipédia (APK)
-Status: pendente
+Status: testar
 Modelo: Sonnet alto
 Depende de: nada
 
@@ -57,6 +57,12 @@ Depende de: nada
 ## Testes
 - Automático: `node --test` (nada da página muda, só conferir); build no Actions.
 - Manual (celular): instalar o APK 0.34 → tela inicial → nome ao lado do ícone, no meio → tocar "i" → janela abre, versão 0.34 → tocar Entrar, entrar na conta → nome continua no meio → abrir "How the CIA Found Osama bin Laden" → sem a nota da Wikipédia; num vídeo com anúncio, "Pular anúncio" aparece.
+
+## Conferência (Claude, antes de entregar)
+- Nome nunca some: `View.GONE` saiu; a conta usa a medida dos textos (360/393/412 dp, com e sem o Entrar) e cai no último recurso com reticências. Estimativa (Arial negrito, mais largo que o Roboto do celular): 360 dp = botões compactos + nome 14 sp; 393 e 412 dp = botões compactos + nome 17 sp.
+- "i": círculo de 30 dp, letra 16 sp, toque de 38 dp; o clique `abrirInformacoes` não mudou.
+- Nota: `.ytp-info-panel-*` e `[class*="info-panel"]` na lista `CSS`; sem anúncio escondido. Se a nota continuar no celular, o nome da classe é outro: fazer o diagnóstico da regra 6 (passo 3 deste arquivo).
+- Não compila aqui (sem Android SDK): conferir o APK no Actions. `node --test`: 144 de 145; o que falha é o teste de tempo "4.000 falas em menos de 100 ms" (700 ms neste computador), que falha igual sem as minhas mudanças.
 
 ## Ao terminar
 Regra 9 do CLAUDE.md (mexe em android/: APK novo).

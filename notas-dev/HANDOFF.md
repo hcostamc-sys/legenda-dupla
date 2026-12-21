@@ -1,2 +1,2 @@
 # HANDOFF
-Nada em andamento. P24 (linha das respostas sem o pedaço reto na curva) em "testar". Triagem de 21/12 feita (P27–P31). Próximo: P27 (Sonnet alto), nome no topo, "i" menor e sem a nota da Wikipédia.
+Nada em andamento. P27 (nome no topo, "i" menor, sem a nota da Wikipédia) em "testar", APK 0.34. Próximo: P23 (Opus alto) — ou P25/P28, conforme a ordem do INDICE.

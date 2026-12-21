@@ -1,5 +1,5 @@
 # P24 — Comentários: linha das respostas sem o pedaço reto na curva
-Status: testar
+Status: concluído
 Modelo: Opus alto (correção de pacote entregue: pelo menos o nível do P22)
 Depende de: nada (corrige o P22)
 

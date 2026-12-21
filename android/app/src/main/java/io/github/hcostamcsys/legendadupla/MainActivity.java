@@ -20,10 +20,12 @@ import android.graphics.Paint;
 import android.graphics.Typeface;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.InsetDrawable;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.SystemClock;
 import android.provider.Settings;
+import android.text.TextUtils;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.InputDevice;
@@ -144,7 +146,7 @@ public class MainActivity extends Activity {
 
     private static final String ORIGEM_APP = "https://hcostamc-sys.github.io";
     private static final String PAGINA = ORIGEM_APP + "/legenda-dupla/";
-    private static final int VERSAO_APK = 33; // a página usa para saber o que o app sabe fazer
+    private static final int VERSAO_APK = 34; // a página usa para saber o que o app sabe fazer
     private static final int PEDIDO_NOTIFICACAO = 7;
     private static final String INICIO_YOUTUBE = "https://m.youtube.com/";
 
@@ -158,7 +160,11 @@ public class MainActivity extends Activity {
     /** P20: partes da barra de cima (para manter o ícone e o nome no meio da tela). */
     private FrameLayout barraTopo;
     private LinearLayout ladoEsquerdo, ladoDireito, centroBarra;
-    private TextView nomeBarra;
+    private TextView nomeBarra, botaoMeus;
+    private LinearLayout.LayoutParams pegadaEntrar;
+    /** P27: estado atual da barra de cima (para só mexer nas telas quando algo muda). */
+    private boolean barraCompacta = false;
+    private int nomeSp = 17;
     private String ultimoVideo = "";
     private long ultimoVideoEm = 0;
     private View telaCheia;
@@ -451,15 +457,23 @@ public class MainActivity extends Activity {
         nome.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
         nome.setTypeface(Typeface.DEFAULT_BOLD);
         nome.setSingleLine(true);
+        nome.setEllipsize(TextUtils.TruncateAt.END); // P27: último recurso; o nome nunca some
         nome.setPadding(dp(8), 0, 0, 0);
 
         TextView meus = criarBotao(getString(R.string.meus_videos), false);
+        botaoMeus = meus;
         meus.setContentDescription(getString(R.string.meus_videos_desc));
         meus.setOnClickListener(v -> abrirMeusVideos());
         TextView info = criarBotao("i", false);
         info.setTypeface(Typeface.create(Typeface.SERIF, Typeface.BOLD));
-        info.setTextSize(TypedValue.COMPLEX_UNIT_SP, 19);
+        info.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
         info.setPadding(0, 0, 0, 0);
+        // P27: círculo de 30 dp (tamanho do ícone do app) dentro da área de toque de 38 dp.
+        GradientDrawable circuloInfo = new GradientDrawable();
+        circuloInfo.setShape(GradientDrawable.OVAL);
+        circuloInfo.setColor(Color.parseColor("#262626"));
+        circuloInfo.setStroke(dp(1), Color.parseColor("#3a3a3a"));
+        info.setBackground(new InsetDrawable(circuloInfo, dp(4)));
         info.setContentDescription(getString(R.string.info_desc));
         info.setOnClickListener(v -> abrirInformacoes());
         botaoEntrar = criarBotao(getString(R.string.entrar), true);
@@ -476,7 +490,8 @@ public class MainActivity extends Activity {
         direita.setGravity(Gravity.CENTER_VERTICAL);
         direita.addView(info, new LinearLayout.LayoutParams(dp(38), dp(38)));
         LinearLayout.LayoutParams pe = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(38));
-        pe.leftMargin = dp(8);
+        pe.leftMargin = dp(4);
+        pegadaEntrar = pe;
         direita.addView(botaoEntrar, pe);
 
         LinearLayout centro = new LinearLayout(this);
@@ -613,28 +628,78 @@ public class MainActivity extends Activity {
     private void atualizarBotaoEntrar() {
         if (botaoEntrar == null) return;
         botaoEntrar.setVisibility(conectadoAoYoutube() ? View.GONE : View.VISIBLE);
+        if (barraTopo != null) barraTopo.post(this::ajustarCentroBarra); // P27: o nome acompanha o Entrar
     }
 
-    /** P20: ícone + nome no meio da tela; sem espaço para o nome inteiro, ele some e o ícone fica. */
+    /** P27: largura (px) do texto em negrito no tamanho dado em sp (a mesma conta de botões e nome). */
+    private int larguraTexto(String texto, int sp) {
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        p.setTypeface(Typeface.DEFAULT_BOLD);
+        p.setTextSize(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, sp, getResources().getDisplayMetrics()));
+        return (int) Math.ceil(p.measureText(texto));
+    }
+
+    /** P27: larguras (px) dos dois lados da barra, no modo normal ou compacto (botões menores). */
+    private int[] largurasDosLados(boolean compacto, boolean comEntrar) {
+        int sp = compacto ? 13 : 14;
+        int pad = dp(compacto ? 9 : 14);
+        int esq = larguraTexto(botaoMeus.getText().toString(), sp) + 2 * pad;
+        int dir = dp(38);
+        if (comEntrar) {
+            dir += dp(compacto ? 0 : 4) + larguraTexto(botaoEntrar.getText().toString(), sp) + 2 * pad;
+        }
+        return new int[] {esq, dir};
+    }
+
+    /**
+     * P27: ícone + nome sempre visíveis no meio da barra. Escolhe o primeiro que cabe no meio exato da tela:
+     * nome de 17 a 15 sp com botões normais; depois botões compactos e nome de 17 a 13 sp. Se nem assim,
+     * o bloco usa o espaço entre os dois lados (nome em 13 sp, com reticências se faltar). O nome nunca some.
+     * A conta usa a medida dos textos, não a largura atual das telas, para não ficar oscilando.
+     */
     private void ajustarCentroBarra() {
-        if (barraTopo == null || barraTopo.getWidth() == 0) return;
-        int lado = Math.max(ladoEsquerdo.getWidth(), ladoDireito.getWidth()) + dp(6);
+        if (barraTopo == null || barraTopo.getWidth() == 0 || botaoMeus == null) return;
+        int total = barraTopo.getWidth() - barraTopo.getPaddingLeft() - barraTopo.getPaddingRight();
+        boolean comEntrar = botaoEntrar.getVisibility() == View.VISIBLE;
+        String texto = nomeBarra.getText().toString();
+        int icone = dp(30) + nomeBarra.getPaddingLeft();
+        for (int modo = 0; modo < 2; modo++) {
+            boolean compacto = modo == 1;
+            int[] lados = largurasDosLados(compacto, comEntrar);
+            int lado = Math.max(lados[0], lados[1]) + dp(6);
+            for (int sp = 17; sp >= (compacto ? 13 : 15); sp--) {
+                if (total - 2 * lado >= icone + larguraTexto(texto, sp)) {
+                    aplicarBarra(compacto, sp, lado, lado);
+                    return;
+                }
+            }
+        }
+        int[] lados = largurasDosLados(true, comEntrar);
+        aplicarBarra(true, 13, lados[0] + dp(6), lados[1] + dp(6));
+    }
+
+    /** P27: aplica o resultado de {@link #ajustarCentroBarra} mexendo só no que mudou. */
+    private void aplicarBarra(boolean compacto, int spNome, int margemEsq, int margemDir) {
+        if (compacto != barraCompacta) {
+            barraCompacta = compacto;
+            int pad = dp(compacto ? 9 : 14);
+            for (TextView b : new TextView[] {botaoMeus, botaoEntrar}) {
+                b.setTextSize(TypedValue.COMPLEX_UNIT_SP, compacto ? 13 : 14);
+                b.setPadding(pad, 0, pad, 0);
+            }
+            pegadaEntrar.leftMargin = dp(compacto ? 0 : 4);
+            botaoEntrar.setLayoutParams(pegadaEntrar);
+        }
+        if (spNome != nomeSp) {
+            nomeSp = spNome;
+            nomeBarra.setTextSize(TypedValue.COMPLEX_UNIT_SP, spNome);
+        }
         FrameLayout.LayoutParams p = (FrameLayout.LayoutParams) centroBarra.getLayoutParams();
-        boolean mudou = false;
-        if (p.leftMargin != lado || p.rightMargin != lado) {
-            p.leftMargin = lado;
-            p.rightMargin = lado;
-            mudou = true;
+        if (p.leftMargin != margemEsq || p.rightMargin != margemDir) {
+            p.leftMargin = margemEsq;
+            p.rightMargin = margemDir;
+            centroBarra.setLayoutParams(p);
         }
-        int livre = barraTopo.getWidth() - barraTopo.getPaddingLeft() - barraTopo.getPaddingRight() - 2 * lado;
-        int precisa = dp(30) + nomeBarra.getPaddingLeft()
-                + (int) Math.ceil(nomeBarra.getPaint().measureText(nomeBarra.getText().toString()));
-        int vis = livre >= precisa ? View.VISIBLE : View.GONE;
-        if (nomeBarra.getVisibility() != vis) {
-            nomeBarra.setVisibility(vis);
-            mudou = true;
-        }
-        if (mudou) centroBarra.setLayoutParams(p);
     }
 
     private static final String SITE_PROJETO = "https://github.com/hcostamc-sys/legenda-dupla";

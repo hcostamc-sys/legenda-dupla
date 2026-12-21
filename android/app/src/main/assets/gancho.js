@@ -130,11 +130,14 @@
     '.ytp-pause-overlay, .ytp-pause-overlay-container, .ytp-ce-element, .html5-endscreen, .videowall-endscreen,',
     '.ytp-endscreen-content, .ytp-suggested-action, .ytp-featured-product, .ytp-iv-player-content, .iv-branding,',
     '.branding-img-container, .annotation, .ytp-cards-teaser, .ytp-cards-button, .ytp-paid-content-overlay,',
-    '.ytp-caption-window-container, .ytp-contextmenu',
+    '.ytp-caption-window-container, .ytp-contextmenu,',
+    // P27: nota de informação sobre o vídeo (Wikipédia etc.) no canto superior esquerdo.
+    '.ytp-info-panel-preview, .ytp-info-panel-detail, .ytp-info-panel-detail-skrim, .ytp-info-panel-action-item',
     '{ display: none !important; }',
     // Variações de nome (player para celular): pelo pedaço do nome, sem tocar no que é de anúncio.
     ':is([class*="share-button"], [class*="watermark"], [class*="bezel"], [class*="pause-overlay"],',
-    '[class*="player-controls"], [class*="play-pause"], [class*="chrome-top"], [class*="title-channel"])',
+    '[class*="player-controls"], [class*="play-pause"], [class*="chrome-top"], [class*="title-channel"],',
+    '[class*="info-panel"])',
     ':not(.video-ads *):not([class*="ad-"]) { display: none !important; }',
     // Botão grande de tocar: só some depois que o vídeo tocou uma vez (antes, pode ser preciso tocar nele).
     'html.ld-tocou :is(.ytp-large-play-button, [class*="large-play-button"], .ytp-cued-thumbnail-overlay):not(.video-ads *)',
