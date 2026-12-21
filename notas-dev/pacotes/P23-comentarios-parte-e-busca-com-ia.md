@@ -1,5 +1,5 @@
 # P23 — Comentários — parte E, busca com IA e ir até o comentário
-Status: pendente
+Status: testar
 Modelo: Opus alto
 Depende de: P22, P21, P06
 
@@ -45,6 +45,16 @@ Suposição a confirmar no teste: a busca olha os primeiros 1000 comentários (c
 ## Testes
 - Automático: `node --test` (testes novos em `tests/comentarios.test.mjs`); `--check` dos JS mexidos.
 - Manual: com chave → buscar uma ideia → resultados → tocar numa resposta → abre, rola, pisca; tirar a chave → busca simples com aviso.
+
+## Feito (21/12/2026, sem APK novo; página ld-v58)
+- A lupa pede ao app `comentariosTodos` (limite 1000, com respostas) uma vez por vídeo e mostra "Lendo comentários… N". Busca digitada antes do lote chegar roda quando ele chega.
+- Busca: a simples (palavras sem acento/maiúsculas; palavra de até 2 letras só inteira) sai na hora; com a chave "Pronto", a IA procura em lotes de até 200 comentários / 30 000 caracteres (cada um cortado em 400), 2 pedidos ao mesmo tempo, e os achados entram conforme cada lote volta. Ordem: frase igual → iguais da IA e todas as palavras → relacionados.
+- Sem chave, chave recusada (vira "Indisponível", como no P11), cota, sem internet ou IA sem resposta: fica a busca simples, com um aviso do motivo e o botão "Configurar" (abre a janela da chave, agora por cima dos comentários) ou "Tentar com IA". Salvar a chave por ali refaz a busca com a IA.
+- Resultado: círculo, "@autor • data", "resposta a @fulano" e o trecho com as palavras em negrito; texto longo corta perto do achado com "…".
+- Tocar: fecha a busca → aba atual se já tem o comentário; senão "Principais", completada com os do lote até ele (as páginas que chegam depois não repetem) → se é resposta, abre a conversa com as respostas do lote → texto inteiro (sem "Ler mais") → rola até o meio → vinheta (a tela escurece forte em volta) + piscada suave, 1,6 s → volta ao normal. Os resultados ficam guardados: a lupa de novo mostra os mesmos.
+- Conferido com Playwright em 360 px (ponte do app e Gemini simulados): ordem, destaques, "resposta a", abrir a conversa até a 46ª, centralizar, sem repetidos, aviso sem chave e janela da chave por cima.
+- Lições: 2 (prints em 360 px, estilo da janela do P22; corrigida a margem da linha de estado), 3 (comentários só pelo `mandarAoApp`), 4 (rede/demora/5xx = 1 nova tentativa; "Sem internet" só com `navigator.onLine === false`), 6 (`data-id`/`ldFio` novos; grep feito), 7 (nenhum botão novo sem função).
+- Suposição a confirmar no teste: primeiros 1000 comentários (com respostas).
 
 ## Ao terminar
 Regra 9 do CLAUDE.md.

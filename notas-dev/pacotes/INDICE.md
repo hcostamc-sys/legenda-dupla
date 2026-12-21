@@ -26,7 +26,7 @@
 | P22 | Comentários — parte D, tela no estilo do YouTube com abas e lupa | 4 (log 09/12) | 4 | Opus alto | P21, P18 | concluído |
 | P24 | Comentários: linha das respostas sem o pedaço reto na curva | 1 (2º log 09/12) | 1 | Opus alto | nada | concluído |
 | P27 | Nome do app sempre ao lado do ícone, "i" menor e vídeo sem a nota da Wikipédia (APK) | 1, 2, 7 (log 21/12) | 3 | Sonnet alto | nada | testar |
-| P23 | Comentários — parte E, busca com IA e ir até o comentário | 5 (log 09/12) | 4 | Opus alto | P22, P21, P06 | pendente |
+| P23 | Comentários — parte E, busca com IA e ir até o comentário | 5 (log 09/12) | 4 | Opus alto | P22, P21, P06 | testar |
 | P25 | Comentários — parte F, app: curtir e responder com a conta do YouTube (APK) | 2, 3 (2º log 09/12) | 4 | Opus extra alto | P21 | pendente |
 | P26 | Comentários — parte G, tela: curtir, não curtir e responder ali mesmo | 2, 3 (2º log 09/12) | 4 | Opus alto | P25, P24 | pendente |
 | P28 | Tocar em segundo plano — parte A: som fora do app e com a tela apagada (APK + página) | 6 (log 21/12) | 4 | Opus extra alto | nada | pendente |

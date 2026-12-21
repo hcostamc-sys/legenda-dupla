@@ -2174,7 +2174,8 @@ html[data-troca="volta"]::view-transition-old(root) { animation-name: vt-recua-d
 /* P23: busca nos comentários. A janela fica logo abaixo das outras (chave do Tradutor com IA e tutorial abrem por cima). */
 #tela-comentarios { z-index: 39; }
 .comentarios-rolagem.buscando > :not(#comentarios-busca-area) { display: none !important; }
-.comentarios-busca-estado { display: flex; align-items: center; gap: 8px; margin: 12px 16px 0; font-size: 13px; line-height: 18px; color: var(--yt-texto-2); }
+/* .caixa-comentarios na frente: vence o ".dialogo-caixa p" (margem 0 0 12px) */
+.caixa-comentarios .comentarios-busca-estado { display: flex; align-items: center; gap: 8px; margin: 12px 16px 0; font-size: 13px; line-height: 18px; color: var(--yt-texto-2); }
 .comentarios-busca-estado[hidden], .comentarios-busca-aviso[hidden], .comentarios-busca-aviso-botao[hidden] { display: none; }
 .comentarios-busca-estado .roda-mini { width: 16px; height: 16px; border-width: 2px; }
 .comentarios-busca-aviso { margin: 12px 12px 0; padding: 10px 12px 4px; border-radius: 12px; background: var(--yt-cinza-1); }
@@ -2191,7 +2192,8 @@ html[data-troca="volta"]::view-transition-old(root) { animation-name: vt-recua-d
   font-weight: 500;
   cursor: pointer;
 }
-.comentario-resultado { padding-bottom: 12px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.comentario-resultado { padding-bottom: 14px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.caixa-comentarios .comentario-resultado .comentario-texto { margin-bottom: 0; }
 .comentario-resultado:active { background: var(--yt-cinza-1); }
 .comentario-resultado:focus-visible { outline: 2px solid var(--yt-azul); outline-offset: -2px; }
 .comentario-resposta-a { font-size: 12px; line-height: 16px; color: var(--yt-texto-2); overflow-wrap: anywhere; }
