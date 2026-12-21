@@ -65,3 +65,7 @@ Regra 9 do CLAUDE.md (mexe em android/: APK novo).
 - Caminho A (pelo app): `voz/ComentariosConta.java` (puro: SAPISIDHASH + 1P/3P, fichas, estado, comentário criado, menu da conta, guarda por vídeo); gancho por thread em `BaixadorHttp` (`CONTA`) que só a busca dos comentários liga; 401/403 repete sem a conta. `Comentarios.buscar(…, cookie)`, `curtir`, `responder`, `comentar`, `conta`. Caminho B não foi preciso escrever; se o celular mostrar "recusada" ou "não reconheceu", ele é o próximo passo.
 - Testes Java (no Actions, branch `voz-p25`): exemplo real sem conta, exemplo com conta montado do formato público, comentário criado, cabeçalho conferido com o hashlib do Python.
 
+## Teste no celular (21/12/2026)
+- Com conta: curtir → `estado: ok`, YouTube `STATUS_SUCCEEDED` / `FEEDBACK_LIKE`, `loggedOut: false` (a conta foi reconhecida pelo caminho A). Polegar ficou azul depois de 1 a 2 s (tempo da ida ao YouTube; a tela do P26 muda na hora).
+- Sem conta: `estado: semConta`, sem chamar o YouTube.
+- Falta confirmar: tocar de novo tira a curtida; a curtida aparece no app oficial. Responder não tinha botão neste pacote (é do P26).

@@ -9,6 +9,7 @@ Na janela de comentários, os polegares e o balão funcionam como no app oficial
 ## Itens do log (texto original do Heric, 09/12/2026)
 - 2: "A função de curtir não estão funcionando"
 - 3: "ao clicar no balão pra responder, não quero que abra o app oficial, quero responder ali mesmo, igual no app oficial."
+- Teste do P25 (21/12/2026), já previstos aqui: "o ícone de curtir ficou azul, mas ele tem que ser preenchido com cor azul também"; "Ao clicar em curtir outros comentários, existe um delay (só fica azul depois de uns 1 a 2s)"; "Os botoes de responder qualquer um dos comentários existentes não estão funcionando." (O diagnóstico do P25 só pintava o contorno e esperava a resposta do YouTube; o balão ainda era só desenho.)
 - Referência: 3º print (app oficial respondendo): lista escurecida por trás, faixa "Respondendo para @maestrosdaia", foto da conta à esquerda, campo arredondado com "@maestrosdaia" já escrito, teclado aberto.
 
 ## Onde mexer (do MAPA)
@@ -20,7 +21,7 @@ Na janela de comentários, os polegares e o balão funcionam como no app oficial
 - `sw.js` — `CACHE`.
 
 ## O que fazer
-1. Polegares: `button` de verdade. Tocar em "curtir" → muda na hora (ícone cheio, número +1) e manda `comentarioCurtir`; tocar de novo tira. "Não curtir" tira a curtida se houver (e vice-versa), como no YouTube; não curtir não mostra número. Se o app responder erro, volta ao estado anterior e mostra um aviso curto. Estado inicial pelo `minhaCurtida` (P25).
+1. Polegares: `button` de verdade. Tocar em "curtir" → muda na hora, sem esperar o app (ícone preenchido em azul `#3ea6ff`, pedido do Heric em 21/12, diferente do branco do app oficial; número +1) e manda `comentarioCurtir`; tocar de novo tira. "Não curtir" tira a curtida se houver (e vice-versa), como no YouTube; não curtir não mostra número. Se o app responder erro, volta ao estado anterior e mostra um aviso curto. Estado inicial pelo `minhaCurtida` (P25).
 2. Balão: abre o campo no rodapé com a faixa "Respondendo para @autor" e "@autor " já escrito, cursor no fim, teclado aberto; a lista fica escurecida por trás e tocar nela ou no voltar do celular fecha o campo (perguntar "Descartar?" se já tiver texto além do "@autor "). Resposta de uma resposta: responde no mesmo fio (pai = comentário raiz), com o "@" da pessoa respondida, como no YouTube.
 3. Rodapé "Adicione um comentário…": abre o mesmo campo sem a faixa e envia `comentarioNovo`.
 4. Enviar (botão de enviar aparece quando há texto): desliga o botão, mostra o círculo de espera; com `ok`, fecha o campo, abre a conversa do pai e põe a resposta no fim dela (comentário novo: no topo da aba aberta), com o mesmo desenho dos outros. Com erro, o texto fica no campo e aparece o aviso.
