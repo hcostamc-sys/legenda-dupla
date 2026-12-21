@@ -28,8 +28,9 @@
 | P27 | Nome do app sempre ao lado do ícone, "i" menor e vídeo sem a nota da Wikipédia (APK) | 1, 2, 7 (log 21/12) | 3 | Sonnet alto | nada | concluído |
 | P23 | Comentários — parte E, busca com IA e ir até o comentário | 5 (log 09/12) | 4 | Opus alto | P22, P21, P06 | concluído |
 | P25 | Comentários — parte F, app: curtir e responder com a conta do YouTube (APK) | 2, 3 (2º log 09/12) | 4 | Opus extra alto | P21 | concluído |
-| P26 | Comentários — parte G, tela: curtir, não curtir e responder ali mesmo | 2, 3 (2º log 09/12) | 4 | Opus alto | P25, P24 | testar |
+| P26 | Comentários — parte G, tela: curtir, não curtir e responder ali mesmo | 2, 3 (2º log 09/12) | 4 | Opus alto | P25, P24 | concluído |
 | P28 | Tocar em segundo plano — parte A: som fora do app e com a tela apagada (APK + página) | 6 (log 21/12) | 4 | Opus extra alto | nada | pendente |
+| P32 | Busca com IA nos comentários sem resultados sem relação | relato do teste do P26 (21/12) | 3 | Opus extra alto | nada | pendente |
 | P29 | Tocar em segundo plano — parte B: tela de bloqueio, fone e notificação completa (APK) | 6 (log 21/12) | 4 | Opus alto | P28 | pendente |
 | P30 | Canal, Inscrever-se, compartilhar e copiar — parte A, app (APK) | 3, 5 (log 21/12) | 4 | Opus alto | P25 | pendente |
 | P31 | Canal, Inscrever-se, compartilhar e copiar — parte B, linha no topo da caixa de legenda | 3, 5 (log 21/12) | 4 | Opus médio | P30, P26 | pendente |
@@ -83,3 +84,6 @@ Suposições: a conta é a do botão Entrar da tela inicial do Legenda Dupla; s�
 8. Era pergunta: curtir e responder nos comentários já estão na fila → P25 (app, conta do YouTube) e P26 (tela). Nada novo.
 
 Ordem: o P27 entra antes do P23 (rápido e corrige falha do P20). Versões do APK na ordem da tabela: P27 = 34, P25 = 35, P28 = 36, P29 = 37, P30 = 38. (21/12: a correção do P27 usou a 35; o P25 ficou com a 36, e os seguintes sobem 1: P28 = 37, P29 = 38, P30 = 39.)
+
+## Relato de 21/12/2026 (teste do P26)
+- "Tudo funcionando no teste de comentários (só os resultados da IA que tá entregando comentários nada a ver, sem relação com o que coloquei na busca)" → P26 concluído; a busca com IA é falha do P23 → P32 (entra depois do P28). Lição 5 ampliada para resposta de IA.

@@ -1,5 +1,5 @@
 # P26 — Comentários — parte G, tela: curtir, não curtir e responder ali mesmo
-Status: testar
+Status: concluído
 Modelo: Opus alto
 Depende de: P25, P24
 
