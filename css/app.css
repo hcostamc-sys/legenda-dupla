@@ -2171,3 +2171,39 @@ html[data-troca="volta"]::view-transition-old(root) { animation-name: vt-recua-d
   text-decoration: none;
 }
 .comentarios-escrever:active { background: #3f3f3f; }
+/* P23: busca nos comentários. A janela fica logo abaixo das outras (chave do Tradutor com IA e tutorial abrem por cima). */
+#tela-comentarios { z-index: 39; }
+.comentarios-rolagem.buscando > :not(#comentarios-busca-area) { display: none !important; }
+.comentarios-busca-estado { display: flex; align-items: center; gap: 8px; margin: 12px 16px 0; font-size: 13px; line-height: 18px; color: var(--yt-texto-2); }
+.comentarios-busca-estado[hidden], .comentarios-busca-aviso[hidden], .comentarios-busca-aviso-botao[hidden] { display: none; }
+.comentarios-busca-estado .roda-mini { width: 16px; height: 16px; border-width: 2px; }
+.comentarios-busca-aviso { margin: 12px 12px 0; padding: 10px 12px 4px; border-radius: 12px; background: var(--yt-cinza-1); }
+.comentarios-busca-aviso p { margin: 0; font-size: 13px; line-height: 18px; color: var(--yt-texto); }
+.comentarios-busca-aviso-botao {
+  display: block;
+  min-height: 36px;
+  margin: 2px 0 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--yt-azul);
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.comentario-resultado { padding-bottom: 12px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.comentario-resultado:active { background: var(--yt-cinza-1); }
+.comentario-resultado:focus-visible { outline: 2px solid var(--yt-azul); outline-offset: -2px; }
+.comentario-resposta-a { font-size: 12px; line-height: 16px; color: var(--yt-texto-2); overflow-wrap: anywhere; }
+.comentario-resultado mark { padding: 0 1px; border-radius: 3px; background: rgba(255, 255, 255, 0.16); color: var(--yt-texto); font-weight: 700; }
+/* vinheta: a tela escurece forte em volta do comentário (o gradiente é montado no app.js) e ele pisca suave */
+.comentarios-vinheta { position: fixed; inset: 0; z-index: 2; pointer-events: none; opacity: 0; }
+.comentarios-vinheta[hidden] { display: none; }
+.comentarios-vinheta.ativa { animation: com-vinheta 1.6s ease both; }
+@keyframes com-vinheta { 0% { opacity: 0; } 15% { opacity: 1; } 75% { opacity: 1; } 100% { opacity: 0; } }
+.comentarios-vinheta-luz { position: absolute; border-radius: 12px; background: #fff; opacity: 0; }
+.comentarios-vinheta.ativa .comentarios-vinheta-luz { animation: com-piscada 1.6s ease-in-out both; }
+@keyframes com-piscada { 0% { opacity: 0; } 22% { opacity: 0.13; } 42% { opacity: 0.02; } 62% { opacity: 0.13; } 88%, 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .comentarios-vinheta.ativa .comentarios-vinheta-luz { animation: none; opacity: 0.08; }
+}

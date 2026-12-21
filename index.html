@@ -730,7 +730,15 @@
       <input id="comentarios-busca-campo" type="search" placeholder="Pesquisar nos comentários" enterkeyhint="search" autocomplete="off" aria-label="Pesquisar nos comentários">
     </form>
     <div id="comentarios-rolagem" class="comentarios-rolagem">
-      <p id="comentarios-busca-aviso" class="dica comentarios-aviso" hidden>A busca nos comentários chega na próxima atualização.</p>
+      <!-- P23: resultados da lupa (com a busca aberta, as listas das abas somem) -->
+      <div id="comentarios-busca-area" class="comentarios-busca-area" hidden>
+        <div id="comentarios-busca-aviso" class="comentarios-busca-aviso" hidden>
+          <p id="comentarios-busca-aviso-texto"></p>
+          <button id="comentarios-busca-aviso-botao" type="button" class="comentarios-busca-aviso-botao"></button>
+        </div>
+        <p id="comentarios-busca-estado" class="comentarios-busca-estado" aria-live="polite"><span id="comentarios-busca-roda" class="roda roda-mini" hidden aria-hidden="true"></span><span id="comentarios-busca-estado-texto"></span></p>
+        <ul id="comentarios-resultados" class="comentarios-lista comentarios-resultados"></ul>
+      </div>
       <p id="comentarios-ordem-aviso" class="dica comentarios-aviso" hidden></p>
       <ul id="comentarios-lista" class="comentarios-lista" data-aba="principais"></ul>
       <ul id="comentarios-lista-recentes" class="comentarios-lista" data-aba="recentes" hidden></ul>
@@ -742,6 +750,8 @@
       <a id="comentarios-escrever" class="comentarios-escrever" href="#" target="_blank" rel="noopener" title="Abre o vídeo no YouTube para escrever">Adicione um comentário…</a>
     </div>
   </div>
+  <!-- P23: vinheta e piscada em volta do comentário escolhido na busca (não recebe toques) -->
+  <div id="comentarios-vinheta" class="comentarios-vinheta" hidden aria-hidden="true"><div class="comentarios-vinheta-luz"></div></div>
 </div>
 
 <!-- ============================== TUTORIAL: COMO CONSEGUIR A CHAVE (P06) ============================== -->

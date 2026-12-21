@@ -12,6 +12,7 @@ import {
 } from './modelos.js';
 import {
   textosPendentes, aplicarMapa, traduzirTodos, detectarIdiomaTexto, significadoPalavra, testarChaveGemini, limparChave, sentidosIA,
+  buscarComentariosIA,
 } from './traducao.js';
 import {
   listaIdiomas, nomeIdioma, nomeCodigoIdioma, idiomaDoSistema, idiomaInterface, codigoTradutor, mesmoIdioma, urlDicionario,
@@ -22,7 +23,10 @@ import { lerTimedText, infoUrl, faixaSugerida } from './timedtext.js';
 import { urlBusca, misturarFiltros, OPCOES_FILTROS } from './busca.js';
 import { ligarGestos, TOQUE_MAX_MS } from './gestos.js';
 import { criarVoz } from './voz.js';
-import { abreviarNumero, textoEstadoComentarios, dataCurta, inicialAutor, corAutor } from './comentarios.js';
+import {
+  abreviarNumero, textoEstadoComentarios, dataCurta, inicialAutor, corAutor,
+  buscarSimples, trechoComDestaque, lotesBusca, juntarAchados, ordenarAchados,
+} from './comentarios.js';
 import {
   carregarAjustes, salvarAjustes, salvarVideo, AJUSTES_PADRAO, obterVideo, listarVideos,
   apagarVideo, montarBackup, importarBackup, estaSoNaMemoria, carregarChaveIA, salvarChaveIA, apagarChaveIA,
@@ -2910,9 +2914,16 @@ function fecharTempoAssistido() {
 // O app (31+, P17) busca os comentários pelo NewPipe e responde em window.ldComentarios. O número aparece no
 // balão da barra de baixo; a janela mostra a lista e pede a próxima página ao chegar perto do fim.
 // P22: janela no jeito do YouTube no celular, com as abas "Principais" e "Mais recentes" (app 33+, P21), cada
-// uma com a sua lista guardada enquanto o vídeo está aberto, e a lupa (a busca em si é o P23).
+// uma com a sua lista guardada enquanto o vídeo está aberto, e a lupa.
+// P23: a lupa pede ao app o lote dos primeiros 1000 comentários com as respostas (P21) e procura nele: busca simples
+// pelas palavras sempre, e com a IA (chave do Tradutor com IA) pelo sentido. Tocar num resultado leva até ele.
 const COMENTARIOS_DEMORA_MS = 25000; // pedido sem resposta depois disso pode ser feito de novo
 const APK_COMENTARIOS_RECENTES = 33; // P21: ordem "Mais recentes"
+const APK_COMENTARIOS_TODOS = 33; // P21: leitura em lote (comentariosTodos), base da busca
+const LIMITE_BUSCA = 1000; // comentários lidos para a busca, contando as respostas
+const LOTE_DEMORA_MS = 180000; // leitura em lote sem notícia depois disso pode ser pedida de novo
+const IA_JUNTAS = 2; // pedidos ao Gemini ao mesmo tempo (limite grátis por minuto da chave)
+const VINHETA_MS = 1600; // vinheta e piscada em volta do comentário achado
 
 function podeComentarios() {
   return ANDROID && APK >= 31 && !!window.LDNativo;
@@ -2922,24 +2933,45 @@ function novaAbaComentarios() {
   return { estado: '', qtd: 0, proxima: '', pedindo: null, pedidoEm: 0, erroMais: '', rolagem: 0, ordemIndisponivel: false };
 }
 
+/** P23: lote lido para a busca (estado: '', 'lendo', 'ok', 'appAntigo' ou o estado de erro do app). */
+function novoLoteComentarios() {
+  return { estado: '', lidos: 0, lista: [], porId: new Map(), completo: false, pedidoEm: 0 };
+}
+
+/** P23: busca atual. achados = posição no lote → nível (0 frase igual, 1 iguais, 2 relacionados). */
+function novaBuscaComentarios() {
+  return { texto: '', achados: new Map(), ctl: null, procurando: false, falhas: 0, aviso: '', rolagem: 0 };
+}
+
 // abas: estado de cada lista. primeiras: fila das abas que pediram a 1ª página (pagina vazia nas duas; o app
 // responde na ordem dos pedidos). fichas: ficha da próxima página → aba.
 const COM = {
   id: '', total: -1, aba: 'principais', abas: { principais: novaAbaComentarios(), recentes: novaAbaComentarios() },
   primeiras: [], fichas: new Map(), respostas: new Map(), tocava: false,
+  lote: novoLoteComentarios(), busca: novaBuscaComentarios(),
 };
 
 const listaComentarios = (aba) => $(aba === 'recentes' ? '#comentarios-lista-recentes' : '#comentarios-lista');
 
+/** P23: ids dos comentários já na lista (filhos diretos do ul). */
+const idsDaLista = (ul) => new Set([...ul.children].map((li) => li.dataset.id).filter(Boolean));
+/** P23: o comentário de id `id` entre os filhos diretos do ul (ou null). */
+const acharNaLista = (ul, id) => [...ul.children].find((li) => li.dataset.id === id) || null;
+
 /** Vídeo novo: zera as listas e pede a primeira página de "Principais" (traz o número para o balão). */
 function iniciarComentarios(id) {
   fecharComentarios(false);
+  if (COM.lote.estado === 'lendo') mandarAoApp({ acao: 'comentariosTodos', cancelar: true });
+  COM.busca.ctl?.abort();
   Object.assign(COM, {
     id: id || '', total: -1, aba: 'principais', abas: { principais: novaAbaComentarios(), recentes: novaAbaComentarios() },
     primeiras: [], fichas: new Map(), respostas: new Map(),
+    lote: novoLoteComentarios(), busca: novaBuscaComentarios(),
   });
   listaComentarios('principais').textContent = '';
   listaComentarios('recentes').textContent = '';
+  $('#comentarios-resultados').textContent = '';
+  $('#comentarios-busca-campo').value = '';
   mostrarAbaComentarios();
   const ok = podeComentarios() && /^[A-Za-z0-9_-]{11}$/.test(COM.id);
   $('#btn-comentarios').hidden = !ok;
@@ -3006,8 +3038,9 @@ window.ldComentarios = (json) => {
   if (r.estado === 'ok') {
     const lista = Array.isArray(r.comentarios) ? r.comentarios : [];
     const frag = document.createDocumentFragment();
-    for (const c of lista) frag.append(elementoComentario(c, true));
     const ul = listaComentarios(aba);
+    const ja = idsDaLista(ul); // P23: a busca pode ter posto comentários do lote antes desta página chegar
+    for (const c of lista) if (!c?.id || !ja.has(c.id)) frag.append(elementoComentario(c, true));
     ul.append(frag);
     if (aba === COM.aba) medirTextosComentarios(ul);
     A.qtd += lista.length;
@@ -3039,6 +3072,7 @@ function iconeComentario(nome, classe = '') {
 function elementoComentario(c, comRespostas) {
   const li = document.createElement('li');
   li.className = 'comentario';
+  if (c.id) li.dataset.id = c.id; // P23: a busca acha o comentário na lista pelo id
   const foto = document.createElement('span');
   foto.className = 'comentario-foto';
   foto.setAttribute('aria-hidden', 'true');
@@ -3113,6 +3147,7 @@ function elementoComentario(c, comRespostas) {
     textoBotaoRespostas(b, fio);
     b.addEventListener('click', () => clicarRespostas(fio, corpo, b));
     corpo.append(b);
+    li.ldFio = { fio, corpo, botao: b }; // P23: a busca abre a conversa até a resposta achada
   }
   li.append(foto, corpo);
   return li;
@@ -3160,7 +3195,8 @@ function receberRespostas(resp, pagina, r) {
   botao.disabled = false;
   if (r.estado === 'ok') {
     const frag = document.createDocumentFragment();
-    for (const c of (Array.isArray(r.comentarios) ? r.comentarios : [])) frag.append(elementoComentario(c, false));
+    const ja = idsDaLista(fio.ul); // P23: respostas postas pela busca não se repetem
+    for (const c of (Array.isArray(r.comentarios) ? r.comentarios : [])) if (!c?.id || !ja.has(c.id)) frag.append(elementoComentario(c, false));
     fio.ul.append(frag);
     fio.ul.hidden = false;
     fio.aberto = true;
@@ -3216,7 +3252,7 @@ function desenharEstadoComentarios() {
 /** Janela aberta e lista perto do fim (ou curta demais para rolar): pede a próxima página da aba. */
 function conferirFimComentarios() {
   const A = COM.abas[COM.aba];
-  if ($('#tela-comentarios').hidden || !A.proxima || A.erroMais) return;
+  if ($('#tela-comentarios').hidden || buscaComentariosAberta() || !A.proxima || A.erroMais) return;
   if (A.pedindo !== null && !pedidoComentariosParado(A)) return;
   const r = $('#comentarios-rolagem');
   if (r.scrollTop + r.clientHeight >= r.scrollHeight - 400) pedirPaginaComentarios(COM.aba, A.proxima);
@@ -3257,17 +3293,397 @@ function trocarAbaComentarios(aba) {
   conferirFimComentarios();
 }
 
-/** P22: a lupa troca a linha das abas pela barra de busca (a busca em si é o P23). */
+/** P22: a lupa troca a linha das abas pela barra de busca; P23: e a lista da aba pelos resultados. */
 function abrirBuscaComentarios() {
+  const r = $('#comentarios-rolagem');
+  COM.abas[COM.aba].rolagem = r.scrollTop;
   $('#comentarios-barra').hidden = true;
   $('#comentarios-busca').hidden = false;
-  $('#comentarios-busca-campo').focus();
+  r.classList.add('buscando');
+  $('#comentarios-busca-area').hidden = false;
+  r.scrollTop = COM.busca.rolagem;
+  pedirLoteComentarios();
+  desenharBuscaComentarios();
+  if (!COM.busca.texto) $('#comentarios-busca-campo').focus();
 }
 
+/** Volta às abas. A busca e os resultados ficam guardados: abrir a lupa de novo mostra os mesmos. */
 function fecharBuscaComentarios() {
+  const r = $('#comentarios-rolagem');
+  const estava = buscaComentariosAberta();
+  if (estava) COM.busca.rolagem = r.scrollTop;
   $('#comentarios-busca').hidden = true;
-  $('#comentarios-busca-aviso').hidden = true;
+  $('#comentarios-busca-area').hidden = true;
+  r.classList.remove('buscando');
   $('#comentarios-barra').hidden = false;
+  if (estava) {
+    r.scrollTop = COM.abas[COM.aba].rolagem;
+    medirTextosComentarios(listaComentarios(COM.aba));
+  }
+}
+
+/** P23: pede ao app o lote para a busca (uma vez por vídeo; de novo só se falhou ou ficou sem notícia). */
+function pedirLoteComentarios(deNovo = false) {
+  const L = COM.lote;
+  if (!COM.id || L.estado === 'ok' || ['desativados', 'aoVivo', 'indisponivel'].includes(L.estado)) return;
+  if (APK < APK_COMENTARIOS_TODOS) { L.estado = 'appAntigo'; return; }
+  if (L.estado === 'lendo' && !deNovo && Date.now() - L.pedidoEm < LOTE_DEMORA_MS) return;
+  Object.assign(L, { estado: 'lendo', lidos: 0, pedidoEm: Date.now() });
+  mandarAoApp({ acao: 'comentariosTodos', id: COM.id, limite: LIMITE_BUSCA });
+}
+
+// P21: a cada página {id, progresso}; no fim {id, estado, total, limite, completo, comentarios, detalhe}.
+window.ldComentariosTodos = (json) => {
+  let r;
+  try { r = typeof json === 'string' ? JSON.parse(json) : json; } catch { return; }
+  const L = COM.lote;
+  if (!r || r.id !== COM.id || L.estado !== 'lendo') return; // de outro vídeo, ou já chegou
+  if (r.progresso !== undefined) {
+    L.lidos = Number(r.progresso) || 0;
+    L.pedidoEm = Date.now();
+    desenharBuscaComentarios();
+    return;
+  }
+  if (r.estado === 'ok') {
+    L.lista = (Array.isArray(r.comentarios) ? r.comentarios : []).filter((c) => c && typeof c === 'object');
+    L.porId = new Map(L.lista.filter((c) => c.id).map((c) => [c.id, c]));
+    L.completo = !!r.completo;
+    L.lidos = L.lista.length;
+    L.estado = 'ok';
+    if (COM.busca.texto) { rodarBuscaComentarios(COM.busca.texto); return; } // busca feita enquanto lia
+  } else {
+    L.estado = r.estado || 'erro';
+  }
+  desenharBuscaComentarios();
+};
+
+/**
+ * P23: procura no lote. A busca simples (palavras, sem acento) sai na hora; com a chave "Pronto", a IA procura
+ * pelo sentido em lotes de até 200 comentários (2 pedidos ao mesmo tempo) e os achados entram conforme cada
+ * lote volta. Sem chave, chave recusada ou falha da IA: fica a busca simples, com o aviso do motivo.
+ */
+async function rodarBuscaComentarios(texto) {
+  const B = COM.busca;
+  B.ctl?.abort();
+  Object.assign(B, { texto, achados: new Map(), ctl: null, procurando: false, falhas: 0, aviso: '', rolagem: 0 });
+  $('#comentarios-rolagem').scrollTop = 0;
+  if (!texto || COM.lote.estado !== 'ok') { // sem busca, ou o lote ainda não chegou (a busca roda quando chegar)
+    if (texto) pedirLoteComentarios();
+    desenharBuscaComentarios();
+    return;
+  }
+  const lista = COM.lote.lista;
+  for (const { i, nivel } of buscarSimples(lista, texto)) juntarAchados(B.achados, [i], nivel === 0 ? 0 : 1);
+  const chave = carregarChaveIA();
+  if (!chave?.ok) {
+    B.aviso = chave ? 'chave' : 'semChave';
+    desenharBuscaComentarios();
+    return;
+  }
+  const lotes = lotesBusca(lista);
+  const ctl = new AbortController();
+  B.ctl = ctl;
+  B.procurando = lotes.length > 0;
+  desenharBuscaComentarios();
+  let parou = null; // falha que vale para todos os lotes (chave recusada, cota): não adianta seguir
+  let proximo = 0;
+  const trabalhar = async () => {
+    while (proximo < lotes.length && !parou) {
+      const lote = lotes[proximo++];
+      let r;
+      try { r = await buscarComentariosIA(chave.chave, texto, lote, ctl.signal); } catch { return; } // cancelada
+      if (ctl.signal.aborted) return;
+      if (r.ok) {
+        juntarAchados(B.achados, r.iguais, 1);
+        juntarAchados(B.achados, r.relacionados, 2);
+      } else if (r.motivo === 'chave' || r.motivo === 'cota') {
+        parou = r;
+      } else {
+        B.falhas++;
+      }
+      desenharBuscaComentarios();
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(IA_JUNTAS, lotes.length) }, trabalhar));
+  if (ctl.signal.aborted || B.ctl !== ctl) return;
+  B.procurando = false;
+  B.ctl = null;
+  if (parou?.motivo === 'chave') {
+    salvarChaveIA(chave.chave, false); // o selo vira "Indisponível" até testar uma chave nova (como no P11)
+    atualizarCartoesIA();
+    B.aviso = 'chave';
+  } else if (parou) {
+    B.aviso = 'cota';
+  } else if (B.falhas) {
+    B.aviso = B.falhas >= lotes.length ? (navigator.onLine === false ? 'semInternet' : 'falhou') : 'parcial';
+  }
+  desenharBuscaComentarios();
+}
+
+/** Aviso acima dos resultados: [texto, rótulo do botão, ação do botão]. */
+function avisoBuscaComentarios() {
+  const L = COM.lote;
+  const B = COM.busca;
+  if (L.estado && !['ok', 'lendo', 'appAntigo'].includes(L.estado)) {
+    const pode = L.estado === 'semInternet' || L.estado === 'erro';
+    const texto = L.estado === 'erro' ? 'Não foi possível ler os comentários para a busca.' : textoEstadoComentarios(L.estado);
+    return [texto, pode ? 'Tentar de novo' : '', 'lote'];
+  }
+  if (!B.texto || L.estado !== 'ok') return ['', '', ''];
+  return {
+    semChave: ['Busca simples, só pelas palavras. Para buscar também pelo sentido, configure o Tradutor com IA.', 'Configurar', 'chave'],
+    chave: ['O Tradutor com IA está sem uma chave aceita pelo Google: busca simples, só pelas palavras.', 'Trocar chave', 'chave'],
+    cota: ['A cota grátis da IA acabou por agora: busca simples, só pelas palavras.', '', ''],
+    semInternet: ['Sem internet: busca simples, só pelas palavras.', 'Tentar com IA', 'repetir'],
+    falhou: ['A IA não respondeu agora: busca simples, só pelas palavras.', 'Tentar com IA', 'repetir'],
+    parcial: ['A IA não respondeu sobre parte dos comentários; nessa parte, a busca foi só pelas palavras.', 'Tentar com IA', 'repetir'],
+  }[B.aviso] || ['', '', ''];
+}
+
+function acaoAvisoBusca(acao) {
+  if (acao === 'chave') abrirJanelaChave();
+  else if (acao === 'repetir') rodarBuscaComentarios(COM.busca.texto);
+  else if (acao === 'lote') { pedirLoteComentarios(true); desenharBuscaComentarios(); }
+}
+
+/** Chave salva pela janela aberta no aviso da busca: procura de novo, agora com a IA. */
+function buscaComentariosAposChave() {
+  const B = COM.busca;
+  if ($('#tela-comentarios').hidden || !buscaComentariosAberta() || !B.texto) return;
+  if ((B.aviso === 'semChave' || B.aviso === 'chave') && carregarChaveIA()?.ok) rodarBuscaComentarios(B.texto);
+}
+
+const numeroPt = (n) => Number(n).toLocaleString('pt-BR');
+
+/** Linha de estado, aviso e lista de resultados (só com a busca aberta; abrir a lupa desenha de novo). */
+function desenharBuscaComentarios() {
+  if ($('#comentarios-busca-area').hidden) return;
+  const L = COM.lote;
+  const B = COM.busca;
+  const n = B.achados.size;
+  const resultados = n === 1 ? '1 resultado' : `${numeroPt(n)} resultados`;
+  let estado = '';
+  let roda = false;
+  if (L.estado === 'appAntigo') {
+    estado = 'Para pesquisar nos comentários, instale a versão nova do app.';
+  } else if (L.estado === 'lendo') {
+    roda = true;
+    estado = L.lidos ? `Lendo comentários… ${numeroPt(L.lidos)}` : 'Lendo comentários…';
+  } else if (L.estado === 'ok' && !B.texto) {
+    estado = L.completo
+      ? 'Pesquise uma palavra, frase ou assunto.'
+      : `Pesquise uma palavra, frase ou assunto nos primeiros ${numeroPt(L.lista.length)} comentários (com as respostas).`;
+  } else if (L.estado === 'ok' && B.procurando) {
+    roda = true;
+    estado = n ? `${resultados} · procurando com a IA…` : 'Procurando com a IA…';
+  } else if (L.estado === 'ok') {
+    estado = n ? resultados : 'Nenhum comentário encontrado.';
+  }
+  $('#comentarios-busca-estado-texto').textContent = estado;
+  $('#comentarios-busca-roda').hidden = !roda;
+  $('#comentarios-busca-estado').hidden = !estado;
+  const [aviso, botao, acao] = avisoBuscaComentarios();
+  $('#comentarios-busca-aviso').hidden = !aviso;
+  $('#comentarios-busca-aviso-texto').textContent = aviso;
+  const b = $('#comentarios-busca-aviso-botao');
+  b.hidden = !botao;
+  b.textContent = botao;
+  b.dataset.acao = acao;
+  const ul = $('#comentarios-resultados');
+  const frag = document.createDocumentFragment();
+  if (L.estado === 'ok' && B.texto) for (const i of ordenarAchados(B.achados)) frag.append(elementoResultado(i, B.texto));
+  ul.replaceChildren(frag);
+}
+
+/** Um resultado: círculo | "@autor • data", "resposta a @fulano" e o trecho com as palavras da busca destacadas. */
+function elementoResultado(i, busca) {
+  const c = COM.lote.lista[i];
+  const li = document.createElement('li');
+  li.className = 'comentario comentario-resultado';
+  li.dataset.i = String(i);
+  li.tabIndex = 0;
+  li.setAttribute('role', 'button');
+  const foto = document.createElement('span');
+  foto.className = 'comentario-foto';
+  foto.setAttribute('aria-hidden', 'true');
+  foto.textContent = inicialAutor(c.autor);
+  foto.style.background = corAutor(c.autor);
+  const corpo = document.createElement('div');
+  corpo.className = 'comentario-corpo';
+  const cabeca = document.createElement('div');
+  cabeca.className = 'comentario-cabeca';
+  const autor = document.createElement('span');
+  autor.className = 'comentario-autor';
+  autor.translate = false;
+  autor.textContent = c.autor || '';
+  cabeca.append(autor);
+  const quando = dataCurta(c.em);
+  if (quando) cabeca.append(` • ${quando}`);
+  corpo.append(cabeca);
+  if (c.paiId) {
+    const pai = COM.lote.porId.get(c.paiId);
+    const linha = document.createElement('div');
+    linha.className = 'comentario-resposta-a';
+    linha.append('resposta a ');
+    const quem = document.createElement('span');
+    quem.translate = false;
+    quem.textContent = pai?.autor || 'um comentário';
+    linha.append(quem);
+    corpo.append(linha);
+  }
+  const texto = document.createElement('p');
+  texto.className = 'comentario-texto recolhido';
+  texto.translate = false;
+  for (const { t: pedaco, destaque } of trechoComDestaque(c.texto, busca)) {
+    if (!destaque) { texto.append(pedaco); continue; }
+    const m = document.createElement('mark');
+    m.textContent = pedaco;
+    texto.append(m);
+  }
+  corpo.append(texto);
+  li.append(foto, corpo);
+  return li;
+}
+
+/**
+ * P23: tocar num resultado. Fecha a busca, acha o comentário principal na aba atual (ou em "Principais",
+ * completada pelo lote até ele), abre a conversa se o achado é uma resposta, rola até ele e faz a vinheta.
+ */
+function irParaComentario(i) {
+  const c = COM.lote.lista[i];
+  if (!c) return;
+  const raizId = c.paiId || c.id;
+  fecharBuscaComentarios();
+  let raiz = acharNaLista(listaComentarios(COM.aba), raizId);
+  if (!raiz) {
+    trocarAbaComentarios('principais');
+    raiz = acharNaLista(listaComentarios('principais'), raizId) || completarPrincipaisAte(raizId);
+  }
+  if (!raiz) return;
+  const alvo = (c.paiId && abrirRespostasAte(raiz, c)) || raiz;
+  // O texto inteiro do achado aparece (sem "Ler mais").
+  const p = alvo.querySelector(':scope > .comentario-corpo .comentario-texto');
+  if (p) {
+    p.classList.remove('recolhido');
+    p.dataset.medido = '1';
+    p.nextElementSibling?.classList.contains('comentario-ler-mais') && p.nextElementSibling.remove();
+  }
+  requestAnimationFrame(() => rolarAteComentario(alvo, () => piscarComentario(alvo)));
+}
+
+/** Põe em "Principais" os comentários do lote que faltam até o de id raizId (sem repetir os que já estão). */
+function completarPrincipaisAte(raizId) {
+  const ul = listaComentarios('principais');
+  const ja = idsDaLista(ul);
+  const frag = document.createDocumentFragment();
+  let achou = false;
+  for (const c of COM.lote.lista) {
+    if (c.paiId || !c.id) continue;
+    if (!ja.has(c.id)) {
+      frag.append(elementoComentario(c, true));
+      COM.abas.principais.qtd++;
+    }
+    if (c.id === raizId) { achou = true; break; }
+  }
+  if (!achou) return null;
+  ul.append(frag);
+  medirTextosComentarios(ul);
+  desenharEstadoComentarios();
+  return acharNaLista(ul, raizId);
+}
+
+/** Abre as respostas do comentário raiz com as do lote (as que faltam) e devolve a resposta procurada. */
+function abrirRespostasAte(raiz, c) {
+  const f = raiz.ldFio;
+  if (!f) return null;
+  const { fio, corpo, botao } = f;
+  if (!fio.ul) {
+    fio.ul = document.createElement('ul');
+    fio.ul.className = 'comentario-respostas';
+    corpo.insertBefore(fio.ul, botao);
+  }
+  let alvo = acharNaLista(fio.ul, c.id);
+  if (!alvo) {
+    const ja = idsDaLista(fio.ul);
+    const frag = document.createDocumentFragment();
+    for (const x of COM.lote.lista) if (x.paiId === c.paiId && x.id && !ja.has(x.id)) frag.append(elementoComentario(x, false));
+    fio.ul.append(frag);
+    alvo = acharNaLista(fio.ul, c.id);
+    // O lote parou no limite no meio desta conversa: "outras respostas" busca de novo (as repetidas são puladas).
+    if (!fio.proxima && fio.ul.children.length < fio.total) fio.proxima = fio.pagina;
+  }
+  fio.aberto = true;
+  fio.ul.hidden = false;
+  if (!botao.disabled) textoBotaoRespostas(botao, fio);
+  medirTextosComentarios(fio.ul);
+  return alvo;
+}
+
+/** Área do comentário na tela, sem as respostas: do topo até a linha dos botões. */
+function areaDoComentario(li) {
+  const r = li.getBoundingClientRect();
+  const acoes = li.querySelector(':scope > .comentario-corpo > .comentario-acoes');
+  return { left: r.left, right: r.right, top: r.top, bottom: acoes ? acoes.getBoundingClientRect().bottom : r.bottom };
+}
+
+const MOVIMENTO_REDUZIDO = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+/** Rola a lista até o comentário ficar no meio (o fim da rolagem chama `depois`). */
+function rolarAteComentario(li, depois) {
+  const rol = $('#comentarios-rolagem');
+  const a = areaDoComentario(li);
+  const rr = rol.getBoundingClientRect();
+  const max = rol.scrollHeight - rol.clientHeight;
+  const destino = Math.max(0, Math.min(max, Math.round(rol.scrollTop + (a.top + a.bottom) / 2 - (rr.top + rr.bottom) / 2)));
+  if (Math.abs(destino - rol.scrollTop) < 2) { depois(); return; }
+  // Muito longe: pula para perto e rola suave só a última tela.
+  const tela = rol.clientHeight;
+  if (Math.abs(destino - rol.scrollTop) > 2 * tela) rol.scrollTop = destino - Math.sign(destino - rol.scrollTop) * tela;
+  let feito = false;
+  let timer = 0;
+  const seguir = () => {
+    if (feito) return;
+    feito = true;
+    clearTimeout(timer);
+    rol.removeEventListener('scrollend', seguir);
+    depois();
+  };
+  rol.addEventListener('scrollend', seguir);
+  timer = setTimeout(seguir, 900); // WebView sem "scrollend" ou rolagem interrompida
+  rol.scrollTo({ top: destino, behavior: MOVIMENTO_REDUZIDO() ? 'auto' : 'smooth' });
+}
+
+let fimVinheta = null;
+/** Vinheta (a tela escurece forte em volta, o comentário fica claro) e piscada suave; depois tudo volta. */
+function piscarComentario(li) {
+  fimVinheta?.();
+  const v = $('#comentarios-vinheta');
+  const luz = v.firstElementChild;
+  const rol = $('#comentarios-rolagem');
+  const posicionar = () => {
+    const a = areaDoComentario(li);
+    const w = a.right - a.left;
+    const h = a.bottom - a.top;
+    // Elipse que passa pelos cantos do comentário em 80% do raio: claro dentro, escuro de 80% a 100%.
+    const rx = ((w / 2) * Math.SQRT2) / 0.8;
+    const ry = ((h / 2) * Math.SQRT2) / 0.8;
+    v.style.background = `radial-gradient(${rx}px ${ry}px at ${(a.left + a.right) / 2}px ${(a.top + a.bottom) / 2}px, rgba(0, 0, 0, 0) 80%, rgba(0, 0, 0, 0.82) 100%)`;
+    Object.assign(luz.style, { left: `${a.left + 6}px`, top: `${a.top + 2}px`, width: `${Math.max(0, w - 12)}px`, height: `${Math.max(0, h - 4)}px` });
+  };
+  posicionar();
+  v.hidden = false;
+  v.classList.remove('ativa');
+  void v.offsetWidth; // recomeça a animação
+  v.classList.add('ativa');
+  rol.addEventListener('scroll', posicionar, { passive: true });
+  const timer = setTimeout(() => fimVinheta?.(), VINHETA_MS + 50);
+  fimVinheta = () => {
+    clearTimeout(timer);
+    rol.removeEventListener('scroll', posicionar);
+    v.classList.remove('ativa');
+    v.hidden = true;
+    fimVinheta = null;
+  };
 }
 
 function buscaComentariosAberta() {
@@ -3296,6 +3712,7 @@ function fecharComentarios(voltarATocar = true) {
   const estavaAberta = !$('#tela-comentarios').hidden;
   $('#tela-comentarios').hidden = true;
   fecharBuscaComentarios();
+  fimVinheta?.(); // P23
   if (estavaAberta && voltarATocar && COM.tocava && S.player) S.player.tocar();
   COM.tocava = false;
 }
@@ -4989,6 +5406,7 @@ function fecharJanelaChave() {
   testandoChave = null;
   $('#chave-ia-campo').value = ''; // a chave não fica no campo com a janela fechada
   $('#tela-chave-ia').hidden = true;
+  buscaComentariosAposChave(); // P23: chave configurada pela busca → busca de novo, agora com a IA
 }
 
 async function colarChave() {
@@ -5189,9 +5607,24 @@ function ligarEventos() {
   for (const b of document.querySelectorAll('.comentarios-aba')) b.addEventListener('click', () => trocarAbaComentarios(b.dataset.aba));
   $('#comentarios-lupa').addEventListener('click', abrirBuscaComentarios);
   $('#comentarios-busca-voltar').addEventListener('click', fecharBuscaComentarios);
+  // P23: busca ao tocar em pesquisar no teclado; apagar tudo volta ao começo
   $('#comentarios-busca').addEventListener('submit', (ev) => {
     ev.preventDefault();
-    $('#comentarios-busca-aviso').hidden = false;
+    const campo = $('#comentarios-busca-campo');
+    campo.blur(); // fecha o teclado para os resultados aparecerem
+    rodarBuscaComentarios(campo.value.trim());
+  });
+  $('#comentarios-busca-campo').addEventListener('input', (ev) => {
+    if (!ev.target.value.trim() && COM.busca.texto) rodarBuscaComentarios('');
+  });
+  $('#comentarios-busca-aviso-botao').addEventListener('click', (ev) => acaoAvisoBusca(ev.currentTarget.dataset.acao));
+  $('#comentarios-resultados').addEventListener('click', (ev) => {
+    const li = ev.target.closest?.('.comentario-resultado');
+    if (li) irParaComentario(Number(li.dataset.i));
+  });
+  $('#comentarios-resultados').addEventListener('keydown', (ev) => {
+    const li = ev.target.closest?.('.comentario-resultado');
+    if (li && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); irParaComentario(Number(li.dataset.i)); }
   });
   window.addEventListener('resize', () => ajustarEscala());
   for (const op of $$('#menu-traducao [data-modo]')) {

@@ -18,4 +18,5 @@ P23 (busca com IA nos comentários) em andamento — 21/12/2026. P27 segue em "t
 8. Prints em 360 px (resultados, aviso da busca simples, vinheta) com Playwright e a ponte `LDNativo` simulada; conferir critérios e lições 2, 3, 4, 6, 7.
 
 ## Feito até agora
-- Etapa 1 (comentarios.js, traducao.js, testes) feita e com commit. Falta: tela (index.html, app.js, app.css), sw.js, prints.
+- Etapa 1 (comentarios.js, traducao.js, testes) feita e com commit.
+- Etapa 2 (index.html, app.js, app.css, sw.js ld-v58) feita e com commit. Falta: prints em 360 px e conferência; MAPA, INDICE, pacote.
