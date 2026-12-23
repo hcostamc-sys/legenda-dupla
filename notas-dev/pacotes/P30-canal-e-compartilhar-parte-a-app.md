@@ -1,5 +1,5 @@
 # P30 — Canal, Inscrever-se, compartilhar e copiar — parte A, app (APK)
-Status: pendente
+Status: testar
 Modelo: Opus alto
 Depende de: P25 (caminho da conta do YouTube provado)
 
@@ -54,3 +54,41 @@ O app passa a dar à página o que ela precisa para a linha nova no topo da caix
 
 ## Ao terminar
 Regra 9 do CLAUDE.md (mexe em android/: APK novo). O diagnóstico sai no P31.
+
+## Como foi feito (22/12/2026, APK 40)
+Arquivos: `voz/CanalTexto.java` (puro), `voz/Canal.java` (pedidos), `MainActivity` (ações), `tests/voz_java/TesteCanal.java` + `canal_next_*.json`. O site não mudou (`CACHE` segue `ld-v66`).
+
+### Formato exato para o P31
+Todas as respostas chegam como TEXTO JSON (`JSON.parse` na página, como `ldComentarios`). Só no app 40+ (`APK >= 40`).
+
+| A página manda (`mandarAoApp`) | O app chama |
+|---|---|
+| `{acao:'canal', video, novo}` | `window.ldCanal('{video, estado, nome, foto, url, id, inscritos, inscrito, conta, detalhe}')` |
+| `{acao:'inscrever', canal: id, inscrever: true/false}` | `window.ldInscricao('{canal, estado, pedido, inscrito, detalhe}')` |
+| `{acao:'abrirCanal', url}` | `window.ldCanalPagina('{estado, detalhe}')` |
+| `{acao:'compartilhar', texto, titulo}` | `window.ldCompartilhado('{ok, detalhe}')` |
+| `{acao:'copiarTexto', texto}` | `window.ldCopiado('{ok, detalhe, avisoDoSistema}')` |
+
+- `ldCanal`: `estado` = ok | semInternet | erro. `foto` = endereço https de 176 px ("" = usar a inicial). `id` = UC… (o que vai em `inscrever`). `url` = `https://www.youtube.com/channel/UC…` (o que vai em `abrirCanal`). `inscritos` = número, -1 = escondido. `inscrito` = true | false | null (null = não se sabe: sem conta ou conta não reconhecida). `conta` = nao | sim | naoReconhecida | naoConferida | recusada ("" quando deu erro). O app guarda por vídeo por 10 min (e pede de novo se a pessoa entrar, sair ou trocar de conta); `novo: true` ignora o guardado.
+- `ldInscricao`: `estado` = ok | semConta | recusado | semInternet | erro. `pedido` = o que foi pedido; `inscrito` = como a inscrição está agora pelo que o app sabe (null = não se sabe). Em qualquer estado diferente de ok, a página põe o botão em `inscrito` se não for null; se for null, volta ao que mostrava e pede `canal` com `novo: true`. `semConta` = ninguém entrou (aviso do botão Entrar). `recusado` com a conta vencida: o botão Entrar está escondido, então o aviso NÃO deve mandar tocar nele; usar "O YouTube não aceitou. Tente de novo mais tarde." ou parecido.
+- `ldCanalPagina`: `estado` = aberto | fechado | recusado. `fechado` = a pessoa voltou da página do canal ao vídeo pelo voltar do celular: pedir `canal` com `novo: true` (ela pode ter mudado a inscrição lá). Não vem se ela tocou num vídeo do canal (abre o vídeo novo) ou em Meus vídeos.
+- `ldCopiado`: `avisoDoSistema: true` = Android 13+, que já mostra que copiou (a página não repete o aviso).
+- A página pausa o vídeo antes de `abrirCanal` e, deitado em tela cheia, sai dela antes.
+
+### Decisões (sem o Heric, que pediu para não esperar)
+- Um pedido "next" por vídeo no lugar do NewPipe `StreamInfo` + pedido da conta: a mesma resposta já traz nome, fotos, inscritos e a inscrição; mais rápido e sem mexer no caminho do áudio.
+- Foto de 176 px em vez da menor com 88: o círculo de 32 dp chega a 112 px nas telas mais nítidas e a de 88 ficaria borrada.
+- Vídeo de vários canais (colaboração): vale o 1º da lista, que é o dono do vídeo (conferido em 5 vídeos).
+- Música: o botão do YouTube inscreve no canal oficial e o endereço leva ao canal automático ("- Tema"); o app usa o do botão nos dois.
+- Sem reconhecer a conta, o YouTube responde "200" ao inscrever sem inscrever nada. Por isso `ok` só sai com a confirmação na resposta ou, na falta dela, lendo o vídeo de novo.
+- `ldCopiado` leva um JSON (não só true/false) para ter `detalhe` e `avisoDoSistema`; `ldCanalPagina` e `ldCompartilhado` são novos.
+- Voltar do celular na página do canal volta ao vídeo; se a pessoa andou dentro do YouTube, volta uma página por vez até o canal e então ao vídeo. O YouTube volta à lista de antes.
+- A janela de compartilhar não mostra o próprio Legenda Dupla.
+- Diagnóstico provisório na página: dispensado (o P31 vem em seguida e mostra os mesmos dados). O passo "tirar o diagnóstico do P30" do P31 não se aplica.
+
+### O que só dá para conferir no celular
+Inscrição com a conta (o formato da resposta com a conta foi montado a partir do formato público), voltar da página do canal, janela de compartilhar e copiar. O teste do Heric é pela tela do P31.
+
+### Conferido sem o celular
+- Actions: testes Java verdes (`TesteCanal` incluído), APK 40 compilado e `Canal.buscar` rodando contra o YouTube de verdade, sem conta: TED (um canal), KSI + MrBeast (colaboração), Anirudh Ravichander (música) e um vídeo que não existe (`erro` com o motivo); `inscrever` sem conta = `semConta`, sem chamar o YouTube.
+- Página do canal aberta em modo celular (Pixel 7) com o `youtube.js` do app: abre, sem erros, e ocupa uma posição no histórico (é nisso que o voltar se apoia).
