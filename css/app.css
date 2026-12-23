@@ -871,6 +871,16 @@ body.android .tela-ab { padding-top: 0; }
 .btn-polegar-baixo svg { transform: rotate(180deg); }
 .btn-polegar.ativa { color: #3ea6ff; } /* o mesmo azul dos comentários (P26) */
 .btn-polegar.ativa svg { animation: com-polegar 0.28s var(--curva-entra); }
+/* celular estreito: aperta os vãos (e, em 320 px, um pouco a letra e os botões) para nada ser cortado (lição 8) */
+@media (max-width: 400px) {
+  .caixa-topo { gap: 6px; }
+  .caixa-topo .btn-inscrever { padding: 0 11px; }
+}
+@media (max-width: 345px) {
+  .caixa-topo { gap: 4px; }
+  .caixa-topo .btn-inscrever { padding: 0 7px; font-size: 13px; }
+  .caixa-topo .btn-polegar { width: 30px; }
+}
 .caixa-topo button.apagado { opacity: 0.4; }
 .caixa-legenda:not(.modo-lista)::after { content: ""; flex: 0 1 var(--topo-item); }
 .fala { display: flex; flex-direction: column; gap: 8px; }

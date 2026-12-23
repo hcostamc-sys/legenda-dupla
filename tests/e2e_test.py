@@ -2807,8 +2807,10 @@ def t_curtir_video(browser, base, en, pt):
 
     # Medidas: à direita do Inscrever-se, mesma altura e mesmo meio, sem encostar nem cortar nada; em 320 px também
     medir = """() => {
-      const r = (s) => { const e = document.querySelector(s); const b = e.getBoundingClientRect(); return { x: b.left, d: b.right, h: b.height, w: b.width, m: b.top + b.height / 2, corta: e.scrollWidth > e.clientWidth + 1 }; };
-      return { itens: ['#btn-canal', '#btn-inscrever', '#btn-curtir', '#btn-nao-curtir', '#btn-compartilhar', '#btn-copiar-link'].map(r), caixa: r('#caixa-legenda') };
+      const r = (s) => { const e = document.querySelector(s); const b = e.getBoundingClientRect(); return { x: b.left, d: b.right, h: b.height, w: b.width, m: b.top + b.height / 2, }; };
+      const b = document.querySelector('#btn-inscrever'), t = document.createRange(); t.selectNodeContents(b);
+      const texto = t.getBoundingClientRect(), pilula = b.getBoundingClientRect();
+      return { folga: Math.min(texto.left - pilula.left, pilula.right - texto.right), itens: ['#btn-canal', '#btn-inscrever', '#btn-curtir', '#btn-nao-curtir', '#btn-compartilhar', '#btn-copiar-link'].map(r), caixa: r('#caixa-legenda') };
     }"""
     for larg, alt in ((320, 568), (360, 640), (412, 915)):
         page.set_viewport_size({'width': larg, 'height': alt})
@@ -2819,8 +2821,8 @@ def t_curtir_video(browser, base, en, pt):
             it, cx = m['itens'], m['caixa']
             assert all(abs(i['h'] - 32) < 0.2 and abs(i['m'] - it[0]['m']) < 0.2 for i in it), it
             assert abs(it[2]['w'] - it[3]['w']) < 0.2 and abs(it[2]['d'] - it[3]['x']) < 0.2, it  # a pílula: dois lados iguais
-            assert all(it[k + 1]['x'] - it[k]['d'] >= 5.9 for k in (0, 1, 3, 4)), (larg, it)
-            assert not it[1]['corta'] and it[5]['d'] <= cx['d'], (larg, m)
+            assert all(it[k + 1]['x'] - it[k]['d'] >= 3.9 for k in (0, 1, 3, 4)), (larg, it)
+            assert m['folga'] >= 6 and it[5]['d'] <= cx['d'], (larg, m)  # a palavra inteira dentro da pílula
             assert abs((it[0]['x'] - cx['x']) - (cx['d'] - it[5]['d'])) < 0.6, (larg, m)
             page.locator('#caixa-legenda').screenshot(path=os.path.join(CAPTURAS, f'p34-{larg}-{"inscrito" if ins else "inscrever"}-{cur or "nada"}.png'))
     page.set_viewport_size({'width': 360, 'height': 640})
