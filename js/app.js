@@ -1002,6 +1002,7 @@ function corrigirPapeisSalvos(reg) {
 }
 
 async function abrirVideo(reg, inicio) {
+  sairDoModoShort(); // P39
   if (S.player) encerrarPlayer();
   zerarLegendaYoutube();
   zerarAnuncio();
@@ -4201,12 +4202,14 @@ function buscaComentariosAberta() {
 }
 
 function abrirComentarios() {
-  if (!S.player || !COM.id) return;
-  fecharCartao();
-  fecharMenuTraducao();
-  fecharPaineis();
-  COM.tocava = S.player.estado() === 1;
-  if (COM.tocava) S.player.pausar();
+  if (!COM.id || (!S.player && !SHORT.naTela)) return;
+  if (!SHORT.naTela) { // P39: o Short toca no YouTube do app e segue tocando
+    fecharCartao();
+    fecharMenuTraducao();
+    fecharPaineis();
+    COM.tocava = S.player.estado() === 1;
+    if (COM.tocava) S.player.pausar();
+  }
   $('#tela-comentarios').hidden = false;
   // P26: foto e nome da conta para o rodapé (uma vez por vídeo; sem conta o app responde sem ir ao YouTube)
   if (podeAcoesComentarios() && !COM.contaPedida) { COM.contaPedida = true; mandarAoApp({ acao: 'comentariosConta' }); }
@@ -4216,7 +4219,7 @@ function abrirComentarios() {
   medirTextosComentarios(listaComentarios(COM.aba));
   desenharEstadoComentarios();
   conferirFimComentarios();
-  $('#comentarios-fechar').focus();
+  if (!SHORT.naTela) $('#comentarios-fechar').focus(); // P39: no Short a página ainda não recebeu toque, e o X ganharia o anel de foco
 }
 
 /** Fecha a janela; volta a tocar se o vídeo tocava quando ela abriu. */
@@ -4228,7 +4231,51 @@ function fecharComentarios(voltarATocar = true) {
   fimVinheta?.(); // P23
   if (estavaAberta && voltarATocar && COM.tocava && S.player) S.player.tocar();
   COM.tocava = false;
+  if (estavaAberta && SHORT.naTela) { // P39: a página volta para trás do YouTube quando a folha terminar de descer
+    SHORT.naTela = false;
+    SHORT.saindo = setTimeout(() => { SHORT.saindo = 0; mandarAoApp({ acao: 'comentariosShortFechou' }); }, REDUZIR_MOVIMENTO ? 0 : FOLHA_DESCE_MS);
+  }
 }
+
+// ---------- P39: comentários de um Short (app 44+) ----------
+// O Short toca no YouTube do app, que fica por cima desta página. Ao tocar em comentários lá, a página se prepara
+// por baixo (só a folha de comentários; o resto invisível e transparente), o app a põe por cima do Short e a folha
+// sobe. É a mesma janela do vídeo longo, com tudo o que ela faz. Fechou: a folha desce e a página volta para trás.
+const FOLHA_DESCE_MS = 220; // css: transição de .dialogo[hidden] (0,2 s)
+// ativo: a página está só com a folha. naTela: por cima do Short. saindo: a folha está descendo.
+const SHORT = { ativo: false, naTela: false, saindo: 0 };
+
+/** O app pede (página ainda coberta). 'nao' = o app abre o painel do YouTube. */
+window.ldComentariosDoShort = (id) => {
+  if (!podeComentarios() || !/^[A-Za-z0-9_-]{11}$/.test(String(id))) return 'nao';
+  if (COM.id !== id) iniciarComentarios(id); // o mesmo Short de novo: a lista continua onde estava
+  SHORT.ativo = true;
+  document.documentElement.classList.add('so-comentarios');
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    if (SHORT.ativo && !SHORT.naTela) mandarAoApp({ acao: 'comentariosShortPronto' });
+  }));
+  return 'ok';
+};
+
+/** A página já está por cima do Short: a folha sobe. */
+window.ldComentariosShortNaTela = () => {
+  if (!SHORT.ativo) return 'nao';
+  SHORT.naTela = true;
+  abrirComentarios();
+  return $('#tela-comentarios').hidden ? 'nao' : 'ok';
+};
+
+/** A página voltou para trás do YouTube: telas de volta e, com um vídeo longo aberto, os comentários dele. */
+function sairDoModoShort() {
+  if (!SHORT.ativo) return;
+  clearTimeout(SHORT.saindo);
+  Object.assign(SHORT, { ativo: false, naTela: false, saindo: 0 });
+  fecharComentarios(false);
+  document.documentElement.classList.remove('so-comentarios');
+  if (S.registro && COM.id !== S.registro.id) iniciarComentarios(S.registro.id);
+}
+window.ldComentariosShortFora = sairDoModoShort;
+// ---------- fim do P39 ----------
 
 /** Vai para o início de uma unidade, um pouco antes, dentro do silêncio que a separa da anterior. */
 function irParaIndice(i) {
@@ -6164,6 +6211,7 @@ window.ldAbrirDoYoutube = (url) => {
 
 /** O app Android chama esta função no botão "Meus vídeos" (em cima do YouTube). */
 window.ldMostrarBiblioteca = () => {
+  sairDoModoShort(); // P39
   trocaDoApp = true; // quem anima é o app (ele espera o aviso "telaPronta")
   $('#tela-bloqueio').hidden = true;
   if (S.registro) {
@@ -6180,8 +6228,9 @@ window.ldMostrarBiblioteca = () => {
  * (fechou uma janela ou saiu do vídeo) e 'nao' se não há o que fazer (o app volta ao YouTube).
  */
 window.ldVoltar = () => {
-  if (!$('#tela-bloqueio').hidden) { sairDoBloqueio(); return 'ok'; }
-  if (!$('#tela-gestos').hidden) {
+  // P39: com os comentários de um Short na tela, as janelas do vídeo longo estão invisíveis por baixo.
+  if (!SHORT.ativo && !$('#tela-bloqueio').hidden) { sairDoBloqueio(); return 'ok'; }
+  if (!SHORT.ativo && !$('#tela-gestos').hidden) {
     // Na explicação antes do vídeo, voltar sai do vídeo (aberta pelos Ajustes, só fecha a janela).
     const antesDoVideo = S.yt.fase === 'gestos' || !S.primeiroPlay;
     S.fimExplicacao?.(false);
@@ -6196,6 +6245,7 @@ window.ldVoltar = () => {
     if (campoComentarioAberto()) fecharCampoComentario(); else if (buscaComentariosAberta()) fecharBuscaComentarios(); else fecharComentarios();
     return 'ok';
   }
+  if (SHORT.ativo) return SHORT.saindo ? 'ok' : 'nao'; // P39: a folha já está descendo ('nao' = o app fecha)
   if (!$('#tela-carregando').hidden) { cancelarCarregando(); return 'ok'; }
   if (!$('#tela-idioma').hidden) { $('#idioma-cancelar').click(); return 'ok'; }
   if (aberto($('#painel-ajustes')) || aberto($('#ajuda'))) { fecharPaineis(); return 'ok'; }

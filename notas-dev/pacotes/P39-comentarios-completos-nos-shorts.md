@@ -1,5 +1,5 @@
 # P39 — Comentários completos nos Shorts (APK + página)
-Status: em andamento
+Status: testar (23/12/2026; APK 44 e página `ld-v78`; transparência, ordem das telas e teclado só se conferem no celular)
 Modelo: Opus alto
 Depende de: P38
 

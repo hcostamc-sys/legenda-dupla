@@ -136,8 +136,8 @@
   }, true);
 
   // ------------------------------------------------------------------ tela de Shorts (P37)
-  // O Short abre no próprio YouTube (m.youtube.com/shorts/ID): deslizar, curtir, comentar, conta e histórico são
-  // dele. Aqui entra só o que o site não tem e o app oficial tem: botão de som em cima, Salvar na lateral,
+  // O Short abre no próprio YouTube (m.youtube.com/shorts/ID): deslizar, curtir, conta e histórico são
+  // dele; os comentários abrem na janela do app (P39). Aqui entra só o que o site não tem e o app oficial tem: botão de som em cima, Salvar na lateral,
   // Compartilhar pelo Android e, no menu dos 3 pontinhos, Ocultar interface, Rolagem automática e Qualidade.
   // Conferido na página real (dezembro de 2026). O YouTube alterna entre duas barras de cima (yt-top-bar-view-model
   // e ytm-mobile-topbar-renderer; na segunda, os 3 pontinhos ficam dentro do vídeo): por isso o som é uma peça
@@ -203,6 +203,9 @@
     folha: null,
     obs: null,
     conviteEm: 0,
+    comentarios: false, // P39: a janela de comentários do app está por cima do Short
+    botaoComentarios: null,
+    painelDoYoutube: false,
   };
 
   function idDoShort() {
@@ -508,9 +511,31 @@
     } catch (e) { /* nada */ }
   }, true);
 
+  // ---- comentários (P39): a janela do app, a mesma do vídeo longo, no lugar do painel do YouTube
+  window.addEventListener('click', function (ev) {
+    var ponte = window.LDYoutube;
+    if (SH.painelDoYoutube || !SH.aberto || !ponte || typeof ponte.postMessage !== 'function') return;
+    if (!ev.target || !ev.target.closest) return;
+    var bt = ev.target.closest('reel-action-bar-view-model > button-view-model');
+    if (!bt || !/COMMENT/.test(nomeDoBotao(bt)) || !/^[\w-]{11}$/.test(SH.id)) return;
+    SH.botaoComentarios = bt;
+    try { ponte.postMessage(JSON.stringify({ acao: 'comentarios', id: SH.id })); } catch (e) { return; } // painel do YouTube
+    ev.preventDefault();
+    ev.stopImmediatePropagation();
+  }, true);
+  /** O app avisa quando a janela dele abre e fecha (com ela aberta, a rolagem automática espera). */
+  window.__ldComentariosAbertos = function (sim) { SH.comentarios = !!sim; };
+  /** Reserva: a página do app não respondeu (sem internet na abertura, por exemplo). Abre o painel do YouTube. */
+  window.__ldComentariosDoYoutube = function () {
+    var bt = SH.botaoComentarios;
+    if (!SH.aberto || !bt || !bt.isConnected) return;
+    SH.painelDoYoutube = true;
+    try { (bt.querySelector('button') || bt).click(); } finally { SH.painelDoYoutube = false; }
+  };
+
   // ---- rolagem automática: o Short repete sozinho; quando ele recomeça, passa ao próximo
   function algoPorCima() {
-    return !!SH.folha || /bottom-sheet|searching/.test(location.hash) || !!botaoFecharPainel();
+    return SH.comentarios || !!SH.folha || /bottom-sheet|searching/.test(location.hash) || !!botaoFecharPainel();
   }
   function botaoFecharPainel() {
     var bs = document.querySelectorAll('ytm-engagement-panel :is(.close-button, .ytVideoTitleHeaderViewModelHeaderButton) button');

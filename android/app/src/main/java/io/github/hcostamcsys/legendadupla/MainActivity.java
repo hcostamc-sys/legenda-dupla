@@ -92,6 +92,7 @@ import io.github.hcostamcsys.legendadupla.voz.ObterAudio;
  * 6) toque de verdade no botão "Pular anúncio" do player, quando a página pede;
  * 7) Shorts (P37, APK 43; antes ficavam escondidos): aparecem no YouTube da tela inicial e abrem nele mesmo, em
  *    tela própria, sem a barra do app e sem legenda (assets/youtube.js, "tela de Shorts"; aqui, atualizarModoShorts).
+ *    Os comentários do Short abrem na janela da página, a mesma do vídeo longo (P39, APK 44).
  *    Só o botão Shorts da barra de baixo segue escondido. Vídeos ao vivo mostram um aviso na página.
  * 8) textos no idioma do celular (res/values-xx/strings.xml); a página traduz os dela.
  * 9) download dos pacotes de pontuação melhorada pelo Android (ServicoModelos): continua com o app em
@@ -150,7 +151,7 @@ public class MainActivity extends Activity {
 
     private static final String ORIGEM_APP = "https://hcostamc-sys.github.io";
     private static final String PAGINA = ORIGEM_APP + "/legenda-dupla/";
-    private static final int VERSAO_APK = 43; // a página usa para saber o que o app sabe fazer
+    private static final int VERSAO_APK = 44; // a página usa para saber o que o app sabe fazer
     private static final int PEDIDO_NOTIFICACAO = 7;
     private static final String INICIO_YOUTUBE = "https://m.youtube.com/";
 
@@ -169,6 +170,18 @@ public class MainActivity extends Activity {
     private boolean emShorts = false;
     /** P37: a página inicial está entrando no lugar de um Short aberto por fora: o voltar não deve levar a ele. */
     private boolean esquecerShort = false;
+    /**
+     * P39: comentários do Short na janela da página (a mesma do vídeo longo): a página fica transparente por cima do
+     * YouTube, que segue tocando. FORA; PEDINDO = a página está se preparando, ainda por baixo; NA_TELA.
+     */
+    private int comentariosShort = FORA;
+    private static final int FORA = 0, PEDINDO = 1, NA_TELA = 2;
+    private int geracaoComentarios = 0;
+    /** A página não respondeu nesse tempo: abre o painel de comentários do próprio YouTube. */
+    private static final long LIMITE_COMENTARIOS_MS = 1500;
+    /** P39: o teclado encolhe só a página (senão o YouTube refaz a tela do Short por baixo). */
+    private boolean tecladoSoNaPagina = false;
+    private int alturaTeclado = 0;
     private LinearLayout ladoEsquerdo, ladoDireito, centroBarra;
     private TextView nomeBarra, botaoMeus;
     private LinearLayout.LayoutParams pegadaEntrar;
@@ -249,16 +262,27 @@ public class MainActivity extends Activity {
         setContentView(raiz);
         // Android 15 desenha atrás das barras do sistema: afasta o conteúdo delas e do teclado.
         raiz.setOnApplyWindowInsetsListener((v, ins) -> {
-            int esq, topo, dir, baixo;
+            int esq, topo, dir, baixo, teclado;
             if (Build.VERSION.SDK_INT >= 30) {
                 android.graphics.Insets b = ins.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
                 android.graphics.Insets t = ins.getInsets(WindowInsets.Type.ime());
-                esq = b.left; topo = b.top; dir = b.right; baixo = Math.max(b.bottom, t.bottom);
+                esq = b.left; topo = b.top; dir = b.right; baixo = b.bottom;
+                teclado = Math.max(0, t.bottom - b.bottom);
             } else {
                 esq = ins.getSystemWindowInsetLeft(); topo = ins.getSystemWindowInsetTop();
-                dir = ins.getSystemWindowInsetRight(); baixo = ins.getSystemWindowInsetBottom();
+                dir = ins.getSystemWindowInsetRight();
+                baixo = Math.min(ins.getSystemWindowInsetBottom(), ins.getStableInsetBottom());
+                teclado = ins.getSystemWindowInsetBottom() - baixo;
             }
-            v.setPadding(esq, topo, dir, baixo);
+            alturaTeclado = teclado;
+            if (teclado == 0 && comentariosShort != NA_TELA) tecladoSoNaPagina = false;
+            v.setPadding(esq, topo, dir, baixo + (tecladoSoNaPagina ? 0 : teclado));
+            FrameLayout.LayoutParams daPagina = (FrameLayout.LayoutParams) web.getLayoutParams();
+            int margem = tecladoSoNaPagina ? teclado : 0;
+            if (daPagina.bottomMargin != margem) {
+                daPagina.bottomMargin = margem;
+                web.setLayoutParams(daPagina);
+            }
             return ins;
         });
 
@@ -1008,22 +1032,96 @@ public class MainActivity extends Activity {
         boolean agora = ehShorts(url);
         if (agora == emShorts || ytWeb == null || barraTopo == null) return;
         emShorts = agora;
+        if (!agora) fecharComentariosDoShort();
         ytWeb.getSettings().setMediaPlaybackRequiresUserGesture(!agora);
         ytWeb.setKeepScreenOn(agora);
         barraTopo.setVisibility(agora ? View.GONE : View.VISIBLE);
         linhaTopo.setVisibility(agora ? View.GONE : View.VISIBLE);
     }
 
-    /** P37: pedidos do youtube.js: {"acao":"compartilhar","id":"...","titulo":"..."} (botão Compartilhar do Short). */
+    /**
+     * Pedidos do youtube.js na tela de Shorts: {"acao":"compartilhar","id":"...","titulo":"..."} (P37) e
+     * {"acao":"comentarios","id":"..."} (P39).
+     */
     private void aoMensagemDoYoutube(String dados) {
         try {
             JSONObject o = new JSONObject(dados);
             String id = o.optString("id", "");
-            if (!"compartilhar".equals(o.optString("acao")) || !id.matches("[\\w-]{6,20}") || !youtubeNaTela()) return;
-            compartilhar("https://youtube.com/shorts/" + id, o.optString("titulo", ""));
+            if (!id.matches("[\\w-]{6,20}") || !youtubeNaTela()) return;
+            String acao = o.optString("acao");
+            if ("compartilhar".equals(acao)) compartilhar("https://youtube.com/shorts/" + id, o.optString("titulo", ""));
+            else if ("comentarios".equals(acao)) abrirComentariosDoShort(id);
         } catch (Exception e) {
             // mensagem que não é do app: nada
         }
+    }
+
+    /**
+     * P39: botão de comentários do Short. A página se prepara por baixo (só a folha de comentários, resto transparente) e
+     * responde "comentariosShortPronto"; só então ela passa para cima do YouTube. Sem resposta: painel do YouTube.
+     */
+    private void abrirComentariosDoShort(String id) {
+        if (comentariosShort != FORA || !emShorts || web == null) return;
+        comentariosShort = PEDINDO;
+        final int g = ++geracaoComentarios;
+        avisarShortDosComentarios(true);
+        web.setBackgroundColor(Color.TRANSPARENT); // coberta pelo YouTube: ainda não aparece
+        web.evaluateJavascript("window.ldComentariosDoShort ? window.ldComentariosDoShort("
+                + JSONObject.quote(id) + ") : 'nao'", r -> {
+            if (r == null || !r.contains("ok")) desistirDosComentarios(g);
+        });
+        raiz.postDelayed(() -> { if (comentariosShort == PEDINDO) desistirDosComentarios(g); }, LIMITE_COMENTARIOS_MS);
+    }
+
+    /** A página já está só com a folha (ainda fechada): espera esse quadro chegar à tela e a põe por cima. */
+    private void aoComentariosProntos() {
+        if (comentariosShort != PEDINDO || web == null) return;
+        final int g = geracaoComentarios;
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.VISUAL_STATE_CALLBACK)) {
+            WebViewCompat.postVisualStateCallback(web, g, n -> mostrarComentariosDoShort(g));
+        } else {
+            mostrarComentariosDoShort(g);
+        }
+    }
+
+    private void mostrarComentariosDoShort(int g) {
+        if (g != geracaoComentarios || comentariosShort != PEDINDO || !youtubeNaTela()) return;
+        comentariosShort = NA_TELA;
+        tecladoSoNaPagina = true;
+        web.animate().cancel();
+        web.setAlpha(1f);
+        web.setTranslationX(0f);
+        painelYt.setTranslationZ(0f);
+        web.setTranslationZ(dp(2));
+        web.requestFocus(); // o teclado do campo de escrever
+        web.evaluateJavascript("window.ldComentariosShortNaTela ? window.ldComentariosShortNaTela() : 'nao'", r -> {
+            if (r == null || !r.contains("ok")) desistirDosComentarios(g); // transparente e sem folha, prenderia o toque
+        });
+    }
+
+    /** A janela da página não abriu: o botão não pode ficar sem fazer nada. */
+    private void desistirDosComentarios(int g) {
+        if (g != geracaoComentarios || comentariosShort == FORA) return;
+        fecharComentariosDoShort();
+        ytWeb.evaluateJavascript("window.__ldComentariosDoYoutube && window.__ldComentariosDoYoutube()", null);
+    }
+
+    /** A página volta para trás do YouTube, com as telas e o fundo de antes. */
+    private void fecharComentariosDoShort() {
+        if (comentariosShort == FORA) return;
+        comentariosShort = FORA;
+        geracaoComentarios++;
+        if (alturaTeclado == 0) tecladoSoNaPagina = false; // senão, quando o teclado terminar de sair
+        painelYt.setTranslationZ(dp(2));
+        web.setTranslationZ(0f);
+        ytWeb.requestFocus();
+        avisarShortDosComentarios(false);
+        chamarPagina("ldComentariosShortFora", "");
+        web.setBackgroundColor(Color.WHITE); // o padrão da WebView
+    }
+
+    private void avisarShortDosComentarios(boolean abertos) {
+        ytWeb.evaluateJavascript("window.__ldComentariosAbertos && window.__ldComentariosAbertos(" + abertos + ")", null);
     }
 
     /** Mostra o YouTube. Sem endereço: continua onde estava (ou abre a página inicial na primeira vez). */
@@ -1034,6 +1132,7 @@ public class MainActivity extends Activity {
             if (!"https".equals(u.getScheme()) || !host.endsWith("youtube.com")) return;
         }
         posicaoAntesDoCanal = null; // P30: abrirCanal marca de novo depois de mostrar
+        fecharComentariosDoShort(); // P39
         if (painelYt == null) criarPainelYoutube();
         ytWeb.onResume();
         atualizarBotaoEntrar();
@@ -1227,6 +1326,7 @@ public class MainActivity extends Activity {
      */
     private void fecharYoutube(boolean esperarPagina) {
         if (!youtubeNaTela()) return;
+        fecharComentariosDoShort(); // P39
         posicaoAntesDoCanal = null; // P30: saiu do canal (voltou, tocou num vídeo ou foi para Meus vídeos)
         pausarYoutube();
         ytFechando = true;
@@ -1332,8 +1432,16 @@ public class MainActivity extends Activity {
     public void onBackPressed() {
         if (telaCheia != null) { sairTelaCheia(); return; }
         if (youtubeNaTela()) {
+            if (comentariosShort == PEDINDO) { fecharComentariosDoShort(); return; }
+            if (comentariosShort == NA_TELA) {
+                // P39: a página fecha o campo, a busca ou a janela, nessa ordem; nunca sai do Short.
+                web.evaluateJavascript("window.ldVoltar ? window.ldVoltar() : 'nao'", r -> {
+                    if (r == null || !r.contains("ok")) fecharComentariosDoShort();
+                });
+                return;
+            }
             if (emShorts) {
-                // P37: primeiro fecha o que está por cima do Short (comentários, qualidade, interface oculta).
+                // P37: primeiro fecha o que está por cima do Short (descrição, qualidade, interface oculta).
                 ytWeb.evaluateJavascript("!!(window.__ldShortsVoltar && window.__ldShortsVoltar())", r -> {
                     if (!"true".equals(r)) voltarNoYoutube();
                 });
@@ -1568,6 +1676,14 @@ public class MainActivity extends Activity {
             }
             if ("telaPronta".equals(o.optString("acao"))) {
                 runOnUiThread(this::aoTelaPronta);
+                return;
+            }
+            if ("comentariosShortPronto".equals(o.optString("acao"))) { // P39: preparada (responde a ldComentariosDoShort)
+                runOnUiThread(this::aoComentariosProntos);
+                return;
+            }
+            if ("comentariosShortFechou".equals(o.optString("acao"))) { // P39: a folha terminou de descer
+                runOnUiThread(this::fecharComentariosDoShort);
                 return;
             }
             if ("rede".equals(o.optString("acao"))) {

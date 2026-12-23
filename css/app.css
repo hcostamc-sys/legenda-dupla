@@ -2491,3 +2491,13 @@ button.comentario-acao:active .comentario-ico::before { opacity: 1; transition: 
 .comentarios-enviar.enviando { background: transparent; cursor: default; }
 .comentarios-enviar.enviando svg { display: none; }
 .comentarios-enviar.enviando .roda { display: block; border-color: var(--yt-cinza-2); border-top-color: var(--yt-azul); }
+/* P39: comentários de um Short (app.js: SHORT). A página fica por cima do YouTube do app: tudo transparente, só a folha
+   (e o que abre por cima dela) aparece. Altura de 70%, como o painel do YouTube, e o Short em cima sem escurecer. */
+html.so-comentarios, html.so-comentarios body { background: transparent; overflow: hidden; }
+html.so-comentarios body > :not(#tela-comentarios, #tela-chave-ia, #tela-tutorial-ia, #dialogo, #toast) {
+  opacity: 0 !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+html.so-comentarios #tela-comentarios { background: transparent; }
+@media (min-height: 521px) { html.so-comentarios .caixa-comentarios { height: 70dvh; } }

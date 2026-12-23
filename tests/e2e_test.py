@@ -990,6 +990,15 @@ def t_youtube_shorts(browser, base):
     page.locator('reel-action-bar-view-model button', has_text='Compartilhar').click()
     assert json.loads(page.evaluate('window.__msgs')[-1]) == {'acao': 'compartilhar', 'id': 'bbbbbbbbbbb', 'titulo': 'Um Short'}
     assert 'SHORTS_SHARE' not in page.evaluate('window.__cliques')
+    # P39: comentários vão para a janela do app; o painel do YouTube só abre como reserva, se o app pedir
+    page.locator('reel-action-bar-view-model button', has_text='239').click()
+    assert json.loads(page.evaluate('window.__msgs')[-1]) == {'acao': 'comentarios', 'id': 'bbbbbbbbbbb'}
+    assert 'SHORTS_COMMENT' not in page.evaluate('window.__cliques')
+    page.evaluate('window.__ldComentariosDoYoutube()')
+    assert page.evaluate("window.__cliques.filter((c) => c === 'SHORTS_COMMENT').length") == 1
+    qtd = page.evaluate('window.__msgs.length')
+    page.locator('reel-action-bar-view-model button', has_text='239').click()  # depois da reserva, volta a ser do app
+    assert page.evaluate('window.__msgs.length') == qtd + 1
     # menu na ordem do app oficial, nos dois formatos que o YouTube usa
     ordem = ['Descrição', 'Ocultar interface', 'Rolagem automática', 'Legendas', 'Qualidade', 'Não tenho interesse',
              'Não recomendar este canal', 'Denunciar', 'Enviar feedback']
@@ -1024,6 +1033,9 @@ def t_youtube_shorts(browser, base):
     assert page.evaluate(volta) == []  # com o menu aberto, espera
     page.evaluate('history.back()')
     expect(page.locator('.ld-menu')).to_have_count(0)
+    page.evaluate('window.__ldComentariosAbertos(true)')  # P39: com os comentários do app por cima, espera
+    assert page.evaluate(volta) == []
+    page.evaluate('window.__ldComentariosAbertos(false)')
     assert page.evaluate(volta) == ['proximo']
     # Salvar: usa o item do menu do YouTube
     page.click('.ld-salvar')
@@ -3496,6 +3508,162 @@ def t_carregando_comentarios(browser, base, en, pt):
     ctx.close()
 
 
+@caso('28. Comentários de um Short: a mesma janela por cima do YouTube, com voltar, troca de Short e vídeo longo por baixo (P39)')
+def t_comentarios_do_short(browser, base, en, pt):
+    os.makedirs(CAPTURAS, exist_ok=True)
+    A, B = 'shortAAAAAA', 'shortBBBBBB'
+    raiz = "document.documentElement.classList.contains('so-comentarios')"
+    com = lambda q, i, **k: dict(id=f'{q}{i}', autor=f'@pessoa{i}', texto=f'Comentário {i} do {q}', curtidas=i, **k)
+    invisivel = lambda pg, q: pg.evaluate("(q) => { const e = getComputedStyle(document.querySelector(q)); return e.visibility === 'hidden' && e.opacity === '0'; }", q)
+
+    def abrir(largura, altura, longo):
+        ctx = browser.new_context(locale='pt-BR', viewport={'width': largura, 'height': altura}, device_scale_factor=2, has_touch=True, is_mobile=True)
+        ctx.add_init_script("window.__msgs = []; window.LDNativo = { postMessage: (m) => window.__msgs.push(JSON.parse(m)) };")
+        page = ctx.new_page()
+        erros = []
+        page.on('pageerror', lambda e: erros.append(str(e)))
+        if longo:
+            page.goto(base + '?mock=1')
+            page.fill('#campo-link', f'https://youtu.be/{ID}')
+            page.set_input_files('#arq-estudo', [en, pt])
+            page.click('#btn-abrir')
+            expect(page.locator('#tela-assistir')).to_be_visible()
+            time.sleep(0.5)
+        page.goto(base + '?mock=1&app=android&apk=44')
+        return ctx, page, erros
+
+    chamar = lambda pg, fn, d: pg.evaluate('([f, j]) => window[f](j)', [fn, json.dumps(d)])
+    msgs = lambda pg, acao: [m for m in pg.evaluate('window.__msgs') if m.get('acao') == acao]
+
+    def subir(pg, sid):
+        """O que o app faz: pede, espera "pronto" e põe a página por cima."""
+        n = len(msgs(pg, 'comentariosShortPronto'))
+        assert pg.evaluate('(i) => window.ldComentariosDoShort(i)', sid) == 'ok'
+        expect(pg.locator('#tela-comentarios')).to_be_hidden()  # ainda por baixo do YouTube
+        esperar(lambda: len(msgs(pg, 'comentariosShortPronto')) == n + 1, msg='pronto')
+        assert pg.evaluate('window.ldComentariosShortNaTela()') == 'ok'
+        expect(pg.locator('#tela-comentarios')).to_be_visible()
+
+    def descer(pg):
+        """A folha desceu: a página avisa e o app a põe para trás."""
+        n = len(msgs(pg, 'comentariosShortFechou'))
+        expect(pg.locator('#tela-comentarios')).to_be_hidden()
+        esperar(lambda: len(msgs(pg, 'comentariosShortFechou')) == n + 1, msg='fechou')
+        assert pg.evaluate(raiz) is True  # as telas só voltam depois que o YouTube cobriu a página
+        pg.evaluate("window.ldComentariosShortFora('')")
+        assert pg.evaluate(raiz) is False
+
+    for largura, altura in ((360, 740), (412, 915)):
+        # sem nenhum vídeo longo aberto (o caso comum)
+        ctx, page, erros = abrir(largura, altura, False)
+        assert page.evaluate("window.ldComentariosDoShort('curto')") == 'nao' and page.evaluate(raiz) is False
+        assert page.evaluate("window.ldComentariosShortNaTela()") == 'nao'
+        subir(page, A)
+        assert msgs(page, 'comentarios') == [{'acao': 'comentarios', 'id': A, 'pagina': ''}]
+        chamar(page, 'ldComentarios', dict(id=A, pagina='', estado='ok', conta='sim', total=374, proxima='', comentarios=[
+            com('A', i, respostas=2 if i == 1 else 0, respostasPagina='RA' if i == 1 else '') for i in range(14)]))
+        expect(page.locator('#comentarios-total')).to_have_text('374')
+        page.wait_for_timeout(700)
+        # só a folha: 70% da altura, o resto transparente (o Short aparece em cima)
+        caixa = page.locator('.caixa-comentarios').bounding_box()
+        assert abs(caixa['height'] - altura * 0.7) < 2 and abs(caixa['y'] + caixa['height'] - altura) < 2, caixa
+        assert invisivel(page, '#tela-biblioteca')
+        assert page.evaluate("document.activeElement.id") != 'comentarios-fechar'  # sem o anel branco no X
+        for q in ('html', 'body', '#tela-comentarios'):
+            assert page.evaluate("(q) => getComputedStyle(document.querySelector(q)).backgroundColor", q) == 'rgba(0, 0, 0, 0)', q
+        page.screenshot(path=os.path.join(CAPTURAS, f'p39-short-{largura}.png'), omit_background=True)
+        # funções: curtir, respostas, abas, responder
+        li = page.locator('#comentarios-lista > li').nth(1)
+        li.locator('.comentario-acao').first.click()
+        assert msgs(page, 'comentarioCurtir')[-1] == {'acao': 'comentarioCurtir', 'video': A, 'comentario': 'A1', 'tipo': 'curtir'}
+        chamar(page, 'ldComentarioAcao', dict(acao='comentarioCurtir', video=A, comentario='A1', estado='ok', minhaCurtida='curti'))
+        page.click('#comentarios-aba-recentes')
+        assert msgs(page, 'comentarios')[-1] == {'acao': 'comentarios', 'id': A, 'pagina': '', 'ordem': 'recentes'}
+        chamar(page, 'ldComentarios', dict(id=A, pagina='', ordem='recentes', estado='ok', total=374, proxima='', comentarios=[com('A', 5)]))
+        page.click('#comentarios-aba-principais')
+        # voltar do celular: campo → busca → janela, sem sair do Short
+        page.click('#comentarios-escrever')
+        page.fill('#comentarios-texto', 'Muito bom')
+        page.wait_for_timeout(300)
+        page.screenshot(path=os.path.join(CAPTURAS, f'p39-escrever-{largura}.png'), omit_background=True)
+        page.click('#comentarios-enviar')
+        assert msgs(page, 'comentarioNovo')[-1] == {'acao': 'comentarioNovo', 'video': A, 'texto': 'Muito bom'}
+        chamar(page, 'ldComentarioAcao', dict(acao='comentarioNovo', video=A, estado='ok', comentarioNovo=dict(id='N1', autor='@eu', texto='Muito bom')))
+        expect(page.locator('#comentarios-lista > li').first).to_contain_text('Muito bom')
+        page.click('#comentarios-escrever')
+        assert page.evaluate('window.ldVoltar()') == 'ok'
+        expect(page.locator('#comentarios-campo-caixa')).to_be_hidden()
+        page.click('#comentarios-lupa')
+        assert page.evaluate('window.ldVoltar()') == 'ok'
+        expect(page.locator('#comentarios-busca')).to_be_hidden()
+        expect(page.locator('#tela-comentarios')).to_be_visible()
+        # aviso da chave da IA e a pergunta de descartar abrem por cima, visíveis
+        page.click('#comentarios-escrever')
+        page.fill('#comentarios-texto', 'rascunho')
+        assert page.evaluate('window.ldVoltar()') == 'ok'
+        expect(page.locator('#dialogo')).to_be_visible()
+        page.click('#dialogo-ok')
+        expect(page.locator('#comentarios-campo-caixa')).to_be_hidden()
+        assert page.evaluate('window.ldVoltar()') == 'ok'
+        assert page.evaluate('window.ldVoltar()') == 'ok'  # outro voltar com a folha descendo: nada
+        descer(page)
+        assert len(msgs(page, 'comentariosShortFechou')) == 1
+        expect(page.locator('#tela-biblioteca')).to_be_visible()
+        assert not invisivel(page, '#tela-biblioteca')
+        # o mesmo Short: a lista continua lá, sem pedir de novo; outro Short: os dele
+        pedidos = len(msgs(page, 'comentarios'))
+        subir(page, A)
+        assert len(msgs(page, 'comentarios')) == pedidos
+        expect(page.locator('#comentarios-lista > li')).to_have_count(15)
+        page.touchscreen.tap(largura / 2, altura * 0.15)  # toque no Short, fora da folha
+        descer(page)
+        subir(page, B)
+        expect(page.locator('#comentarios-lista > li')).to_have_count(0)
+        assert msgs(page, 'comentarios')[-1]['id'] == B
+        chamar(page, 'ldComentarios', dict(id=A, pagina='', estado='ok', total=1, proxima='', comentarios=[com('A', 99)]))  # resposta atrasada
+        expect(page.locator('#comentarios-lista > li')).to_have_count(0)
+        chamar(page, 'ldComentarios', dict(id=B, pagina='', estado='desativados', total=-1, proxima='', comentarios=[]))
+        expect(page.locator('#comentarios-aviso')).to_be_visible()
+        page.click('#comentarios-fechar')
+        descer(page)
+        # o app desiste antes de a folha subir (demorou): nada fica para trás
+        page.evaluate("(i) => { window.ldComentariosDoShort(i); window.ldComentariosShortFora(''); }", A)
+        assert page.evaluate(raiz) is False
+        assert page.evaluate("window.ldComentariosShortNaTela()") == 'nao'
+        assert not erros, erros
+        ctx.close()
+
+    # Short aberto pela página do canal, com um vídeo longo pausado por baixo
+    ctx, page, erros = abrir(360, 740, True)
+    page.evaluate(f"window.ldAbrirDoYoutube('https://m.youtube.com/watch?v={ID}')")
+    esperar(lambda: estado(page) == 1, msg='vídeo tocando')
+    chamar(page, 'ldComentarios', dict(id=ID, pagina='', estado='ok', total=40, proxima='', comentarios=[com('longo', 1)]))
+    page.evaluate('window.__ld.S.player.pausar()')
+    esperar(lambda: estado(page) != 1, msg='vídeo pausado')
+    subir(page, A)
+    assert invisivel(page, '#tela-assistir')
+    page.wait_for_timeout(400)
+    page.screenshot(path=os.path.join(CAPTURAS, 'p39-com-video-longo-360.png'), omit_background=True)
+    assert estado(page) != 1
+    page.click('#comentarios-fechar')
+    descer(page)
+    assert estado(page) != 1, 'fechar os comentários do Short tocou o vídeo longo'
+    assert msgs(page, 'comentarios')[-1]['id'] == ID
+    chamar(page, 'ldComentarios', dict(id=ID, pagina='', estado='ok', total=40, proxima='', comentarios=[com('longo', 1)]))
+    expect(page.locator('#comentarios-numero')).to_have_text('40')
+    page.evaluate('window.__ld.S.player.tocar()')
+    esperar(lambda: estado(page) == 1, msg='vídeo tocando de novo')
+    page.click('#btn-comentarios')
+    expect(page.locator('#comentarios-lista > li')).to_contain_text('do longo')
+    caixa = page.locator('.caixa-comentarios').bounding_box()
+    assert abs(caixa['height'] - 740 * 0.78) < 2, caixa  # o vídeo longo continua como era
+    esperar(lambda: estado(page) != 1, msg='comentários do vídeo longo pausam')
+    page.click('#comentarios-fechar')
+    esperar(lambda: estado(page) == 1, msg='e voltam a tocar')
+    assert not erros, erros
+    ctx.close()
+
+
 def main():
     srv, porta = subir_servidor()
     base = f'http://localhost:{porta}/'
@@ -3555,6 +3723,7 @@ def main():
         t_curtir_video(browser, base, en, pt)
         t_tela_cheia(browser, base, en, pt)
         t_carregando_comentarios(browser, base, en, pt)
+        t_comentarios_do_short(browser, base, en, pt)
         browser.close()
     srv.shutdown()
     shutil.rmtree(pasta, ignore_errors=True)
