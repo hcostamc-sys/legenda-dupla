@@ -1,5 +1,5 @@
 # P32 — Busca com IA nos comentários: tirar os resultados sem relação com a busca
-Status: testar
+Status: concluído
 Modelo: Opus extra alto (falha de pacote entregue; causa ainda não provada; resultado de IA precisa de validação com casos reais — lição 5)
 Depende de: nada (página só; fila: depois do P28)
 
@@ -66,3 +66,4 @@ Regra 9 do CLAUDE.md (só página: trocar `CACHE` em sw.js; sem APK).
 - Passo 5: a IA não roda no ambiente do Claude (a chave é do Heric). Conferido com testes do leitor e com o app e a IA simulados no navegador (print em 360 px). A validação com buscas reais é o roteiro do Heric, com o diagnóstico: linha "Teste da IA: aceitos · corrigidos · descartados" e o botão "Copiar diagnóstico" abaixo do número de resultados.
 - Pedido da busca com até 40 s (antes 20 s), porque a resposta ficou maior com os trechos.
 - Falta: o teste do Heric; depois, tirar o diagnóstico (passo 6).
+- 22/12/2026: teste do Heric aprovado. Diagnóstico temporário (linha "Teste da IA" e "Copiar diagnóstico") tirado (passo 6). Pacote concluído.
