@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { larguraDoQuadro, lerFormato, sobraDoVideo } from '../js/tela-cheia.js';
+import { lerFormato, sobraDoVideo } from '../js/tela-cheia.js';
 
 const cx = (l, a) => ({ l, a });
 
@@ -24,30 +24,6 @@ test('tela cheia: soma a faixa entre o quadro e a tela', () => {
   assert.deepEqual(sobraDoVideo(tela, quadro, 16 / 9), { x: 64.4, y: 0 });
   assert.deepEqual(sobraDoVideo(tela, quadro, 2), { x: 64.4, y: 19.7 });
   assert.deepEqual(sobraDoVideo(tela, quadro, 4 / 3), { x: 143, y: 0 });
-});
-
-test('tela cheia: o quadro cresce até a imagem cobrir a tela', () => {
-  const cobre = (tela, f) => {
-    const l = larguraDoQuadro(tela, f);
-    const s = sobraDoVideo(tela, cx(l, (l * 9) / 16), f);
-    assert.deepEqual(s, { x: 0, y: 0 }, `${tela.l}x${tela.a} ${f}`);
-    return l;
-  };
-  const celular = cx(827, 386); // o do print: 2316×1080
-  assert.equal(cobre(celular, 16 / 9), 827);
-  assert.equal(cobre(celular, 0), 827);
-  assert.equal(cobre(celular, 2), 827);
-  assert.ok(cobre(celular, 2.39) > 900); // cinema: corta dos lados
-  cobre(cx(840, 360), 16 / 9); // celular 21:9
-  assert.equal(cobre(cx(1920, 1080), 16 / 9), 1920);
-});
-
-test('tela cheia: imagem inteira no anúncio e quando o corte seria grande', () => {
-  const celular = cx(827, 386);
-  assert.equal(larguraDoQuadro(celular, 0, true), 686.3);
-  assert.equal(larguraDoQuadro(celular, 4 / 3), 686.3);
-  assert.equal(larguraDoQuadro(celular, 9 / 16), 686.3);
-  assert.equal(larguraDoQuadro(cx(0, 0), 2), null);
 });
 
 test('área escondida não muda nada; formato desconhecido vale 16:9', () => {

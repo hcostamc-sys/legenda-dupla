@@ -1268,8 +1268,6 @@ body.imersivo { overflow: hidden; }
   aspect-ratio: 16 / 9;
   height: auto;
 }
-/* A imagem cobre a tela toda; o que passa da borda é cortado (medirCantoDoVideo em app.js). No toque livre, inteira */
-.imersivo:not(.toque-livre) .player-host { width: var(--quadro-l, min(100vw, calc(100dvh * 16 / 9))); }
 .imersivo .legenda-sobre { display: flex; bottom: calc(14px + env(safe-area-inset-bottom)); transition: bottom 0.15s; }
 /* Com os controles à mostra, a legenda sobe para cima do botão de tela cheia (P35: 94 + 44 px, mais uma folga) */
 .imersivo.faixa-visivel .legenda-sobre { bottom: calc(142px + env(safe-area-inset-bottom)); }

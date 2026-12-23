@@ -25,7 +25,7 @@ import { ligarGestos, TOQUE_MAX_MS } from './gestos.js';
 import { criarVoz } from './voz.js';
 import { mudouMidia, lerComandoMidia, destinoMidia } from './midia.js';
 import { linkCompartilhar, lerCanal, lerCurtida, textoErroCanal } from './canal.js';
-import { larguraDoQuadro, lerFormato, sobraDoVideo } from './tela-cheia.js';
+import { lerFormato, sobraDoVideo } from './tela-cheia.js';
 import {
   abreviarNumero, textoEstadoComentarios, dataCurta, inicialAutor, corAutor,
   buscarSimples, trechoComDestaque, lotesBusca, juntarAchados, ordenarAchados,
@@ -1950,7 +1950,6 @@ function aoReceberAnuncio(ev) {
 
 function atualizarAnuncio() {
   const a = S.anuncio;
-  medirCantoDoVideo(); // no anúncio, a imagem inteira
   $('#selo-anuncio').hidden = !a.ativo;
   $('#selo-anuncio-texto').textContent = a.pulavel ? 'Anúncio' : 'Anúncio · aguarde';
   $('#btn-pular').hidden = !(a.ativo && a.pulavel);
@@ -5643,7 +5642,6 @@ function atualizarImersivo() {
   const im = assistindo && (!!document.fullscreenElement || mqDeitado.matches);
   const antes = document.body.classList.contains('imersivo');
   document.body.classList.toggle('imersivo', im);
-  if (im !== antes) medirCantoDoVideo();
   if (!im) document.body.classList.remove('faixa-visivel');
   if (im !== antes) fecharMenuTraducao(); // o botão mudou de lugar e o menu muda de itens (P35)
   if (im && !antes) mostrarFaixa();
@@ -5653,15 +5651,10 @@ function atualizarImersivo() {
 /**
  * P35: diz ao CSS onde fica a imagem do vídeo (--canto-x e --canto-y = faixa preta do lado e embaixo), para o botão
  * de tela cheia ficar no canto dela. Roda quando o quadro muda de tamanho e quando o app informa o formato do vídeo.
- * Em tela cheia, antes, o tamanho do quadro (--quadro-l) para a imagem cobrir a tela. No anúncio ela fica inteira: o
- * "Pular" do YouTube é na borda. Fora do app não se sabe quando há anúncio, então fica sempre inteira.
  */
 function medirCantoDoVideo() {
   const area = $('#area-video');
   const quadro = $('#player-host');
-  const inteira = !ANDROID || S.anuncio.ativo;
-  const largura = larguraDoQuadro({ l: area.clientWidth, a: area.clientHeight }, S.anuncio.ativo ? 0 : S.formatoVideo, inteira);
-  if (largura) area.style.setProperty('--quadro-l', `${largura}px`);
   const sobra = sobraDoVideo(
     { l: area.clientWidth, a: area.clientHeight }, { l: quadro.clientWidth, a: quadro.clientHeight }, S.formatoVideo,
   );
@@ -6492,9 +6485,7 @@ function ligarEventos() {
     op.addEventListener('click', (ev) => { ev.stopPropagation(); definirModoTraducao(op.dataset.modo); seloTraducao(op.dataset.modo); });
   }
   $('#op-legenda-tela-cheia').addEventListener('click', (ev) => { ev.stopPropagation(); alternarLegendaTelaCheia(); });
-  const medida = new ResizeObserver(medirCantoDoVideo); // P35
-  medida.observe($('#area-video'));
-  medida.observe($('#player-host'));
+  new ResizeObserver(medirCantoDoVideo).observe($('#player-host')); // P35
   $('#btn-tela-cheia').addEventListener('click', () => {
     alternarTelaCheia();
     alternarBotaoTelaCheia(true); // reinicia os 3 s
