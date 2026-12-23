@@ -149,7 +149,7 @@ public class MainActivity extends Activity {
 
     private static final String ORIGEM_APP = "https://hcostamc-sys.github.io";
     private static final String PAGINA = ORIGEM_APP + "/legenda-dupla/";
-    private static final int VERSAO_APK = 40; // a página usa para saber o que o app sabe fazer
+    private static final int VERSAO_APK = 41; // a página usa para saber o que o app sabe fazer
     private static final int PEDIDO_NOTIFICACAO = 7;
     private static final String INICIO_YOUTUBE = "https://m.youtube.com/";
 
@@ -1629,6 +1629,19 @@ public class MainActivity extends Activity {
                     ObterAudio.iniciar(Locale.getDefault().getCountry());
                     final String json = Canal.inscrever(canal, inscrever, cookie);
                     runOnUiThread(() -> chamarPagina("ldInscricao", json));
+                });
+                return;
+            }
+            if ("curtirVideo".equals(acao)) {
+                // P34 (APK 41): {acao:'curtirVideo', video, tipo} → window.ldCurtidaVideo(json).
+                // tipo: curtir | tirarCurtida | naoCurtir | tirarNaoCurtir (os mesmos dos comentários).
+                final String video = o.optString("video", "");
+                final String tipo = o.optString("tipo", "");
+                final String cookie = cookieDaConta();
+                canalExec.execute(() -> {
+                    ObterAudio.iniciar(Locale.getDefault().getCountry());
+                    final String json = Canal.curtir(video, tipo, cookie);
+                    runOnUiThread(() -> chamarPagina("ldCurtidaVideo", json));
                 });
                 return;
             }

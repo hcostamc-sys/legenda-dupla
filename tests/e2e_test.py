@@ -2742,6 +2742,154 @@ def t_canal(browser, base, en, pt):
     ctx.close()
 
 
+@caso('25. Curtir e não curtir o vídeo, ao lado do Inscrever-se (P34)')
+def t_curtir_video(browser, base, en, pt):
+    os.makedirs(CAPTURAS, exist_ok=True)
+    ctx = browser.new_context(locale='pt-BR', viewport={'width': 360, 'height': 640}, device_scale_factor=2)
+    ctx.add_init_script("window.__msgs = []; window.LDNativo = { postMessage: (m) => window.__msgs.push(JSON.parse(m)) };")
+    page = ctx.new_page()
+    erros = []
+    page.on('pageerror', lambda e: erros.append(str(e)))
+    page.goto(base + '?mock=1')
+    page.fill('#campo-link', f'https://youtu.be/{ID}')
+    page.set_input_files('#arq-estudo', [en, pt])
+    page.click('#btn-abrir')
+    expect(page.locator('#tela-assistir')).to_be_visible()
+    expect(page.locator('#curtir-video')).to_be_hidden()  # fora do app não há como curtir
+    time.sleep(0.5)
+
+    msgs = lambda acao: [m for m in page.evaluate('window.__msgs') if m.get('acao') == acao]
+    chamar = lambda fn, d: page.evaluate('([f, j]) => window[f](j)', [fn, json.dumps(d)])
+    curtir, nao, toast = page.locator('#btn-curtir'), page.locator('#btn-nao-curtir'), page.locator('#toast')
+
+    def canal(**k):
+        d = dict(video=ID, estado='ok', nome='Canal de teste', foto='', id='UCabc', url='https://www.youtube.com/channel/UCabc',
+                 inscritos=1000, inscrito=False, curtida='', conta='sim', detalhe='')
+        d.update(k)
+        chamar('ldCanal', d)
+
+    def resposta(**k):
+        d = dict(video=ID, estado='ok', tipo='', curtida=None, detalhe='')
+        d.update(k)
+        chamar('ldCurtidaVideo', d)
+
+    def abrir(apk):
+        page.goto(base + f'?mock=1&app=android&apk={apk}')
+        page.evaluate(f"window.ldAbrirDoYoutube('https://m.youtube.com/watch?v={ID}')")
+        expect(page.locator('#tela-assistir')).to_be_visible()
+        esperar(lambda: estado(page) == 1, msg='vídeo tocando')
+
+    def marcados(c, n):
+        expect(curtir).to_have_attribute('aria-pressed', 'true' if c else 'false')
+        expect(nao).to_have_attribute('aria-pressed', 'true' if n else 'false')
+        assert page.evaluate("[...document.querySelectorAll('.btn-polegar')].map(b => b.classList.contains('ativa'))") == [c, n]
+
+    # App 40: o canal funciona, os polegares ficam apagados e só avisam
+    abrir(40)
+    canal()
+    expect(page.locator('#btn-inscrever')).not_to_have_class(re.compile('apagado'))
+    for b in (curtir, nao):
+        expect(b).to_have_class(re.compile(r'\bapagado\b'))
+        b.click()
+        expect(toast).to_have_text('Atualize o app para usar este botão.')
+        page.evaluate("document.querySelector('#toast').hidden = true")
+    marcados(False, False)
+
+    # App 41: enquanto o canal não chega, apagado
+    abrir(41)
+    expect(curtir).to_have_class(re.compile(r'\bapagado\b'))
+    curtir.click()
+    expect(toast).to_have_text('Carregando o canal…')
+    assert not msgs('curtirVideo')
+    canal()
+    expect(curtir).not_to_have_class(re.compile('apagado'))
+    marcados(False, False)
+
+    # Medidas: à direita do Inscrever-se, mesma altura e mesmo meio, sem encostar nem cortar nada; em 320 px também
+    medir = """() => {
+      const r = (s) => { const e = document.querySelector(s); const b = e.getBoundingClientRect(); return { x: b.left, d: b.right, h: b.height, w: b.width, m: b.top + b.height / 2, corta: e.scrollWidth > e.clientWidth + 1 }; };
+      return { itens: ['#btn-canal', '#btn-inscrever', '#btn-curtir', '#btn-nao-curtir', '#btn-compartilhar', '#btn-copiar-link'].map(r), caixa: r('#caixa-legenda') };
+    }"""
+    for larg, alt in ((320, 568), (360, 640), (412, 915)):
+        page.set_viewport_size({'width': larg, 'height': alt})
+        for ins, cur in ((False, 'curti'), (True, 'naoCurti'), (False, '')):
+            canal(inscrito=ins, curtida=cur)
+            time.sleep(0.35)
+            m = page.evaluate(medir)
+            it, cx = m['itens'], m['caixa']
+            assert all(abs(i['h'] - 32) < 0.2 and abs(i['m'] - it[0]['m']) < 0.2 for i in it), it
+            assert abs(it[2]['w'] - it[3]['w']) < 0.2 and abs(it[2]['d'] - it[3]['x']) < 0.2, it  # a pílula: dois lados iguais
+            assert all(it[k + 1]['x'] - it[k]['d'] >= 5.9 for k in (0, 1, 3, 4)), (larg, it)
+            assert not it[1]['corta'] and it[5]['d'] <= cx['d'], (larg, m)
+            assert abs((it[0]['x'] - cx['x']) - (cx['d'] - it[5]['d'])) < 0.6, (larg, m)
+            page.locator('#caixa-legenda').screenshot(path=os.path.join(CAPTURAS, f'p34-{larg}-{"inscrito" if ins else "inscrever"}-{cur or "nada"}.png'))
+    page.set_viewport_size({'width': 360, 'height': 640})
+
+    # Curtir: marca na hora, manda ao app; sem resposta ainda, só o aviso; de outro vídeo, ignora
+    curtir.click()
+    marcados(True, False)
+    assert msgs('curtirVideo') == [{'acao': 'curtirVideo', 'video': ID, 'tipo': 'curtir'}], msgs('curtirVideo')
+    nao.click()
+    expect(toast).to_have_text('Aguarde a resposta do YouTube.')
+    assert len(msgs('curtirVideo')) == 1
+    resposta(video='outroVideo1', estado='erro')
+    canal(curtida='')  # leitura que chegou no meio: vale o toque
+    marcados(True, False)
+    resposta(curtida='curti')
+    marcados(True, False)
+    # Não curtir troca um pelo outro; tocar no marcado tira
+    nao.click()
+    marcados(False, True)
+    assert msgs('curtirVideo')[-1]['tipo'] == 'naoCurtir'
+    resposta(curtida='naoCurti')
+    nao.click()
+    marcados(False, False)
+    assert msgs('curtirVideo')[-1]['tipo'] == 'tirarNaoCurtir'
+    resposta(curtida='')
+    curtir.click()
+    resposta(curtida='curti')
+    curtir.click()
+    marcados(False, False)
+    assert msgs('curtirVideo')[-1]['tipo'] == 'tirarCurtida'
+    resposta(curtida='')
+    # Erro: volta ao de antes, avisa e lê de novo; se o app sabe como ficou, vale o que ele diz
+    n = len(msgs('canal'))
+    curtir.click()
+    resposta(estado='recusado')
+    marcados(False, False)
+    expect(toast).to_have_text('O YouTube não aceitou. Tente de novo mais tarde.')
+    assert len(msgs('canal')) == n + 1 and msgs('canal')[-1]['novo'] is True
+    canal()
+    curtir.click()
+    resposta(estado='semInternet', curtida='')
+    marcados(False, False)
+    expect(toast).to_have_text(re.compile('Sem internet'))
+    assert len(msgs('canal')) == n + 1
+    # Sem conta: só o aviso
+    canal(inscrito=None, curtida=None, conta='nao')
+    n = len(msgs('curtirVideo'))
+    curtir.click()
+    expect(toast).to_have_text(re.compile('Para curtir, entre na sua conta do YouTube pelo botão Entrar'))
+    marcados(False, False)
+    assert len(msgs('curtirVideo')) == n
+    # O toque no polegar não muda de fala nem abre o cartão da palavra; outro vídeo começa sem marca
+    canal(curtida='curti')
+    marcados(True, False)
+    page.evaluate('window.__ld.S.player.irPara(12)')
+    esperar(lambda: exibida(page) == 5, msg='fala 6')
+    page.click('#btn-play')
+    esperar(lambda: estado(page) == 2, msg='pausado')
+    i = exibida(page)
+    curtir.click()
+    resposta(curtida='')
+    assert exibida(page) == i and page.locator('#cartao-palavra').is_hidden()
+    canal(curtida='curti')
+    page.evaluate("window.ldAbrirDoYoutube('https://m.youtube.com/watch?v=IIIIIIIIIII')")
+    esperar(lambda: page.evaluate("document.querySelector('#btn-curtir').getAttribute('aria-pressed')") == 'false', msg='vídeo novo sem marca')
+    assert not erros, erros
+    ctx.close()
+
+
 @caso('24. Toque dos lados da legenda muda de fala; ícone de play/pausa no toque do vídeo (P33)')
 def t_toque_dos_lados(browser, base, en, pt):
     os.makedirs(CAPTURAS, exist_ok=True)

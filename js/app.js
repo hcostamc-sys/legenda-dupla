@@ -24,7 +24,7 @@ import { urlBusca, misturarFiltros, OPCOES_FILTROS } from './busca.js';
 import { ligarGestos, TOQUE_MAX_MS } from './gestos.js';
 import { criarVoz } from './voz.js';
 import { mudouMidia, lerComandoMidia, destinoMidia } from './midia.js';
-import { linkCompartilhar, lerCanal, textoErroCanal } from './canal.js';
+import { linkCompartilhar, lerCanal, lerCurtida, textoErroCanal } from './canal.js';
 import {
   abreviarNumero, textoEstadoComentarios, dataCurta, inicialAutor, corAutor,
   buscarSimples, trechoComDestaque, lotesBusca, juntarAchados, ordenarAchados,
@@ -5251,25 +5251,31 @@ async function copiar(texto, aviso = 'Copiado.') {
 // Foto do canal (abre a página dele no YouTube do app), Inscrever-se, compartilhar e copiar. Quem fala com o
 // YouTube e com o Android é o app (P30); o formato das respostas está no arquivo do pacote P30.
 const APK_CANAL = 40;
+const APK_CURTIR_VIDEO = 41; // P34
 const CANAL_DEMORA_MS = 45000; // sem resposta do app depois disso: conta como erro
 const CANAL_REPETIR_MS = 3000; // falha passageira: tenta de novo uma vez (lição 4)
 
 // estado: '' (sem vídeo ou sem app 40+), 'carregando', 'ok' ou 'erro'. dados: o que lerCanal devolveu (null = ainda não).
-// inscrevendo: o pedido em andamento { alvo, antes, timer }.
+// inscrevendo e curtindo (P34): o pedido em andamento { alvo, antes, timer }.
 let CANAL = novoCanal('');
 
 function novoCanal(video) {
-  return { video, estado: '', dados: null, inscrevendo: null, tentou: false, timer: 0 };
+  return { video, estado: '', dados: null, inscrevendo: null, curtindo: null, tentou: false, timer: 0 };
 }
 
 function podeCanal() {
   return ANDROID && APK >= APK_CANAL && !!window.LDNativo;
 }
 
+function podeCurtirVideo() {
+  return podeCanal() && APK >= APK_CURTIR_VIDEO;
+}
+
 /** Vídeo novo (ou '' ao fechar): limpa a linha e pede o canal ao app. */
 function iniciarCanal(video) {
   clearTimeout(CANAL.timer);
   clearTimeout(CANAL.inscrevendo?.timer);
+  clearTimeout(CANAL.curtindo?.timer);
   CANAL = novoCanal(video);
   if (video && podeCanal()) pedirCanal();
   else desenharCanal();
@@ -5304,6 +5310,7 @@ window.ldCanal = (json) => {
   CANAL.estado = 'ok';
   CANAL.tentou = false;
   if (CANAL.inscrevendo) r.inscrito = CANAL.inscrevendo.alvo; // o toque ainda sem resposta vale mais que a leitura
+  if (CANAL.curtindo) r.curtida = CANAL.curtindo.alvo;
   CANAL.dados = r;
   desenharCanal();
 };
@@ -5311,9 +5318,10 @@ window.ldCanal = (json) => {
 function desenharCanal() {
   const d = CANAL.dados;
   const antigo = ANDROID && !podeCanal();
-  // Fora do app não há como abrir o canal nem se inscrever: os dois não aparecem (lição 7).
+  // Fora do app não há como abrir o canal, se inscrever nem curtir: não aparecem (lição 7).
   $('#btn-canal').hidden = !ANDROID;
   $('#btn-inscrever').hidden = !ANDROID;
+  $('#curtir-video').hidden = !ANDROID;
   for (const id of ['#btn-canal', '#btn-compartilhar', '#btn-copiar-link']) $(id).classList.toggle('apagado', antigo);
 
   const foto = $('#canal-foto');
@@ -5338,6 +5346,15 @@ function desenharCanal() {
   b.classList.toggle('inscrito', inscrito);
   b.classList.toggle('apagado', !d); // ainda sem os dados do canal (ou app antigo)
   b.setAttribute('aria-pressed', String(inscrito));
+
+  for (const [id, valor] of [['#btn-curtir', 'curti'], ['#btn-nao-curtir', 'naoCurti']]) { // P34
+    const p = $(id);
+    const marcado = d?.curtida === valor;
+    p.classList.toggle('ativa', marcado);
+    p.classList.toggle('apagado', !d || !podeCurtirVideo());
+    p.setAttribute('aria-pressed', String(marcado));
+    p.querySelector('path').setAttribute('d', ICONES_COMENTARIOS[marcado ? 'curtirCheio' : 'curtir']);
+  }
 }
 
 /** Antes de usar os dados do canal: app antigo, canal ainda carregando ou que não veio = só o aviso. */
@@ -5407,6 +5424,46 @@ window.ldInscricao = (json) => {
   if (r && r.canal === CANAL.dados?.id) respostaInscricao(r);
 };
 
+/** P34: curtir ou não curtir o vídeo (lado: 'curtir' ou 'naoCurtir'). Tocar no que está marcado tira a marca. */
+function tocarCurtirVideo(lado) {
+  if (podeCanal() && !podeCurtirVideo()) { toast(textoErroCanal('appAntigo'), 3200); return; }
+  if (!conferirCanal()) return;
+  const c = CANAL;
+  if (c.curtindo) { toast(textoErroCanal('aguarde'), 1800); return; }
+  if (c.dados.conta === 'nao') { toast(textoErroCanal('semContaCurtir'), 4500); return; }
+  const { tipo, depois } = proximaCurtida(c.dados.curtida || '', lado);
+  // Muda na hora; a resposta do app confirma ou desfaz (ldCurtidaVideo).
+  c.curtindo = { alvo: depois, antes: c.dados.curtida, timer: setTimeout(() => { if (CANAL === c) respostaCurtidaVideo({ estado: 'erro' }); }, CANAL_DEMORA_MS) };
+  c.dados.curtida = depois;
+  desenharCanal();
+  vibrar();
+  mandarAoApp({ acao: 'curtirVideo', video: c.video, tipo });
+}
+
+function respostaCurtidaVideo(r) {
+  const c = CANAL;
+  const pedido = c.curtindo;
+  if (!pedido) return;
+  clearTimeout(pedido.timer);
+  c.curtindo = null;
+  const ficou = lerCurtida(r.curtida); // null = o app não sabe como ficou
+  if (r.estado === 'ok') {
+    c.dados.curtida = ficou ?? pedido.alvo;
+  } else {
+    c.dados.curtida = ficou ?? pedido.antes;
+    const semConta = r.estado === 'semConta';
+    if (semConta) c.dados.conta = 'nao';
+    toast(textoErroCanal(semConta ? 'semContaCurtir' : r.estado, navigator.onLine), semConta ? 4500 : 3200);
+    if (ficou === null && !semConta) pedirCanal(true); // lê de novo
+  }
+  desenharCanal();
+}
+
+window.ldCurtidaVideo = (json) => {
+  const r = lerRespostaDoApp(json);
+  if (r && r.video === CANAL.video) respostaCurtidaVideo(r);
+};
+
 function lerRespostaDoApp(json) {
   try { return typeof json === 'string' ? JSON.parse(json) : json; } catch { return null; }
 }
@@ -5451,6 +5508,8 @@ function ligarLinhaDoCanal() {
   $('#caixa-topo').addEventListener('pointerdown', (ev) => { if (ev.target.closest('button')) ev.stopPropagation(); });
   $('#btn-canal').addEventListener('click', tocarFotoDoCanal);
   $('#btn-inscrever').addEventListener('click', tocarInscrever);
+  $('#btn-curtir').addEventListener('click', () => tocarCurtirVideo('curtir'));
+  $('#btn-nao-curtir').addEventListener('click', () => tocarCurtirVideo('naoCurtir'));
   $('#btn-compartilhar').addEventListener('click', compartilharVideo);
   $('#btn-copiar-link').addEventListener('click', copiarLink);
 }

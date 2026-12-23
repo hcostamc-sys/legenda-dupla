@@ -789,7 +789,7 @@ body.android .tela-ab { padding-top: 0; }
 }
 .legenda-meio { margin: auto 0; display: flex; flex-direction: column; gap: 10px; }
 
-/* P31: linha do canal no topo da caixa. Os quatro itens têm --topo-item de altura. A fala continua no meio da
+/* P31: linha do canal no topo da caixa. Todos os itens têm --topo-item de altura. A fala continua no meio da
    caixa: no modo uma fala, um vão igual embaixo (::after) compensa a linha e some se faltar espaço; no modo lista,
    as falas passam por trás da linha e só a fala anterior perde altura (--topo). */
 .caixa-legenda { --topo-item: 32px; --topo: 36px; }
@@ -859,6 +859,18 @@ body.android .tela-ab { padding-top: 0; }
 .caixa-topo .btn-inscrever:active { filter: brightness(0.85); }
 .caixa-topo .btn-inscrever.inscrito { border-color: var(--borda); background: var(--fundo-3); color: var(--texto); }
 .caixa-topo .btn-inscrever.inscrito:active { filter: brightness(1.4); }
+/* P34: curtir e não curtir o vídeo, juntos numa pílula com um risco no meio, como no YouTube */
+.curtir-video { flex: none; display: inline-flex; }
+.curtir-video[hidden] { display: none; }
+.caixa-topo .btn-polegar { width: 36px; border-radius: 999px 0 0 999px; border-right: 0; padding-left: 3px; }
+.caixa-topo .btn-polegar::before { inset: -8px 0 -8px -4px; }
+.caixa-topo .btn-polegar::after { content: ""; position: absolute; right: 0; top: 7px; bottom: 7px; width: 1px; background: var(--borda); }
+.caixa-topo .btn-polegar-baixo { border-radius: 0 999px 999px 0; border: 1px solid var(--borda); border-left: 0; padding: 0 3px 0 0; }
+.caixa-topo .btn-polegar-baixo::before { inset: -8px -4px -8px 0; }
+.caixa-topo .btn-polegar-baixo::after { content: none; }
+.btn-polegar-baixo svg { transform: rotate(180deg); }
+.btn-polegar.ativa { color: #3ea6ff; } /* o mesmo azul dos comentários (P26) */
+.btn-polegar.ativa svg { animation: com-polegar 0.28s var(--curva-entra); }
 .caixa-topo button.apagado { opacity: 0.4; }
 .caixa-legenda:not(.modo-lista)::after { content: ""; flex: 0 1 var(--topo-item); }
 .fala { display: flex; flex-direction: column; gap: 8px; }

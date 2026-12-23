@@ -63,6 +63,7 @@ public class ProvaVoz {
             if (!Canal.buscar(id, false, null).equals(json)) System.out.println("::warning::canal " + id + ": a segunda leitura veio diferente");
         }
         System.out.println("::notice title=inscrever sem conta::" + Canal.inscrever("UCAuUUnT6oDeKwE6v1NGQxug", true, null));
+        System.out.println("::notice title=curtir sem conta::" + Canal.curtir("arj7oStGLkU", "curtir", null));
     }
 
     static void youtube(String id, boolean baixar) throws Exception {

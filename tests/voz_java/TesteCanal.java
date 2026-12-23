@@ -8,6 +8,7 @@ import java.util.Map;
  * P30: partes puras do canal do vídeo (dados, inscrição, endereço da página, respostas à página).
  * Exemplos: respostas "next" reais do YouTube sem conta (22/12/2026), só com as partes lidas:
  * canal_next_um.json (arj7oStGLkU), canal_next_varios.json (a-iReT6fwVI, dois canais) e canal_next_musica.json (0ujGBLX7U2Y).
+ * canal_next_curtida.json (P34, 23/12/2026): os botões de curtir do vídeo arj7oStGLkU.
  * O estado "inscrito" com a conta é o mesmo exemplo com o valor trocado: conferir no celular.
  */
 public class TesteCanal {
@@ -109,11 +110,38 @@ public class TesteCanal {
 
         // Respostas à página
         igual("resposta: canal", "{\"video\":\"arj7oStGLkU\",\"estado\":\"ok\",\"nome\":\"TED\",\"foto\":\"" + d.foto + "\",\"url\":\"https://www.youtube.com/channel/" + TED
-                + "\",\"id\":\"" + TED + "\",\"inscritos\":28100000,\"inscrito\":null,\"conta\":\"nao\",\"detalhe\":\"\"}", CanalTexto.respostaCanal("arj7oStGLkU", "ok", d, null, "nao", ""));
-        igual("resposta: canal com erro", "{\"video\":\"v\",\"estado\":\"semInternet\",\"nome\":\"\",\"foto\":\"\",\"url\":\"\",\"id\":\"\",\"inscritos\":-1,\"inscrito\":null,\"conta\":\"\",\"detalhe\":\"x\"}",
-                CanalTexto.respostaCanal("v", "semInternet", null, null, "", "x"));
+                + "\",\"id\":\"" + TED + "\",\"inscritos\":28100000,\"inscrito\":null,\"curtida\":null,\"conta\":\"nao\",\"detalhe\":\"\"}", CanalTexto.respostaCanal("arj7oStGLkU", "ok", d, null, null, "nao", ""));
+        igual("resposta: canal com erro", "{\"video\":\"v\",\"estado\":\"semInternet\",\"nome\":\"\",\"foto\":\"\",\"url\":\"\",\"id\":\"\",\"inscritos\":-1,\"inscrito\":null,\"curtida\":\"\",\"conta\":\"\",\"detalhe\":\"x\"}",
+                CanalTexto.respostaCanal("v", "semInternet", null, null, "", "", "x"));
         igual("resposta: inscrição", "{\"canal\":\"" + TED + "\",\"estado\":\"ok\",\"pedido\":true,\"inscrito\":true,\"detalhe\":\"\"}",
                 CanalTexto.respostaInscricao(TED, "ok", true, true, ""));
+
+        // P34: curtida do vídeo
+        String textoCurtida = TesteComentarios.ler(pasta + "/canal_next_curtida.json");
+        String video = "arj7oStGLkU";
+        Object c = json(textoCurtida);
+        igual("curtida: nenhuma", "", CanalTexto.curtida(c, video));
+        igual("curtida: outro vídeo não vale", null, CanalTexto.curtida(c, "dQw4w9WgXcQ"));
+        igual("curtida: curti", "curti", CanalTexto.curtida(json(textoCurtida.replace("\"INDIFFERENT\"", "\"LIKE\"")), video));
+        igual("curtida: não curti", "naoCurti", CanalTexto.curtida(json(textoCurtida.replace("\"INDIFFERENT\"", "\"DISLIKE\"")), video));
+        igual("curtida: só no botão", "", CanalTexto.curtida(json(textoCurtida.replace("frameworkUpdates", "outraCoisa")), video));
+        igual("curtida: não veio", null, CanalTexto.curtida(json(textoCurtida.replace("likeStatusEntity", "outraCoisa")), video));
+        igual("curtida: valor desconhecido", null, CanalTexto.curtida(json(textoCurtida.replace("\"INDIFFERENT\"", "\"X\"")), video));
+        igual("curtida: resposta vazia", null, CanalTexto.curtida(json("{}"), video));
+        String[] fichas = {"curtir:IAAy", "naoCurtir:EAAi", "tirarCurtida:GAAq", "tirarNaoCurtir:GAAq"};
+        for (String f : fichas) {
+            String tipo = f.substring(0, f.indexOf(':'));
+            String ficha = CanalTexto.fichaCurtida(c, video, tipo);
+            igual("ficha de " + tipo, true, ficha.startsWith("Cg0KC2FyajdvU3RHTGtV" + f.substring(f.indexOf(':') + 1)));
+        }
+        igual("ficha: outro vídeo", "", CanalTexto.fichaCurtida(c, "dQw4w9WgXcQ", "curtir"));
+        igual("ficha: resposta sem o botão", "", CanalTexto.fichaCurtida(um, video, "curtir"));
+        igual("pedidos", "like/like|like/dislike|like/removelike|like/removelike|", CanalTexto.pedidoCurtida("curtir") + "|" + CanalTexto.pedidoCurtida("naoCurtir")
+                + "|" + CanalTexto.pedidoCurtida("tirarCurtida") + "|" + CanalTexto.pedidoCurtida("tirarNaoCurtir") + "|" + CanalTexto.pedidoCurtida("x"));
+        igual("resposta: curtida", "{\"video\":\"v\",\"estado\":\"ok\",\"tipo\":\"curtir\",\"curtida\":\"curti\",\"detalhe\":\"\"}",
+                CanalTexto.respostaCurtida("v", "ok", "curtir", "curti", ""));
+        igual("resposta: curtida que não se sabe", "{\"video\":\"v\",\"estado\":\"erro\",\"tipo\":\"curtir\",\"curtida\":null,\"detalhe\":\"x\"}",
+                CanalTexto.respostaCurtida("v", "erro", "curtir", null, "x"));
 
         if (TesteComentarios.falhas > 0) {
             System.out.println(TesteComentarios.falhas + " falha(s)");

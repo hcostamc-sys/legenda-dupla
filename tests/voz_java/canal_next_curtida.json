@@ -1,0 +1,191 @@
+{
+ "responseContext": {
+  "mainAppWebResponseContext": {
+   "loggedOut": true
+  }
+ },
+ "contents": {
+  "twoColumnWatchNextResults": {
+   "results": {
+    "results": {
+     "contents": [
+      {
+       "videoPrimaryInfoRenderer": {
+        "videoActions": {
+         "menuRenderer": {
+          "topLevelButtons": [
+           {
+            "segmentedLikeDislikeButtonViewModel": {
+             "likeButtonViewModel": {
+              "likeButtonViewModel": {
+               "toggleButtonViewModel": {
+                "toggleButtonViewModel": {
+                 "defaultButtonViewModel": {
+                  "buttonViewModel": {
+                   "iconName": "LIKE",
+                   "title": "2M",
+                   "onTap": {
+                    "serialCommand": {
+                     "commands": [
+                      {
+                       "innertubeCommand": {
+                        "modalEndpoint": {
+                         "modal": {
+                          "modalWithTitleAndButtonRenderer": {
+                           "button": {
+                            "buttonRenderer": {
+                             "navigationEndpoint": {
+                              "signInEndpoint": {
+                               "nextEndpoint": {
+                                "likeEndpoint": {
+                                 "status": "LIKE",
+                                 "target": {
+                                  "videoId": "arj7oStGLkU"
+                                 },
+                                 "likeParams": "Cg0KC2FyajdvU3RHTGtVIAAyDAjspa_ZBhDHhub3AQ%3D%3D"
+                                }
+                               }
+                              }
+                             }
+                            }
+                           }
+                          }
+                         }
+                        }
+                       }
+                      }
+                     ]
+                    }
+                   }
+                  }
+                 },
+                 "toggledButtonViewModel": {
+                  "buttonViewModel": {
+                   "iconName": "LIKE",
+                   "title": "2M",
+                   "onTap": {
+                    "serialCommand": {
+                     "commands": [
+                      {
+                       "innertubeCommand": {
+                        "likeEndpoint": {
+                         "status": "INDIFFERENT",
+                         "target": {
+                          "videoId": "arj7oStGLkU"
+                         },
+                         "removeLikeParams": "Cg0KC2FyajdvU3RHTGtVGAAqDAjspa_ZBhCzoef3AQ%3D%3D"
+                        }
+                       }
+                      }
+                     ]
+                    }
+                   }
+                  }
+                 }
+                }
+               },
+               "likeStatusEntity": {
+                "key": "Egthcmo3b1N0R0xrVSA-KAE%3D",
+                "likeStatus": "INDIFFERENT"
+               }
+              }
+             },
+             "dislikeButtonViewModel": {
+              "dislikeButtonViewModel": {
+               "toggleButtonViewModel": {
+                "toggleButtonViewModel": {
+                 "defaultButtonViewModel": {
+                  "buttonViewModel": {
+                   "iconName": "DISLIKE",
+                   "title": "Dislike",
+                   "onTap": {
+                    "serialCommand": {
+                     "commands": [
+                      {
+                       "innertubeCommand": {
+                        "modalEndpoint": {
+                         "modal": {
+                          "modalWithTitleAndButtonRenderer": {
+                           "button": {
+                            "buttonRenderer": {
+                             "navigationEndpoint": {
+                              "signInEndpoint": {
+                               "nextEndpoint": {
+                                "likeEndpoint": {
+                                 "status": "DISLIKE",
+                                 "target": {
+                                  "videoId": "arj7oStGLkU"
+                                 },
+                                 "dislikeParams": "Cg0KC2FyajdvU3RHTGtVEAAiDAjspa_ZBhDRsuj3AQ%3D%3D"
+                                }
+                               }
+                              }
+                             }
+                            }
+                           }
+                          }
+                         }
+                        }
+                       }
+                      }
+                     ]
+                    }
+                   }
+                  }
+                 },
+                 "toggledButtonViewModel": {
+                  "buttonViewModel": {
+                   "iconName": "DISLIKE",
+                   "title": "Dislike",
+                   "onTap": {
+                    "serialCommand": {
+                     "commands": [
+                      {
+                       "innertubeCommand": {
+                        "likeEndpoint": {
+                         "status": "INDIFFERENT",
+                         "target": {
+                          "videoId": "arj7oStGLkU"
+                         },
+                         "removeLikeParams": "Cg0KC2FyajdvU3RHTGtVGAAqDAjspa_ZBhCP4ej3AQ%3D%3D"
+                        }
+                       }
+                      }
+                     ]
+                    }
+                   }
+                  }
+                 }
+                }
+               }
+              }
+             }
+            }
+           }
+          ]
+         }
+        }
+       }
+      }
+     ]
+    }
+   }
+  }
+ },
+ "frameworkUpdates": {
+  "entityBatchUpdate": {
+   "mutations": [
+    {
+     "entityKey": "Egthcmo3b1N0R0xrVSA-KAE%3D",
+     "type": "ENTITY_MUTATION_TYPE_REPLACE",
+     "payload": {
+      "likeStatusEntity": {
+       "key": "Egthcmo3b1N0R0xrVSA-KAE%3D",
+       "likeStatus": "INDIFFERENT"
+      }
+     }
+    }
+   ]
+  }
+ }
+}

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { linkCompartilhar, lerCanal, textoErroCanal } from '../js/canal.js';
+import { linkCompartilhar, lerCanal, lerCurtida, textoErroCanal } from '../js/canal.js';
 
 test('P31: link de compartilhar com o segundo atual, inteiro', () => {
   assert.equal(linkCompartilhar('arj7oStGLkU', 83.9), 'https://youtu.be/arj7oStGLkU?t=83');
@@ -17,7 +17,7 @@ test('P31: resposta do canal: só a deste vídeo, só endereços https, inscrito
     id: 'UCx', inscritos: 10, inscrito: false, conta: 'sim', detalhe: '',
   };
   assert.deepEqual(lerCanal(JSON.stringify(base), 'v1'), {
-    estado: 'ok', nome: 'TED', foto: base.foto, url: base.url, id: 'UCx', inscrito: false, conta: 'sim',
+    estado: 'ok', nome: 'TED', foto: base.foto, url: base.url, id: 'UCx', inscrito: false, curtida: null, conta: 'sim',
   });
   assert.equal(lerCanal(JSON.stringify(base), 'v2'), null);
   assert.equal(lerCanal(JSON.stringify(base), ''), null);
@@ -32,9 +32,19 @@ test('P31: resposta do canal: só a deste vídeo, só endereços https, inscrito
 
 test('P31: avisos: conta vencida não manda tocar em Entrar; "sem internet" só quando é mesmo', () => {
   assert.match(textoErroCanal('semConta'), /botão Entrar/);
+  assert.match(textoErroCanal('semContaCurtir'), /Para curtir.*botão Entrar/);
   assert.doesNotMatch(textoErroCanal('recusado'), /Entrar/);
   assert.match(textoErroCanal('appAntigo'), /Atualize o app/);
   assert.match(textoErroCanal('semInternet'), /Sem internet/);
   assert.match(textoErroCanal('erro', false), /Sem internet/);
   assert.doesNotMatch(textoErroCanal('erro', true), /internet/);
+});
+
+test('P34: curtida do vídeo: curti, não curti, nenhuma ou não se sabe', () => {
+  for (const v of ['curti', 'naoCurti', '']) {
+    assert.equal(lerCurtida(v), v);
+    assert.equal(lerCanal({ video: 'v1', estado: 'ok', curtida: v }, 'v1').curtida, v);
+  }
+  for (const v of [null, undefined, true, 'LIKE']) assert.equal(lerCurtida(v), null);
+  assert.equal(lerCanal({ video: 'v1', estado: 'ok' }, 'v1').curtida, null); // app 40: não manda o campo
 });

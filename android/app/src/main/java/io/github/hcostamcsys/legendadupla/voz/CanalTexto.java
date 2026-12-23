@@ -18,6 +18,9 @@ import java.util.regex.Pattern;
  *   site usa); reserva: subscribeButtonRenderer.subscribed (formato antigo);
  * - música: o endereço da página pode ser o do canal automático ("- Tema") e o botão de inscrição, o do canal oficial.
  *   Vale o id do botão, para a foto levar ao mesmo canal em que a pessoa se inscreve.
+ * P34, curtida do vídeo na mesma resposta (conferida em 23/12/2026): segmentedLikeDislikeButtonViewModel com os
+ * likeEndpoint {status, target.videoId, likeParams | dislikeParams | removeLikeParams} e, nele e em frameworkUpdates,
+ * likeStatusEntity {key, likeStatus: LIKE | DISLIKE | INDIFFERENT}, com o id do vídeo dentro da key.
  */
 public final class CanalTexto {
 
@@ -133,16 +136,78 @@ public final class CanalTexto {
         return v instanceof Boolean && (canal.isEmpty() || canal.equals(id)) ? (Boolean) v : null;
     }
 
-    /** Id do canal dentro da key de um estado do YouTube (protobuf em base64: 0x12, tamanho 24, id); "" se não é de um canal só. */
+    /** Id do canal dentro da key de um estado do YouTube; "" se não é de um canal só. */
     static String canalDaChave(String chave) {
+        String id = idDaChave(chave, 24);
+        return idValido(id) ? id : "";
+    }
+
+    /** Id de `tamanho` letras no começo da key (protobuf em base64: 0x12, tamanho, id); "" se não é assim. */
+    private static String idDaChave(String chave, int tamanho) {
         try {
             byte[] b = Base64.getDecoder().decode(chave.replace("%3D", "=").replace('-', '+').replace('_', '/'));
-            if (b.length < 26 || b[0] != 0x12 || b[1] != 24) return "";
-            String id = new String(b, 2, 24, StandardCharsets.ISO_8859_1);
-            return idValido(id) ? id : "";
+            if (b.length < tamanho + 2 || b[0] != 0x12 || b[1] != tamanho) return "";
+            return new String(b, 2, tamanho, StandardCharsets.ISO_8859_1);
         } catch (IllegalArgumentException e) {
             return "";
         }
+    }
+
+    // ------------------------------------------------------------------ P34: curtida do vídeo
+
+    /**
+     * Curtida da conta neste vídeo, em qualquer resposta do YouTube ("next" ou a do próprio pedido de curtir):
+     * "curti", "naoCurti" ou "" (nenhuma das duas); null se a resposta não diz.
+     */
+    public static String curtida(Object resposta, String video) {
+        for (Map<?, ?> p : ComentariosConta.mutacoes(resposta).values()) {
+            String r = estadoDaCurtida(p.get("likeStatusEntity"), video);
+            if (r != null) return r;
+        }
+        Object botao = ComentariosOrdem.achar(ComentariosOrdem.caminho(resposta, "contents"), "segmentedLikeDislikeButtonViewModel");
+        return estadoDaCurtida(ComentariosOrdem.achar(botao, "likeStatusEntity"), video);
+    }
+
+    private static String estadoDaCurtida(Object entidade, String video) {
+        if (!video.equals(idDaChave(texto(ComentariosOrdem.caminho(entidade, "key")), 11))) return null;
+        Object v = ComentariosOrdem.caminho(entidade, "likeStatus");
+        return "LIKE".equals(v) ? "curti" : "DISLIKE".equals(v) ? "naoCurti" : "INDIFFERENT".equals(v) ? "" : null;
+    }
+
+    /** Pedido do youtubei/v1 para cada tipo (os mesmos nomes dos comentários); "" = tipo que não existe. */
+    public static String pedidoCurtida(String tipo) {
+        if ("curtir".equals(tipo)) return "like/like";
+        if ("naoCurtir".equals(tipo)) return "like/dislike";
+        if ("tirarCurtida".equals(tipo) || "tirarNaoCurtir".equals(tipo)) return "like/removelike";
+        return "";
+    }
+
+    /** params que o site mandaria junto do pedido deste tipo; "" se a resposta não trouxe (o pedido vale sem ele). */
+    public static String fichaCurtida(Object next, String video, String tipo) {
+        String campo = "curtir".equals(tipo) ? "likeParams" : "naoCurtir".equals(tipo) ? "dislikeParams" : "removeLikeParams";
+        return fichaCurtida(ComentariosOrdem.achar(ComentariosOrdem.caminho(next, "contents"), "segmentedLikeDislikeButtonViewModel"),
+                video, campo, 0);
+    }
+
+    private static String fichaCurtida(Object o, String video, String campo, int fundo) {
+        if (fundo > 80) return "";
+        if (o instanceof Map) {
+            Object cmd = ((Map<?, ?>) o).get("likeEndpoint");
+            if (video.equals(ComentariosOrdem.caminho(cmd, "target", "videoId"))) {
+                String p = texto(ComentariosOrdem.caminho(cmd, campo));
+                if (!p.isEmpty()) return p;
+            }
+            for (Object v : ((Map<?, ?>) o).values()) {
+                String r = fichaCurtida(v, video, campo, fundo + 1);
+                if (!r.isEmpty()) return r;
+            }
+        } else if (o instanceof List) {
+            for (Object v : (List<?>) o) {
+                String r = fichaCurtida(v, video, campo, fundo + 1);
+                if (!r.isEmpty()) return r;
+            }
+        }
+        return "";
     }
 
     /** params do 1º comando `chave` (subscribeEndpoint / unsubscribeEndpoint) que é deste canal; "" se não há. */
@@ -222,13 +287,14 @@ public final class CanalTexto {
 
     // ------------------------------------------------------------------ respostas à página
 
-    /** Resposta de {acao:'canal'} (window.ldCanal). d null = sem os dados; inscrito null = não se sabe (sem conta). */
-    public static String respostaCanal(String video, String estado, Dados d, Boolean inscrito, String conta, String detalhe) {
+    /** Resposta de {acao:'canal'} (window.ldCanal). d null = sem os dados; inscrito e curtida null = não se sabe (sem conta). */
+    public static String respostaCanal(String video, String estado, Dados d, Boolean inscrito, String curtida, String conta, String detalhe) {
         Dados x = d == null ? new Dados() : d;
         return "{\"video\":" + ComentariosTexto.aspas(video) + ",\"estado\":" + ComentariosTexto.aspas(estado)
                 + ",\"nome\":" + ComentariosTexto.aspas(x.nome) + ",\"foto\":" + ComentariosTexto.aspas(x.foto)
                 + ",\"url\":" + ComentariosTexto.aspas(x.url()) + ",\"id\":" + ComentariosTexto.aspas(x.id)
                 + ",\"inscritos\":" + x.inscritos + ",\"inscrito\":" + inscrito
+                + ",\"curtida\":" + (curtida == null ? "null" : ComentariosTexto.aspas(curtida))
                 + ",\"conta\":" + ComentariosTexto.aspas(conta) + ",\"detalhe\":" + ComentariosTexto.aspas(detalhe) + "}";
     }
 
@@ -236,6 +302,14 @@ public final class CanalTexto {
     public static String respostaInscricao(String canal, String estado, boolean pedido, Boolean inscrito, String detalhe) {
         return "{\"canal\":" + ComentariosTexto.aspas(canal) + ",\"estado\":" + ComentariosTexto.aspas(estado)
                 + ",\"pedido\":" + pedido + ",\"inscrito\":" + inscrito
+                + ",\"detalhe\":" + ComentariosTexto.aspas(detalhe) + "}";
+    }
+
+    /** P34: resposta de {acao:'curtirVideo'} (window.ldCurtidaVideo). curtida = como ficou (null = não se sabe). */
+    public static String respostaCurtida(String video, String estado, String tipo, String curtida, String detalhe) {
+        return "{\"video\":" + ComentariosTexto.aspas(video) + ",\"estado\":" + ComentariosTexto.aspas(estado)
+                + ",\"tipo\":" + ComentariosTexto.aspas(tipo)
+                + ",\"curtida\":" + (curtida == null ? "null" : ComentariosTexto.aspas(curtida))
                 + ",\"detalhe\":" + ComentariosTexto.aspas(detalhe) + "}";
     }
 }
