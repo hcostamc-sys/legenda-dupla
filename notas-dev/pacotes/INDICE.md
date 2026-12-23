@@ -31,9 +31,10 @@
 | P26 | Comentários — parte G, tela: curtir, não curtir e responder ali mesmo | 2, 3 (2º log 09/12) | 4 | Opus alto | P25, P24 | concluído |
 | P28 | Tocar em segundo plano — parte A: som fora do app e com a tela apagada (APK + página) | 6 (log 21/12) | 4 | Opus extra alto | nada | concluído |
 | P32 | Busca com IA nos comentários sem resultados sem relação | relato do teste do P26 (21/12) | 3 | Opus extra alto | nada | concluído |
-| P29 | Tocar em segundo plano — parte B: tela de bloqueio, fone e notificação completa (APK) | 6 (log 21/12) | 4 | Opus alto | P28 | testar |
-| P30 | Canal, Inscrever-se, compartilhar e copiar — parte A, app (APK) | 3, 5 (log 21/12) | 4 | Opus alto | P25 | testar |
-| P31 | Canal, Inscrever-se, compartilhar e copiar — parte B, linha no topo da caixa de legenda | 3, 5 (log 21/12) | 4 | Opus médio | P30, P26 | testar |
+| P29 | Tocar em segundo plano — parte B: tela de bloqueio, fone e notificação completa (APK) | 6 (log 21/12) | 4 | Opus alto | P28 | concluído |
+| P30 | Canal, Inscrever-se, compartilhar e copiar — parte A, app (APK) | 3, 5 (log 21/12) | 4 | Opus alto | P25 | concluído |
+| P31 | Canal, Inscrever-se, compartilhar e copiar — parte B, linha no topo da caixa de legenda | 3, 5 (log 21/12) | 4 | Opus médio | P30, P26 | concluído |
+| P33 | Copiar o link, toque dos lados da legenda e ícone de play/pausa no vídeo | 1, 2, 3 (log 23/12) | 3 | Opus médio | P31 | pendente |
 ## Lista normalizada (log de 28/11/2026)
 1. Folga: opções 0,18 / 0,3 / 0,45, padrão 0,3 → P01
 2. a) renomear o recurso "Modelo de separação de voz" (decisão: só renomear) → P01 (página) e P05 (textos nativos); b) download lento → P05
@@ -90,3 +91,9 @@ Ordem: o P27 entra antes do P23 (rápido e corrige falha do P20). Versões do AP
 
 ## Pedido de 22/12/2026 (à noite)
 - "Não espere minhas próximas msgs para prosseguir com todas as pendências, coloque todas em início de nova sessão automática até vc fazer todas pendências." → P29, P30 e P31 feitos em sequência, um por sessão, sem esperar o teste do celular entre eles; os três ficam em "testar" juntos.
+
+## Lista normalizada (log de 23/12/2026, teste da versão 0.40)
+"Testes ok da versão 0.40" → P29, P30 e P31 concluídos.
+1. Botão copiar da caixa de legenda copia o link do vídeo, não a frase (troca a suposição do P31) → P33.
+2. Toque no lado esquerdo da caixa de legenda volta uma fala; no lado direito, avança → P33. Suposição: tocar numa palavra segue abrindo o significado.
+3. Toque no vídeo mostra o ícone de play ou de pausa por 2 s → P33.

@@ -1,5 +1,5 @@
 # P29 — Tocar em segundo plano — parte B: controles na tela de bloqueio, no fone e na notificação (APK)
-Status: testar
+Status: concluído
 Modelo: Opus alto
 Depende de: P28
 

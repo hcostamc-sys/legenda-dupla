@@ -1,5 +1,5 @@
 # P30 — Canal, Inscrever-se, compartilhar e copiar — parte A, app (APK)
-Status: testar
+Status: concluído
 Modelo: Opus alto
 Depende de: P25 (caminho da conta do YouTube provado)
 

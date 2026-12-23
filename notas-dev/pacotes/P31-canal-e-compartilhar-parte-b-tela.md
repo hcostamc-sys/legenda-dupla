@@ -1,5 +1,5 @@
 # P31 — Canal, Inscrever-se, compartilhar e copiar — parte B, linha no topo da caixa de legenda
-Status: testar
+Status: concluído
 Modelo: Opus médio
 Depende de: P30, P26
 
