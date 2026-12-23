@@ -1,6 +1,7 @@
 // youtube.js — roda no YouTube que é a tela inicial do app (m.youtube.com), antes do código dele.
-// 1) Esconde o botão "Shorts" da barra de baixo e as prateleiras de Shorts: o app não abre Shorts.
-//    Se um Shorts for aberto mesmo assim (pelo histórico, por exemplo), o app mostra um aviso.
+// 1) Shorts (P37; até a versão 42 do app eles ficavam escondidos): aparecem na página inicial, na busca, nos canais
+//    e no histórico, e abrem aqui mesmo, no YouTube, sem legenda do app (ver "tela de Shorts"). Só o botão
+//    "Shorts" da barra de baixo segue escondido (pedido do Heric).
 // 2) Troca de abas da barra de baixo (Início, Inscrições, Você), versão 17: igual ao app oficial do YouTube,
 //    medida quadro a quadro numa gravação de tela dele (120 quadros/s, Galaxy S23 Ultra, 23/11/2026):
 //    - a aba antiga some de uma vez (não se mexe);
@@ -20,7 +21,7 @@
 //    exatamente como estava (sem ir e voltar, sem recarregar). Sem LDYoutube, o YouTube segue normal e o
 //    app pega a troca de endereço.
 // Os nomes dos elementos são do site do YouTube e podem mudar: aí o botão volta a aparecer, mas nada quebra
-// (o aviso de Shorts continua, e o conteúdo nunca fica escondido).
+// (o conteúdo nunca fica escondido).
 (function () {
   if (window.__ldYoutube) return;
   window.__ldYoutube = true;
@@ -33,13 +34,44 @@
     // botão Shorts da barra de baixo
     'ytm-pivot-bar-item-renderer:has(.pivot-shorts) { display: none !important; }',
     'ytm-pivot-bar-item-renderer:has(a[href^="/shorts"]) { display: none !important; }',
-    // prateleiras de Shorts na página inicial, na busca e nos canais
-    'ytm-reel-shelf-renderer { display: none !important; }',
-    'ytm-rich-section-renderer:has(ytm-shorts-lockup-view-model) { display: none !important; }',
-    'ytm-rich-section-renderer:has(ytm-reel-shelf-renderer) { display: none !important; }',
-    'grid-shelf-view-model:has(ytm-shorts-lockup-view-model) { display: none !important; }',
-    // Shorts soltos no meio de outras listas (o resumo "Histórico" da aba Você, por exemplo): ver esconderShorts()
-    '.ld-short-escondido { display: none !important; }',
+    // tela de Shorts (P37): ver a seção "tela de Shorts"
+    '.ld-fora { display: none !important; }',
+    'html.ld-shorts .ytp-unmute { display: none !important; }', // o botão de som de cima faz esse papel
+    'html.ld-shorts dialog:has(yt-enforcement-message-view-model a[href^="intent:"]),' +
+      ' html.ld-shorts dialog:has(yt-enforcement-message-view-model a[href^="intent:"])::backdrop { opacity: 0 !important; }',
+    // à esquerda da lupa, que fica à esquerda dos 3 pontinhos (48 px cada, nas duas barras do YouTube)
+    '#ld-som { position: fixed; top: 0; right: 96px; width: 48px; height: 48px; z-index: 4; padding: 12px; margin: 0;' +
+      ' border: 0; background: none; color: #fff; -webkit-tap-highlight-color: transparent; }',
+    '#ld-som svg { display: block; }',
+    '#ld-som:active { opacity: .6; }',
+    'html:is(.ld-shorts-busca, .ld-oculta) #ld-som { display: none; }',
+    'html.ld-shorts-painel #ld-som { opacity: .5; pointer-events: none; }', // escurece junto com a barra de cima
+    '.ld-salvar svg { display: block; width: 24px; height: 24px; }',
+    // Salvar: o menu do YouTube abre e troca pela folha das playlists sem aparecer
+    'html.ld-salvando bottom-sheet-container { opacity: 0 !important; }',
+    'html.ld-oculta :is(yt-top-bar-view-model, ytm-mobile-topbar-renderer, .reel-player-overlay-top-bar,' +
+      ' .ytReelPlayerOverlayViewModelHost, yt-reel-metapanel-view-model, reel-action-bar-view-model)' +
+      ' { opacity: 0 !important; pointer-events: none !important; }',
+    // menu dos 3 pontinhos: a ordem é a do app oficial
+    '.ld-menu { display: flex !important; flex-direction: column; }',
+    '.ld-item { display: flex; align-items: center; box-sizing: border-box; min-height: 48px; padding: 0 16px 0 22px;' +
+      ' font: 400 16px/22px Roboto, Arial, sans-serif; -webkit-tap-highlight-color: transparent; cursor: pointer; }',
+    '.ld-item:active { background: rgba(128, 128, 128, .2); }',
+    '.ld-item > svg, .ld-marca { flex: none; width: 24px; height: 24px; margin-right: 18px; }',
+    '.ld-item-nome { flex: 1; min-width: 0; }',
+    '.ld-item-valor { flex: none; display: flex; align-items: center; margin-left: 12px; font-size: 14px; opacity: .7; }',
+    '.ld-item-valor svg { width: 20px; height: 20px; margin: 0 -4px 0 4px; }',
+    '.ld-chave { flex: none; width: 36px; height: 20px; border-radius: 10px; background: rgba(144, 144, 144, .6);' +
+      ' position: relative; transition: background .15s; }',
+    '.ld-chave > span { position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%;' +
+      ' background: #fff; transition: transform .15s; }',
+    '[aria-checked="true"] > .ld-chave { background: #3ea6ff; }',
+    '[aria-checked="true"] > .ld-chave > span { transform: translateX(16px); }',
+    '#ld-folha { position: fixed; inset: 0; z-index: 20001; background: rgba(0, 0, 0, .5); display: flex; align-items: flex-end; }',
+    '.ld-folha-caixa { box-sizing: border-box; width: calc(100% - 16px); max-height: 80%; margin: 0 8px 8px; padding: 0 0 8px;' +
+      ' border-radius: 12px; overflow-y: auto; overscroll-behavior: contain; }',
+    '.ld-folha-pega { width: 40px; height: 4px; border-radius: 2px; margin: 8px auto; background: currentColor; opacity: .25; }',
+    '.ld-folha-titulo { padding: 6px 16px 10px; font: 500 16px/22px Roboto, Arial, sans-serif; }',
     // troca de aba (ver o item 2 no topo): sobe 41 dp em 0,375 s (0.4, 0, 0.2, 1) e a opacidade vai de 0,89
     // a 1 na mesma curva (na gravação, a opacidade acompanha a subida). Começa em 0,89, nunca em 0: se o
     // celular atrasar o 1º quadro, aparece a página nova parada embaixo, e não uma tela preta.
@@ -61,11 +93,11 @@
   ].join('\n');
 
   function por() {
-    if (document.getElementById('ld-sem-shorts')) return true;
+    if (document.getElementById('ld-estilo')) return true;
     var alvo = document.head || document.documentElement;
     if (!alvo) return false;
     var st = document.createElement('style');
-    st.id = 'ld-sem-shorts';
+    st.id = 'ld-estilo';
     st.textContent = CSS;
     alvo.appendChild(st);
     return true;
@@ -75,67 +107,6 @@
   // O site troca de página sem recarregar e pode refazer o <head>: confere de vez em quando.
   setInterval(por, 2000);
 
-  // ------------------------------------------------------------------ Shorts soltos (versão 14)
-  // A página Histórico ("Ver tudo") junta os Shorts numa prateleira, que fica escondida; mas o resumo
-  // "Histórico" da aba Você mistura os Shorts com os vídeos normais. Por isso as duas listas não batiam
-  // (o resumo mostrava Shorts que o "Ver tudo" não mostrava). Agora todo cartão que leva a um Shorts some,
-  // em qualquer lista: as duas mostram os mesmos vídeos, e o app não abre Shorts mesmo.
-  var ITENS = 'ytm-shorts-lockup-view-model, ytm-shorts-lockup-view-model-v2, ytm-reel-item-renderer,' +
-    ' ytm-compact-video-renderer, ytm-video-with-context-renderer, ytm-media-item, ytm-video-card-renderer,' +
-    ' ytm-rich-item-renderer, ytm-playlist-video-renderer, ytm-grid-video-renderer, yt-lockup-view-model';
-  var PAREDES = 'body, ytm-app, ytm-browse, ytm-search, ytm-section-list-renderer, ytm-item-section-renderer,' +
-    ' ytm-shelf-renderer, ytm-horizontal-card-list-renderer, ytm-rich-grid-renderer';
-
-  function caminhoDe(a) { return (a.getAttribute('href') || '').split(/[?#]/)[0]; }
-
-  /** O cartão inteiro do Shorts (miniatura, título e menu), e não só o link. */
-  function cartaoDoShort(a) {
-    var conhecido = a.closest(ITENS);
-    if (conhecido) return conhecido;
-    // Nome de elemento desconhecido: sobe enquanto o elemento de cima só tiver links para este mesmo Shorts.
-    var caminho = caminhoDe(a);
-    var el = a;
-    for (var n = 0; n < 10; n++) {
-      var pai = el.parentElement;
-      if (!pai || pai.matches(PAREDES)) break;
-      var links = pai.querySelectorAll('a[href]');
-      var so = true;
-      for (var j = 0; j < links.length; j++) {
-        if (caminhoDe(links[j]) !== caminho) { so = false; break; }
-      }
-      if (!so) break;
-      el = pai;
-    }
-    return el;
-  }
-
-  function esconderShorts() {
-    if (!document.body) return;
-    var alvos = [];
-    var links = document.querySelectorAll('a[href^="/shorts/"], a[href*="youtube.com/shorts/"]');
-    for (var i = 0; i < links.length; i++) alvos.push(cartaoDoShort(links[i]));
-    // O YouTube reaproveita elementos: o que deixou de ser Shorts volta a aparecer.
-    var marcados = document.querySelectorAll('.ld-short-escondido');
-    for (var k = 0; k < marcados.length; k++) {
-      if (alvos.indexOf(marcados[k]) < 0) marcados[k].classList.remove('ld-short-escondido');
-    }
-    for (var m = 0; m < alvos.length; m++) alvos[m].classList.add('ld-short-escondido');
-  }
-
-  var tShorts = 0;
-  function agendarShorts() {
-    if (tShorts) return;
-    tShorts = setTimeout(function () { tShorts = 0; esconderShorts(); }, 60);
-  }
-  function vigiarShorts() {
-    if (!document.body) return false;
-    try { new MutationObserver(agendarShorts).observe(document.body, { childList: true, subtree: true }); } catch (e) { /* nada */ }
-    esconderShorts();
-    return true;
-  }
-  if (!vigiarShorts()) document.addEventListener('DOMContentLoaded', vigiarShorts);
-  setInterval(esconderShorts, 1500); // reforço
-
   // ------------------------------------------------------------------ toque num vídeo
   function enderecoDeVideo(href) {
     var u;
@@ -144,7 +115,7 @@
     if (host === 'youtu.be') return u.pathname.length > 1 ? u.href : '';
     if (!/(^|\.)youtube\.com$/.test(host)) return '';
     if (u.pathname === '/watch') return u.searchParams.get('v') ? u.href : '';
-    return /^\/(shorts|live)\/./.test(u.pathname) ? u.href : '';
+    return /^\/live\/./.test(u.pathname) ? u.href : ''; // P37: /shorts/ abre no próprio YouTube
   }
 
   // Fase de captura na janela: roda antes do código do YouTube, que abriria a página do vídeo.
@@ -162,6 +133,474 @@
     ev.preventDefault();
     ev.stopImmediatePropagation();
     try { ponte.postMessage(url); } catch (e) { /* nada: o YouTube não abre o vídeo, o toque se perde */ }
+  }, true);
+
+  // ------------------------------------------------------------------ tela de Shorts (P37)
+  // O Short abre no próprio YouTube (m.youtube.com/shorts/ID): deslizar, curtir, comentar, conta e histórico são
+  // dele. Aqui entra só o que o site não tem e o app oficial tem: botão de som em cima, Salvar na lateral,
+  // Compartilhar pelo Android e, no menu dos 3 pontinhos, Ocultar interface, Rolagem automática e Qualidade.
+  // Conferido na página real (dezembro de 2026). O YouTube alterna entre duas barras de cima (yt-top-bar-view-model
+  // e ytm-mobile-topbar-renderer; na segunda, os 3 pontinhos ficam dentro do vídeo): por isso o som é uma peça
+  // própria, no lugar vago à esquerda da lupa, e não um filho da barra. Os itens do menu são reconhecidos pelo
+  // nome do ícone nos dados deles (não depende do idioma). Nome que mudar = fica o menu do YouTube, inteiro.
+  var TEXTOS = {
+    pt: { som: 'Ativar o som', mudo: 'Desativar o som', salvar: 'Salvar', ocultar: 'Ocultar interface',
+      rolagem: 'Rolagem automática', qualidade: 'Qualidade', auto: 'Automático' },
+    en: { som: 'Unmute', mudo: 'Mute', salvar: 'Save', ocultar: 'Clear screen',
+      rolagem: 'Auto scroll', qualidade: 'Quality', auto: 'Auto' },
+    es: { som: 'Activar sonido', mudo: 'Silenciar', salvar: 'Guardar', ocultar: 'Ocultar interfaz',
+      rolagem: 'Desplazamiento automático', qualidade: 'Calidad', auto: 'Automática' },
+    fr: { som: 'Activer le son', mudo: 'Couper le son', salvar: 'Enregistrer', ocultar: "Masquer l'interface",
+      rolagem: 'Défilement automatique', qualidade: 'Qualité', auto: 'Automatique' },
+  };
+  function texto(k) {
+    var l = ((document.documentElement && document.documentElement.lang) || navigator.language || 'pt').slice(0, 2);
+    return (TEXTOS[l] || TEXTOS.en)[k];
+  }
+
+  // Traço de 2 px, como os ícones do YouTube.
+  var ICONES = {
+    som: 'M11 5 6 9H3v6h3l5 4V5Z M15.5 9a4.2 4.2 0 0 1 0 6 M18.3 6.2a8.2 8.2 0 0 1 0 11.6',
+    mudo: 'M11 5 6 9H3v6h3l5 4V5Z M16 9.5l5 5 M21 9.5l-5 5',
+    salvar: 'M5 3h14v18l-7-4.5L5 21V3Z',
+    ocultar: 'M4 10V4h6 M4 4l6.5 6.5 M20 14v6h-6 M20 20l-6.5-6.5',
+    rolagem: 'M20.5 3.5V9H15 M20 8.5A9 9 0 1 0 21 13 M10 9l5 3-5 3V9Z',
+    qualidade: 'M10.3 3.5h3.4l.6 2.3 1.9 1.1 2.3-.7 1.7 3-1.7 1.7v2.2l1.7 1.7-1.7 3-2.3-.7-1.9 1.1-.6 2.3h-3.4' +
+      'l-.6-2.3-1.9-1.1-2.3.7-1.7-3 1.7-1.7v-2.2L3.8 9.2l1.7-3 2.3.7 1.9-1.1.6-2.3Z M12 9.4a2.6 2.6 0 1 0 0 5.2 2.6 2.6 0 0 0 0-5.2Z',
+    seta: 'M9 5l7 7-7 7',
+    certo: 'M5 12.5l4.5 4.5L19 7.5',
+  };
+
+  // Criado por DOM, sem innerHTML: o YouTube pode exigir "Trusted Types".
+  function criar(nome, classe, filhos) {
+    var e = document.createElement(nome);
+    if (classe) e.className = classe;
+    (filhos || []).forEach(function (f) { e.appendChild(typeof f === 'string' ? document.createTextNode(f) : f); });
+    return e;
+  }
+  function icone(nome) {
+    var NS = 'http://www.w3.org/2000/svg';
+    var s = document.createElementNS(NS, 'svg');
+    var atributos = { viewBox: '0 0 24 24', width: '24', height: '24', fill: 'none', stroke: 'currentColor',
+      'stroke-width': '2', 'stroke-linejoin': 'round', 'stroke-linecap': 'round', 'aria-hidden': 'true' };
+    Object.keys(atributos).forEach(function (a) { s.setAttribute(a, atributos[a]); });
+    var p = document.createElementNS(NS, 'path');
+    p.setAttribute('d', ICONES[nome]);
+    s.appendChild(p);
+    return s;
+  }
+  function guardado(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function guardar(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* nada */ } }
+  function visivel(el) { return !!el && el.getClientRects().length > 0; }
+
+  var SH = {
+    aberto: false,
+    id: '',
+    mudo: false, // escolha da pessoa; vale para os próximos Shorts, até fechar o app
+    qualidade: 'auto', // idem
+    rolagem: guardado('ld-shorts-rolagem') === '1',
+    tempo: 0,
+    folha: null,
+    obs: null,
+    conviteEm: 0,
+  };
+
+  function idDoShort() {
+    var m = /^\/shorts\/([\w-]{6,})/.exec(location.pathname);
+    return m ? m[1] : '';
+  }
+  function player() { return document.getElementById('movie_player'); }
+
+  // ---- som
+  function estaMudo() {
+    var p = player();
+    try { if (p && p.isMuted) return !!p.isMuted(); } catch (e) { /* segue */ }
+    var v = document.querySelector('video');
+    return !!v && v.muted;
+  }
+  /** Põe o player como a pessoa escolheu. O YouTube começa mudo quando o navegador não deixa tocar com som. */
+  function aplicarSom() {
+    var p = player();
+    if (!p || !p.isMuted || !p.mute || !p.unMute) return;
+    try {
+      if (SH.mudo && !p.isMuted()) p.mute();
+      else if (!SH.mudo && p.isMuted()) {
+        var v = document.querySelector('video');
+        var tocava = !!v && !v.paused;
+        p.unMute();
+        // Som recusado (nenhum toque na página ainda): o vídeo para. Melhor tocar mudo, com o botão mostrando isso.
+        if (tocava && !(navigator.userActivation && navigator.userActivation.hasBeenActive)) {
+          setTimeout(function () {
+            if (SH.aberto && v.paused && !SH.mudo) { SH.mudo = true; p.mute(); p.playVideo(); pintarSom(); }
+          }, 400);
+        }
+      }
+    } catch (e) { /* nada: o botão mostra o estado de verdade */ }
+  }
+  function pintarSom() {
+    var b = document.getElementById('ld-som');
+    if (!b) return;
+    var m = estaMudo();
+    var nome = m ? 'mudo' : 'som';
+    if (b.getAttribute('data-icone') === nome) return;
+    b.setAttribute('data-icone', nome);
+    b.setAttribute('aria-label', texto(m ? 'som' : 'mudo'));
+    b.replaceChildren(icone(nome));
+  }
+  function porBotaoDeSom() {
+    if (document.getElementById('ld-som') || !document.body) return;
+    var b = criar('button');
+    b.id = 'ld-som';
+    b.type = 'button';
+    // Pelo pointerup e pelo click, sem repetir: logo depois de deslizar, o navegador às vezes não manda o click.
+    var em = 0;
+    function trocar(ev) {
+      ev.stopPropagation();
+      if (ev.type === 'click' && Date.now() - em < 600) return;
+      em = Date.now();
+      SH.mudo = !estaMudo();
+      aplicarSom();
+      pintarSom();
+    }
+    b.addEventListener('pointerup', trocar);
+    b.addEventListener('click', trocar);
+    document.body.appendChild(b);
+  }
+
+  // ---- lateral: Salvar entre Gostei e comentários; sem Remixes
+  function nomeDoBotao(el) { return String((el.data && el.data.iconName) || ''); }
+  function porSalvar() {
+    var barras = document.querySelectorAll('reel-action-bar-view-model');
+    for (var i = 0; i < barras.length; i++) {
+      var filhos = barras[i].children;
+      var tem = false;
+      for (var j = 0; j < filhos.length; j++) {
+        var f = filhos[j];
+        var n = nomeDoBotao(f);
+        var ordem = '6';
+        if (f.classList.contains('ld-salvar')) { ordem = '2'; tem = true; }
+        else if (/^(like|dislike)-/i.test(f.tagName) || /LIKE|HEART/.test(n)) ordem = '1';
+        else if (/BOOKMARK|PLAYLIST_ADD/.test(n)) { ordem = '2'; tem = true; } // o YouTube passou a ter o dele
+        else if (/COMMENT/.test(n)) ordem = '3';
+        else if (/SHARE/.test(n)) ordem = '4';
+        else if (/^pivot-/i.test(f.tagName)) ordem = '9';
+        if (/REMIX/.test(n)) f.classList.add('ld-fora');
+        if (f.style.order !== ordem) f.style.order = ordem;
+      }
+      if (!tem && filhos.length) barras[i].appendChild(botaoSalvar());
+    }
+  }
+  function botaoSalvar() {
+    // as mesmas classes dos botões do YouTube: mesmo tamanho, letra e sombra
+    var b = criar('button', 'ytSpecButtonShapeNextHost ytSpecButtonShapeNextText ytSpecButtonShapeNextOverlay' +
+      ' ytSpecButtonShapeNextSizeS ytSpecButtonShapeNextIconButton ytSpecButtonShapeNextOverrideSmallSizeIcon' +
+      ' ytSpecButtonShapeNextMainstageIconSize ytSpecButtonShapeNextMainstagePadding',
+    [criar('div', 'ytSpecButtonShapeNextIcon ytSpecButtonShapeNextElevatedContent', [icone('salvar')])]);
+    b.type = 'button';
+    b.setAttribute('aria-label', texto('salvar'));
+    var caixa = criar('div', 'ytSpecButtonViewModelHost ytwReelActionBarViewModelHostMobileActionButton ld-salvar', [
+      criar('label', 'ytSpecButtonShapeWithLabelHost ytSpecButtonShapeWithLabelIsOverlay', [
+        b, criar('div', 'ytSpecButtonShapeWithLabelLabel', [criar('span', 'ytAttributedStringHost', [texto('salvar')])]),
+      ]),
+    ]);
+    caixa.style.order = '2';
+    caixa.addEventListener('click', function (ev) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      salvarShort();
+    });
+    return caixa;
+  }
+
+  // ---- menu dos 3 pontinhos
+  function botaoDoMenu() {
+    var bs = document.querySelectorAll('.ytTopBarViewModelTrailingButtons button-view-model');
+    for (var i = 0; i < bs.length; i++) if (nomeDoBotao(bs[i]) === 'MORE_VERT') return bs[i].querySelector('button');
+    return document.querySelector('.reel-player-overlay-top-bar button') ||
+      (bs.length ? bs[bs.length - 1].querySelector('button') : null);
+  }
+  function nomeDoItem(item) {
+    try { return String(item.data.leadingImage.sources[0].clientResource.imageName || ''); } catch (e) { return ''; }
+  }
+  /** O menu do Short aberto agora (não o de um comentário nem a lista de legendas): a caixa que tem a Descrição. */
+  function listaDoMenu() {
+    var itens = document.querySelectorAll('yt-list-item-view-model');
+    for (var i = 0; i < itens.length; i++) if (nomeDoItem(itens[i]) === 'ALIGN_LEFT') return itens[i].parentElement;
+    return null;
+  }
+  // Ordem do app oficial. O que o YouTube mandar e não estiver aqui ("Não tenho interesse", "Não recomendar este
+  // canal", só com a conta conectada) fica no 6, entre Qualidade e Denunciar, na ordem dele.
+  var ORDEM_MENU = { ALIGN_LEFT: 1, PLAYER_FULL_ENTER_ALT: 2, CLOSED_CAPTION: 4, FLAG: 8, FEEDBACK: 9 };
+  var FORA_DO_MENU = { BOOKMARK_BORDER: 1, BOOKMARK: 1, PERSON_RADAR: 1, SPEEDOMETER: 1, OPEN_IN_NEW: 1 };
+
+  function arrumarMenu() {
+    var lista = listaDoMenu();
+    if (!lista) return;
+    lista.classList.add('ld-menu');
+    var itens = lista.querySelectorAll('yt-list-item-view-model');
+    var temOcultar = false;
+    var depoisDaDenuncia = false;
+    for (var i = 0; i < itens.length; i++) {
+      var n = nomeDoItem(itens[i]);
+      if (n === 'PLAYER_FULL_ENTER_ALT') temOcultar = true;
+      var fora = !!FORA_DO_MENU[n] || !!itens[i].querySelector('a[href^="intent:"]');
+      itens[i].classList.toggle('ld-fora', fora);
+      // sem nome nos dados e depois do Denunciar: é o Enviar feedback
+      var ordem = String(ORDEM_MENU[n] || (depoisDaDenuncia ? 9 : 6));
+      if (itens[i].style.order !== ordem) itens[i].style.order = ordem;
+      if (n === 'FLAG') depoisDaDenuncia = true;
+    }
+    if (!temOcultar) porItem(lista, 'ocultar', 2, null, function () { fecharMenu(); ocultarInterface(true); });
+    porItem(lista, 'rolagem', 3, chave, function (el) {
+      SH.rolagem = !SH.rolagem;
+      guardar('ld-shorts-rolagem', SH.rolagem ? '1' : '0');
+      el.setAttribute('aria-checked', String(SH.rolagem));
+    });
+    if (qualidades().length) {
+      porItem(lista, 'qualidade', 5, valorDaQualidade, function () {
+        var cores = coresDoMenu(lista);
+        fecharMenu();
+        abrirQualidade(cores);
+      });
+    }
+  }
+  function porItem(lista, nome, ordem, direita, aoTocar) {
+    if (lista.querySelector('.ld-item-' + nome)) return;
+    var el = criar('div', 'ld-item ld-item-' + nome, [icone(nome), criar('span', 'ld-item-nome', [texto(nome)])]);
+    if (direita) el.appendChild(direita());
+    el.style.order = String(ordem);
+    el.tabIndex = 0;
+    el.setAttribute('role', nome === 'rolagem' ? 'menuitemcheckbox' : 'menuitem');
+    if (nome === 'rolagem') el.setAttribute('aria-checked', String(SH.rolagem));
+    el.addEventListener('click', function (ev) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      aoTocar(el);
+    });
+    lista.appendChild(el);
+  }
+  function chave() { return criar('span', 'ld-chave', [criar('span')]); }
+  function valorDaQualidade() { return criar('span', 'ld-item-valor', [nomeDaQualidade(true), icone('seta')]); }
+  function coresDoMenu(lista) {
+    var cor = getComputedStyle(lista.querySelector('yt-list-item-view-model') || lista).color;
+    for (var e = lista; e && e !== document.body; e = e.parentElement) {
+      var f = getComputedStyle(e).backgroundColor;
+      if (f && f !== 'transparent' && !/, 0\)$/.test(f)) return { fundo: f, texto: cor };
+    }
+    return { fundo: '#212121', texto: '#fff' };
+  }
+  /** A folha do YouTube entra no histórico (#bottom-sheet): voltar é o jeito dele de fechar. */
+  function fecharMenu() {
+    if (/bottom-sheet/.test(location.hash)) { history.back(); return; }
+    var b = document.querySelector('bottom-sheet-container .ytWebScrimHiddenButton');
+    if (b) b.click();
+  }
+
+  /** Salvar: o item "Salvar na playlist" do menu do YouTube, aberto por baixo dos panos (é ele que sabe salvar). */
+  function salvarShort() {
+    var raiz = document.documentElement;
+    var botao = botaoDoMenu();
+    if (!botao || raiz.classList.contains('ld-salvando')) return;
+    raiz.classList.add('ld-salvando');
+    var ate = Date.now() + 2500;
+    botao.click();
+    (function esperar() {
+      var lista = listaDoMenu();
+      var itens = lista ? lista.querySelectorAll('yt-list-item-view-model') : [];
+      var item = null;
+      for (var i = 0; i < itens.length; i++) if (/BOOKMARK|PLAYLIST_ADD/.test(nomeDoItem(itens[i]))) item = itens[i];
+      if (item) {
+        (item.querySelector('a[href], button') || item).click();
+        // a folha das playlists entra no lugar do menu: só aí a tela volta a mostrar as folhas
+        var fim = Date.now() + 1200;
+        (function trocar() {
+          if (item.isConnected && listaDoMenu() && Date.now() < fim) { setTimeout(trocar, 40); return; }
+          raiz.classList.remove('ld-salvando');
+        })();
+        return;
+      }
+      if (Date.now() < ate) { setTimeout(esperar, 40); return; }
+      raiz.classList.remove('ld-salvando'); // o menu do YouTube mudou: fica aberto, para salvar por ele
+    })();
+  }
+
+  // ---- qualidade (API do player, a mesma do menu de qualidade dos vídeos longos)
+  var NOMES_QUALIDADE = { highres: '4320p', hd2880: '2880p', hd2160: '2160p', hd1440: '1440p', hd1080: '1080p', hd720: '720p',
+    large: '480p', medium: '360p', small: '240p', tiny: '144p' };
+  function qualidades() {
+    var p = player();
+    try {
+      return p.setPlaybackQualityRange ? p.getAvailableQualityLevels().filter(function (q) { return NOMES_QUALIDADE[q]; }) : [];
+    } catch (e) { return []; }
+  }
+  function nomeDaQualidade(comAtual) {
+    if (SH.qualidade !== 'auto') return NOMES_QUALIDADE[SH.qualidade];
+    var q = '';
+    try { q = NOMES_QUALIDADE[player().getPlaybackQuality()] || ''; } catch (e) { /* nada */ }
+    return texto('auto') + (comAtual && q ? ' (' + q + ')' : '');
+  }
+  function aplicarQualidade() {
+    var p = player();
+    var tem = qualidades();
+    if (!tem.length) return;
+    // Short sem a qualidade escolhida: a melhor abaixo dela
+    var ordem = Object.keys(NOMES_QUALIDADE);
+    var q = SH.qualidade;
+    if (q !== 'auto' && tem.indexOf(q) < 0) {
+      q = tem.filter(function (x) { return ordem.indexOf(x) >= ordem.indexOf(SH.qualidade); })[0] || 'auto';
+    }
+    try { p.setPlaybackQualityRange(q, q); } catch (e) { /* nada */ }
+  }
+  function abrirQualidade(cores) {
+    fecharFolha();
+    var caixa = criar('div', 'ld-folha-caixa', [criar('div', 'ld-folha-pega'), criar('div', 'ld-folha-titulo', [texto('qualidade')])]);
+    caixa.style.background = cores.fundo;
+    caixa.style.color = cores.texto;
+    caixa.setAttribute('role', 'menu');
+    ['auto'].concat(qualidades()).forEach(function (q) {
+      var marca = criar('span', 'ld-marca', q === SH.qualidade ? [icone('certo')] : []);
+      var el = criar('div', 'ld-item', [marca, criar('span', 'ld-item-nome', [q === 'auto' ? texto('auto') : NOMES_QUALIDADE[q]])]);
+      el.setAttribute('role', 'menuitemradio');
+      el.setAttribute('aria-checked', String(q === SH.qualidade));
+      el.addEventListener('click', function () { SH.qualidade = q; aplicarQualidade(); fecharFolha(); });
+      caixa.appendChild(el);
+    });
+    var folha = criar('div', '', [caixa]);
+    folha.id = 'ld-folha';
+    // nada passa para o vídeo por baixo (o toque pausaria, o deslizar trocaria de Short)
+    ['click', 'pointerdown', 'pointerup', 'touchstart', 'touchmove', 'touchend'].forEach(function (t) {
+      folha.addEventListener(t, function (ev) { ev.stopPropagation(); }, { passive: true });
+    });
+    folha.addEventListener('click', function (ev) { if (ev.target === folha) fecharFolha(); });
+    SH.folha = folha;
+    document.body.appendChild(folha);
+  }
+  function fecharFolha() {
+    if (!SH.folha) return false;
+    SH.folha.remove();
+    SH.folha = null;
+    return true;
+  }
+
+  // ---- ocultar interface: um toque na tela traz tudo de volta
+  function ocultarInterface(sim) {
+    document.documentElement.classList.toggle('ld-oculta', sim);
+  }
+  window.addEventListener('click', function (ev) {
+    if (!SH.aberto || !document.documentElement.classList.contains('ld-oculta')) return;
+    if (!ev.isTrusted) return; // o "próximo" da rolagem automática também é um clique
+    ev.preventDefault();
+    ev.stopImmediatePropagation();
+    ocultarInterface(false);
+  }, true);
+
+  // ---- compartilhar pela janela do Android (a WebView não tem a do navegador)
+  window.addEventListener('click', function (ev) {
+    var ponte = window.LDYoutube;
+    if (!SH.aberto || !ponte || typeof ponte.postMessage !== 'function' || !ev.target || !ev.target.closest) return;
+    var bt = ev.target.closest('reel-action-bar-view-model > button-view-model');
+    if (!bt || !/SHARE/.test(nomeDoBotao(bt)) || !SH.id) return;
+    ev.preventDefault();
+    ev.stopImmediatePropagation();
+    var h = document.querySelector('.ytShortsVideoTitleViewModelShortsVideoTitle');
+    try {
+      ponte.postMessage(JSON.stringify({ acao: 'compartilhar', id: SH.id, titulo: h ? h.textContent.trim().slice(0, 200) : '' }));
+    } catch (e) { /* nada */ }
+  }, true);
+
+  // ---- rolagem automática: o Short repete sozinho; quando ele recomeça, passa ao próximo
+  function algoPorCima() {
+    return !!SH.folha || /bottom-sheet|searching/.test(location.hash) || !!botaoFecharPainel();
+  }
+  function botaoFecharPainel() {
+    var bs = document.querySelectorAll('ytm-engagement-panel :is(.close-button, .ytVideoTitleHeaderViewModelHeaderButton) button');
+    for (var i = 0; i < bs.length; i++) {
+      var r = bs[i].getBoundingClientRect();
+      if (r.width && r.top < window.innerHeight && r.bottom > 0 && getComputedStyle(bs[i]).visibility !== 'hidden') return bs[i];
+    }
+    return null;
+  }
+  document.addEventListener('timeupdate', function (ev) {
+    var v = ev.target;
+    if (!SH.aberto || !v || v.tagName !== 'VIDEO') return;
+    var antes = SH.tempo;
+    SH.tempo = v.currentTime;
+    if (!SH.rolagem || !(v.duration > 1) || antes < v.duration - 0.8 || v.currentTime > 1) return;
+    if (algoPorCima()) return;
+    var bs = document.querySelectorAll('.ytShortsCarouselShortsA11yNavButton');
+    if (bs.length) bs[bs.length - 1].click();
+  }, true);
+
+  // ---- convite "Assistir no app YouTube": cobre o Short e pausa o vídeo. Fecha pelo X dele e volta a tocar.
+  function fecharConvite() {
+    var link = document.querySelector('dialog yt-enforcement-message-view-model a[href^="intent:"]');
+    var d = link && link.closest('dialog');
+    var x = d && d.querySelector('.enforcementMessageViewModelDismissButton button');
+    if (!x || !visivel(x) || Date.now() - SH.conviteEm < 500) return;
+    SH.conviteEm = Date.now();
+    x.click();
+    setTimeout(function () {
+      var p = player();
+      try { if (SH.aberto && p && p.playVideo) p.playVideo(); } catch (e) { /* nada */ }
+    }, 150);
+  }
+
+  /** O voltar do celular (MainActivity) pergunta antes: true = fechou algo por cima do Short, não sai dele. */
+  window.__ldShortsVoltar = function () {
+    if (!SH.aberto) return false;
+    if (fecharFolha()) return true;
+    if (document.documentElement.classList.contains('ld-oculta')) { ocultarInterface(false); return true; }
+    var x = /bottom-sheet|searching/.test(location.hash) ? null : botaoFecharPainel();
+    if (x) { x.click(); return true; }
+    return false;
+  };
+
+  function cuidarDosShorts() {
+    var id = idDoShort();
+    var raiz = document.documentElement;
+    if (!raiz || !document.body) return;
+    if (!id) {
+      if (!SH.aberto) return;
+      SH.aberto = false;
+      SH.id = '';
+      if (SH.obs) { SH.obs.disconnect(); SH.obs = null; }
+      raiz.classList.remove('ld-shorts', 'ld-salvando', 'ld-oculta', 'ld-shorts-busca', 'ld-shorts-painel');
+      fecharFolha();
+      var b = document.getElementById('ld-som');
+      if (b) b.remove();
+      return;
+    }
+    if (!SH.aberto) {
+      SH.aberto = true;
+      raiz.classList.add('ld-shorts');
+      try {
+        // antes de a tela ser desenhada: o menu já aparece arrumado, sem os itens pularem de lugar
+        SH.obs = new MutationObserver(function () { arrumarMenu(); porSalvar(); fecharConvite(); });
+        SH.obs.observe(document.body, { childList: true, subtree: true });
+      } catch (e) { SH.obs = null; }
+    }
+    if (id !== SH.id) {
+      SH.id = id;
+      SH.tempo = 0;
+      fecharFolha();
+    }
+    raiz.classList.toggle('ld-shorts-busca', /searching/.test(location.hash));
+    raiz.classList.toggle('ld-shorts-painel', !!botaoFecharPainel());
+    porBotaoDeSom();
+    arrumarMenu();
+    porSalvar();
+    fecharConvite();
+    pintarSom();
+  }
+  setInterval(cuidarDosShorts, 250);
+  window.addEventListener('popstate', cuidarDosShorts);
+  // Short novo tocando: som e qualidade escolhidos.
+  document.addEventListener('playing', function (ev) {
+    cuidarDosShorts();
+    if (!SH.aberto || !ev.target || ev.target.tagName !== 'VIDEO') return;
+    aplicarSom();
+    pintarSom();
+    if (SH.qualidade !== 'auto') aplicarQualidade();
   }, true);
 
   // ------------------------------------------------------------------ troca de aba (versão 16)

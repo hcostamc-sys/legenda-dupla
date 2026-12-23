@@ -90,8 +90,9 @@ import io.github.hcostamcsys.legendadupla.voz.ObterAudio;
  * 4) tela cheia (deitado) quando a página pede;
  * 5) o YouTube como tela inicial (com botão Entrar e Meus vídeos): tocar num vídeo abre o vídeo no Legenda Dupla;
  * 6) toque de verdade no botão "Pular anúncio" do player, quando a página pede;
- * 7) no YouTube da tela inicial, esconde o botão e as prateleiras de Shorts (assets/youtube.js).
- *    Shorts e vídeos ao vivo abertos mesmo assim mostram um aviso na página.
+ * 7) Shorts (P37, APK 43; antes ficavam escondidos): aparecem no YouTube da tela inicial e abrem nele mesmo, em
+ *    tela própria, sem a barra do app e sem legenda (assets/youtube.js, "tela de Shorts"; aqui, atualizarModoShorts).
+ *    Só o botão Shorts da barra de baixo segue escondido. Vídeos ao vivo mostram um aviso na página.
  * 8) textos no idioma do celular (res/values-xx/strings.xml); a página traduz os dela.
  * 9) download dos pacotes de pontuação melhorada pelo Android (ServicoModelos): continua com o app em
  *    segundo plano, com o andamento nas notificações; a página recebe o estado e copia os arquivos.
@@ -149,7 +150,7 @@ public class MainActivity extends Activity {
 
     private static final String ORIGEM_APP = "https://hcostamc-sys.github.io";
     private static final String PAGINA = ORIGEM_APP + "/legenda-dupla/";
-    private static final int VERSAO_APK = 42; // a página usa para saber o que o app sabe fazer
+    private static final int VERSAO_APK = 43; // a página usa para saber o que o app sabe fazer
     private static final int PEDIDO_NOTIFICACAO = 7;
     private static final String INICIO_YOUTUBE = "https://m.youtube.com/";
 
@@ -162,6 +163,12 @@ public class MainActivity extends Activity {
     private TextView botaoEntrar;
     /** P20: partes da barra de cima (para manter o ícone e o nome no meio da tela). */
     private FrameLayout barraTopo;
+    /** P37: linha fina embaixo da barra de cima (some junto com ela na tela de Shorts). */
+    private View linhaTopo;
+    /** P37: o YouTube está mostrando um Short. */
+    private boolean emShorts = false;
+    /** P37: a página inicial está entrando no lugar de um Short aberto por fora: o voltar não deve levar a ele. */
+    private boolean esquecerShort = false;
     private LinearLayout ladoEsquerdo, ladoDireito, centroBarra;
     private TextView nomeBarra, botaoMeus;
     private LinearLayout.LayoutParams pegadaEntrar;
@@ -534,6 +541,7 @@ public class MainActivity extends Activity {
         direita.addOnLayoutChangeListener(aoMudar);
 
         View linha = new View(this);
+        linhaTopo = linha;
         linha.setBackgroundColor(Color.parseColor("#2a2a2a"));
 
         ytWeb = new WebView(this);
@@ -542,7 +550,7 @@ public class MainActivity extends Activity {
         s.setDomStorageEnabled(true);
         s.setMediaPlaybackRequiresUserGesture(true); // a lista não começa a tocar sozinha
         CookieManager.getInstance().setAcceptThirdPartyCookies(ytWeb, true);
-        // Sem Shorts: o botão da barra de baixo e as prateleiras somem (antes do código do YouTube rodar).
+        // Ajustes no YouTube (troca de abas, toque num vídeo, tela de Shorts), antes do código dele rodar.
         scriptYoutube = lerAsset("youtube.js");
         if (!scriptYoutube.isEmpty() && WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
             WebViewCompat.addDocumentStartJavaScript(ytWeb, scriptYoutube,
@@ -557,6 +565,7 @@ public class MainActivity extends Activity {
                         if (!quadroPrincipal) return;
                         final String url = mensagem.getData();
                         if (url == null || url.isEmpty()) return;
+                        if (url.startsWith("{")) { runOnUiThread(() -> aoMensagemDoYoutube(url)); return; }
                         runOnUiThread(() -> {
                             Uri u = Uri.parse(url);
                             if ("https".equals(u.getScheme()) && ehVideo(u) && youtubeNaTela()) escolherVideo(url, false);
@@ -590,17 +599,23 @@ public class MainActivity extends Activity {
             public void doUpdateVisitedHistory(WebView view, String url, boolean recarregou) {
                 // O site do YouTube troca de página sem recarregar: a abertura de um vídeo aparece aqui.
                 if (url != null && ehVideo(Uri.parse(url))) escolherVideo(url, true);
+                atualizarModoShorts(url);
                 atualizarBotaoEntrar();
             }
 
             @Override
             public void onPageStarted(WebView view, String url, android.graphics.Bitmap icone) {
                 if (recarregandoYt) recargaComecou = true;
+                atualizarModoShorts(url);
             }
 
             @Override
             public void onPageFinished(WebView view, String url) {
                 atualizarBotaoEntrar();
+                if (esquecerShort && !ehShorts(url)) {
+                    esquecerShort = false;
+                    view.clearHistory();
+                }
                 if (recarregandoYt && recargaComecou) esperarListaNova(geracaoRecarga, 20);
                 // Reforço (WebView sem script no início da página): o script não repete se já rodou.
                 if (!scriptYoutube.isEmpty() && url != null && url.contains("youtube.com")) {
@@ -626,7 +641,9 @@ public class MainActivity extends Activity {
         atualizadorYt.setColorSchemeColors(Color.parseColor("#ffd54f"));
         atualizadorYt.setProgressBackgroundColorSchemeColor(Color.parseColor("#262626"));
         // Só puxa para atualizar com a lista no topo (o YouTube rola a página inteira).
-        atualizadorYt.setOnChildScrollUpCallback((pai, filho) -> recarregandoYt || ytWeb.canScrollVertically(-1));
+        // Na tela de Shorts, puxar para baixo volta ao Short anterior (P37).
+        atualizadorYt.setOnChildScrollUpCallback((pai, filho) ->
+                recarregandoYt || emShorts || ytWeb.canScrollVertically(-1));
         atualizadorYt.setOnRefreshListener(() -> recarregarYoutube(false));
         atualizadorYt.addView(caixaYt, new ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
@@ -971,7 +988,42 @@ public class MainActivity extends Activity {
         if (host.endsWith("youtu.be")) return caminho.length() > 1;
         if (!host.endsWith("youtube.com")) return false;
         if (caminho.startsWith("/watch")) return u.getQueryParameter("v") != null;
-        return caminho.startsWith("/shorts/") || caminho.startsWith("/live/");
+        return caminho.startsWith("/live/"); // P37: /shorts/ abre no próprio YouTube
+    }
+
+    /** P37: endereço de um Short no YouTube. */
+    private static boolean ehShorts(String url) {
+        if (url == null) return false;
+        Uri u = Uri.parse(url);
+        String host = u.getHost() == null ? "" : u.getHost();
+        String caminho = u.getPath() == null ? "" : u.getPath();
+        return host.endsWith("youtube.com") && (caminho.startsWith("/shorts/") || caminho.equals("/shorts"));
+    }
+
+    /**
+     * P37: tela de Shorts como no app do YouTube: sem a barra do app (o vídeo usa a altura toda), tela sempre ligada e
+     * vídeo que pode começar com som. Ao sair dela, tudo volta ("a lista não começa a tocar sozinha").
+     */
+    private void atualizarModoShorts(String url) {
+        boolean agora = ehShorts(url);
+        if (agora == emShorts || ytWeb == null || barraTopo == null) return;
+        emShorts = agora;
+        ytWeb.getSettings().setMediaPlaybackRequiresUserGesture(!agora);
+        ytWeb.setKeepScreenOn(agora);
+        barraTopo.setVisibility(agora ? View.GONE : View.VISIBLE);
+        linhaTopo.setVisibility(agora ? View.GONE : View.VISIBLE);
+    }
+
+    /** P37: pedidos do youtube.js: {"acao":"compartilhar","id":"...","titulo":"..."} (botão Compartilhar do Short). */
+    private void aoMensagemDoYoutube(String dados) {
+        try {
+            JSONObject o = new JSONObject(dados);
+            String id = o.optString("id", "");
+            if (!"compartilhar".equals(o.optString("acao")) || !id.matches("[\\w-]{6,20}") || !youtubeNaTela()) return;
+            compartilhar("https://youtube.com/shorts/" + id, o.optString("titulo", ""));
+        } catch (Exception e) {
+            // mensagem que não é do app: nada
+        }
     }
 
     /** Mostra o YouTube. Sem endereço: continua onde estava (ou abre a página inicial na primeira vez). */
@@ -985,6 +1037,7 @@ public class MainActivity extends Activity {
         if (painelYt == null) criarPainelYoutube();
         ytWeb.onResume();
         atualizarBotaoEntrar();
+        if (ehShorts(url)) ultimoUrlYt = ""; // P37: o mesmo Short compartilhado de novo abre de novo
         String alvo = (url == null || url.isEmpty()) ? (ultimoUrlYt.isEmpty() ? INICIO_YOUTUBE : null) : url;
         if (alvo != null && !alvo.equals(ultimoUrlYt)) {
             ultimoUrlYt = alvo;
@@ -1264,13 +1317,29 @@ public class MainActivity extends Activity {
         }, 70);
     }
 
+    /** Voltar dentro do YouTube: ao vídeo (vindo do canal, P30), à página anterior ou para fora do app. */
+    private void voltarNoYoutube() {
+        if (voltarDoCanal()) return; // P30: da página do canal, volta ao vídeo
+        if (ytWeb.canGoBack()) ytWeb.goBack();
+        else if (emShorts) { // P37: Short aberto pelo Compartilhar: não há lista atrás
+            esquecerShort = true;
+            mostrarYoutube(INICIO_YOUTUBE);
+        }
+        else super.onBackPressed(); // o YouTube é a tela inicial: voltar daqui sai do app
+    }
+
     @Override
     public void onBackPressed() {
         if (telaCheia != null) { sairTelaCheia(); return; }
         if (youtubeNaTela()) {
-            if (voltarDoCanal()) return; // P30: da página do canal, volta ao vídeo
-            if (ytWeb.canGoBack()) ytWeb.goBack();
-            else super.onBackPressed(); // o YouTube é a tela inicial: voltar daqui sai do app
+            if (emShorts) {
+                // P37: primeiro fecha o que está por cima do Short (comentários, qualidade, interface oculta).
+                ytWeb.evaluateJavascript("!!(window.__ldShortsVoltar && window.__ldShortsVoltar())", r -> {
+                    if (!"true".equals(r)) voltarNoYoutube();
+                });
+                return;
+            }
+            voltarNoYoutube();
             return;
         }
         if (web == null) { super.onBackPressed(); return; }

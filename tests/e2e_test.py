@@ -814,7 +814,7 @@ def t_ab_invalido(page):
         page.click('#btn-play')
 
 
-@caso('12d. App novo: vídeo ao vivo e Shorts não abrem (aviso com volta ao YouTube); padrões novos')
+@caso('12d. App novo: vídeo ao vivo não abre (aviso com volta ao YouTube); Short vai para o YouTube do app; padrões novos')
 def t_ao_vivo_shorts(browser, base):
     ctx = browser.new_context(locale='pt-BR', viewport={'width': 412, 'height': 915})
     ctx.add_init_script("window.__msgs = []; window.LDNativo = { postMessage: (m) => window.__msgs.push(JSON.parse(m)) };")
@@ -865,70 +865,174 @@ def t_ao_vivo_shorts(browser, base):
     expect(page.locator('#tela-biblioteca')).to_be_visible()
     esperar(lambda: {'acao': 'youtube', 'url': ''} in msgs()[n:], limite=3, msg='voltou ao YouTube')
 
-    # Shorts tocado no YouTube do app (ou pelo histórico)
-    n = len(msgs())
-    page.evaluate("window.ldAbrirDoYoutube('https://m.youtube.com/shorts/abcdefghijk')")
-    expect(page.locator('#tela-bloqueio')).to_be_visible()
-    expect(page.locator('#bloqueio-titulo')).to_have_text('Vídeos Shorts não são suportados')
+    # P37: Short pelo Compartilhar abre no YouTube de dentro do app: sem aviso, sem tela de legenda
+    curto = '&text=' + 'https%3A%2F%2Fyoutube.com%2Fshorts%2Fabcdefghijk%3Fsi%3Dx'
+    page.goto(base + '?mock=1&app=android&apk=43' + curto)
+    esperar(lambda: {'acao': 'youtube', 'url': 'https://m.youtube.com/shorts/abcdefghijk'} in msgs(), limite=4, msg='abriu o Short')
+    for tela in ('#tela-bloqueio', '#tela-assistir', '#tela-idioma'):
+        expect(page.locator(tela)).to_be_hidden()
+    # app de antes do 43: o YouTube dele ainda não mostra Shorts; a janela pede a versão nova
+    page.goto(base + '?mock=1&app=android&apk=42' + curto)
+    expect(page.locator('#tela-bloqueio')).to_be_visible(timeout=4000)
+    expect(page.locator('#bloqueio-titulo')).to_have_text('Atualize o app para ver Shorts')
     expect(page.locator('#bloqueio-selo .selo-shorts')).to_be_visible()
-    expect(page.locator('#bloqueio-selo .selo-vivo')).to_be_hidden()
-    expect(page.locator('#tela-assistir')).to_be_hidden()
-    time.sleep(0.4)
-    page.screenshot(path=os.path.join(CAPTURAS, 'app-novo-shorts.png'))
     page.click('#bloqueio-voltar')
     expect(page.locator('#tela-bloqueio')).to_be_hidden()
-    assert {'acao': 'youtube', 'url': ''} in msgs()[n:], msgs()[n:]
-    # Shorts pelo Compartilhar do app do YouTube
-    page.goto(base + '?mock=1&app=android&apk=6&text=' + 'https%3A%2F%2Fyoutube.com%2Fshorts%2Fabcdefghijk%3Fsi%3Dx')
-    expect(page.locator('#tela-bloqueio')).to_be_visible(timeout=4000)
-    expect(page.locator('#tela-assistir')).to_be_hidden()
     assert not erros, erros
     ctx.close()
 
 
-@caso('15. YouTube do app: o botão e as prateleiras de Shorts somem')
-def t_youtube_sem_shorts(browser, base):
+@caso('15. YouTube do app: Shorts aparecem (menos a aba); tela de Shorts com som, Salvar, menu do app oficial e rolagem automática')
+def t_youtube_shorts(browser, base):
     script = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'android', 'app', 'src', 'main', 'assets', 'youtube.js')
     ctx = browser.new_context(locale='pt-BR', viewport={'width': 412, 'height': 915})
+    ctx.add_init_script("window.__msgs = []; window.LDYoutube = { postMessage: (m) => window.__msgs.push(m) };")
     ctx.add_init_script(path=script)
     page = ctx.new_page()
+    erros = []
+    page.on('pageerror', lambda e: erros.append(str(e)))
     page.goto(base + 'tests/fixtures/nao_legenda.txt')
     page.evaluate("""() => {
+      document.documentElement.lang = 'pt-BR';
       document.body.innerHTML = `
         <ytm-reel-shelf-renderer id="prateleira">Shorts</ytm-reel-shelf-renderer>
-        <ytm-video-with-context-renderer id="video">Vídeo normal</ytm-video-with-context-renderer>
+        <ytm-video-with-context-renderer id="video"><a href="https://m.youtube.com/watch?v=aaaaaaaaaaa">Vídeo normal</a></ytm-video-with-context-renderer>
+        <ytm-shorts-lockup-view-model id="short"><a href="https://m.youtube.com/shorts/bbbbbbbbbbb">Short</a></ytm-shorts-lockup-view-model>
         <ytm-pivot-bar-renderer>
           <ytm-pivot-bar-item-renderer id="p-inicio"><div class="pivot-bar-item-tab pivot-w2w">Início</div></ytm-pivot-bar-item-renderer>
           <ytm-pivot-bar-item-renderer id="p-shorts"><div class="pivot-bar-item-tab pivot-shorts">Shorts</div></ytm-pivot-bar-item-renderer>
           <ytm-pivot-bar-item-renderer id="p-voce"><div class="pivot-bar-item-tab pivot-library">Você</div></ytm-pivot-bar-item-renderer>
         </ytm-pivot-bar-renderer>`;
+      window.__abriu = 0;
+      document.addEventListener('click', (ev) => { if (ev.target.closest('a')) { ev.preventDefault(); window.__abriu++; } });
     }""")
-    expect(page.locator('#p-shorts')).to_be_hidden()
-    expect(page.locator('#prateleira')).to_be_hidden()
-    expect(page.locator('#p-inicio')).to_be_visible()
-    expect(page.locator('#p-voce')).to_be_visible()
-    expect(page.locator('#video')).to_be_visible()
-    # 23/11: Shorts soltos no resumo "Histórico" da aba Você somem (o "Ver tudo" não mostra Shorts, e as duas
-    # listas não batiam). Cartão de nome conhecido e de nome desconhecido; o resto da prateleira fica.
+    expect(page.locator('#p-shorts')).to_be_hidden()  # pedido do Heric: sem aba Shorts
+    for q in ('#p-inicio', '#p-voce', '#video', '#prateleira', '#short'):
+        expect(page.locator(q)).to_be_visible()
+    # o toque no Short fica com o YouTube; o do vídeo normal vai para o app
+    page.click('#short a')
+    assert page.evaluate('[window.__msgs.length, window.__abriu]') == [0, 1]
+    page.click('#video a')
+    assert page.evaluate('window.__abriu') == 1 and page.evaluate('window.__msgs')[0].endswith('/watch?v=aaaaaaaaaaa')
+    expect(page.locator('#ld-som')).to_have_count(0)
+
+    # tela de Shorts, com as peças que a página real tem (conferidas em 23/12/2026)
     page.evaluate("""() => {
-      document.body.insertAdjacentHTML('beforeend', `
-        <ytm-shelf-renderer id="resumo">
-          <h2>Histórico</h2><a id="ver-tudo" href="/feed/history">Ver tudo</a>
-          <ytm-media-item id="h-video"><a href="/watch?v=aaaaaaaaaaa">Vídeo normal</a><button>⋮</button></ytm-media-item>
-          <ytm-shorts-lockup-view-model id="h-short1"><a href="/shorts/bbbbbbbbbbb">Short</a></ytm-shorts-lockup-view-model>
-          <div class="cartao-novo" id="h-short2"><div class="mini"><a href="/shorts/ccccccccccc?feature=x">capa</a></div>
-            <div class="info"><a href="/shorts/ccccccccccc">Título do Short</a><span>Canal</span></div></div>
-          <div class="cartao-novo" id="h-video2"><a href="/watch?v=ddddddddddd">Outro vídeo</a></div>
-        </ytm-shelf-renderer>`);
+      window.__msgs.length = 0;
+      window.__cliques = [];
+      const item = (nome, icone, extra = '') => {
+        const e = document.createElement('yt-list-item-view-model');
+        e.style.display = 'block';
+        e.innerHTML = extra || `<button>${nome}</button>`;
+        if (icone) e.data = { leadingImage: { sources: [{ clientResource: { imageName: icone } }] } };
+        e.addEventListener('click', () => window.__cliques.push(nome));
+        return e;
+      };
+      const botao = (nome, texto) => {
+        const e = document.createElement('button-view-model');
+        e.style.display = 'block';
+        e.data = { iconName: nome };
+        e.innerHTML = `<button>${texto}</button>`;
+        e.addEventListener('click', () => window.__cliques.push(nome));
+        return e;
+      };
+      document.body.innerHTML = `
+        <div id="movie_player"><video></video></div><button class="ytp-unmute">TOQUE PARA ATIVAR SOM</button>
+        <h1 class="ytShortsVideoTitleViewModelShortsVideoTitle">Um Short</h1>
+        <button class="ytShortsCarouselShortsA11yNavButton">a</button><button class="ytShortsCarouselShortsA11yNavButton" id="proximo">p</button>
+        <yt-top-bar-view-model><div class="ytTopBarViewModelTrailingButtons"></div></yt-top-bar-view-model>
+        <reel-action-bar-view-model style="display:flex;flex-direction:column">
+          <like-button-view-model style="display:block">Gostei</like-button-view-model></reel-action-bar-view-model>
+        <bottom-sheet-container style="position:fixed;bottom:0;display:block"></bottom-sheet-container>`;
+      const p = document.getElementById('movie_player');
+      let mudo = true, q = 'medium';
+      Object.assign(p, { isMuted: () => mudo, mute: () => { mudo = true; }, unMute: () => { mudo = false; }, playVideo() {},
+        getAvailableQualityLevels: () => ['hd1080', 'hd720', 'medium', 'auto'], getPlaybackQuality: () => q,
+        setPlaybackQualityRange: (a) => { q = a === 'auto' ? 'medium' : a; } });
+      const barra = document.querySelector('reel-action-bar-view-model');
+      barra.append(botao('SHORTS_COMMENT', '239'), botao('SHORTS_SHARE', 'Compartilhar'), botao('SHORTS_REMIX', 'Remixes'));
+      const mais = botao('MORE_VERT', 'mais');
+      document.querySelector('.ytTopBarViewModelTrailingButtons').append(botao('SEARCH', 'lupa'), mais);
+      document.getElementById('proximo').addEventListener('click', () => window.__cliques.push('proximo'));
+      window.__abrirMenu = (interno) => {
+        const folha = document.querySelector('bottom-sheet-container');
+        const lista = document.createElement(interno);
+        lista.append(item('Descrição', 'ALIGN_LEFT'), item('Salvar na playlist', 'BOOKMARK_BORDER'), item('Legendas', 'CLOSED_CAPTION'),
+          item('Faixa de áudio', 'PERSON_RADAR'), item('Velocidade', 'SPEEDOMETER'), item('Não tenho interesse', 'NOT_INTERESTED'),
+          item('Não recomendar este canal', 'REMOVE'), item('Denunciar', 'FLAG'), item('Enviar feedback', ''),
+          item('Abrir no app', '', '<a href="intent://x">Abrir no app</a>'));
+        folha.replaceChildren(lista);
+        history.pushState(null, '', '#bottom-sheet');
+      };
+      window.addEventListener('popstate', () => document.querySelector('bottom-sheet-container').replaceChildren());
+      mais.addEventListener('click', () => window.__abrirMenu('yt-list-view-model'));
+      history.pushState(null, '', '/shorts/bbbbbbbbbbb');
+      document.querySelector('video').dispatchEvent(new Event('playing'));
     }""")
-    expect(page.locator('#h-short1')).to_be_hidden()
-    expect(page.locator('#h-short2')).to_be_hidden()
-    expect(page.locator('#h-video')).to_be_visible()
-    expect(page.locator('#h-video2')).to_be_visible()
-    expect(page.locator('#ver-tudo')).to_be_visible()
-    # o YouTube reaproveita o elemento: deixou de ser Shorts, volta a aparecer
-    page.evaluate("document.querySelector('#h-short1 a').setAttribute('href', '/watch?v=eeeeeeeeeee')")
-    expect(page.locator('#h-short1')).to_be_visible(timeout=3000)
+    # som: começa ligado, mesmo que o YouTube comece mudo; o botão desliga e liga
+    mudo = lambda: page.evaluate("document.getElementById('movie_player').isMuted()")
+    expect(page.locator('#ld-som')).to_have_attribute('data-icone', 'som')
+    assert not mudo()
+    page.click('#ld-som')
+    expect(page.locator('#ld-som')).to_have_attribute('aria-label', 'Ativar o som')
+    assert mudo()
+    page.evaluate("document.querySelector('video').dispatchEvent(new Event('playing'))")  # Short seguinte: continua mudo
+    assert mudo()
+    time.sleep(0.7)
+    page.click('#ld-som')
+    assert not mudo()
+    expect(page.locator('.ytp-unmute')).to_be_hidden()
+    # lateral: Gostei, Salvar, comentários, Compartilhar; sem Remixes
+    a_vista = lambda q: page.evaluate("""(q) => [...document.querySelectorAll(q)].filter((e) => e.getClientRects().length)
+      .sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top).map((e) => e.innerText.trim().split('\\n')[0])""", q)
+    assert a_vista('reel-action-bar-view-model > *') == ['Gostei', 'Salvar', '239', 'Compartilhar'], a_vista('reel-action-bar-view-model > *')
+    # compartilhar pelo Android
+    page.locator('reel-action-bar-view-model button', has_text='Compartilhar').click()
+    assert json.loads(page.evaluate('window.__msgs')[-1]) == {'acao': 'compartilhar', 'id': 'bbbbbbbbbbb', 'titulo': 'Um Short'}
+    assert 'SHORTS_SHARE' not in page.evaluate('window.__cliques')
+    # menu na ordem do app oficial, nos dois formatos que o YouTube usa
+    ordem = ['Descrição', 'Ocultar interface', 'Rolagem automática', 'Legendas', 'Qualidade', 'Não tenho interesse',
+             'Não recomendar este canal', 'Denunciar', 'Enviar feedback']
+    for interno in ('div', 'yt-list-view-model'):
+        page.evaluate('(t) => window.__abrirMenu(t)', interno)
+        assert a_vista('.ld-menu > *') == ordem, a_vista('.ld-menu > *')
+        page.evaluate('history.back()')
+        expect(page.locator('.ld-menu')).to_have_count(0)
+    # qualidade
+    page.evaluate("window.__abrirMenu('div')")
+    expect(page.locator('.ld-item-qualidade')).to_contain_text('Automático (360p)')
+    page.click('.ld-item-qualidade')
+    page.locator('#ld-folha .ld-item', has_text='1080p').click()
+    expect(page.locator('#ld-folha')).to_have_count(0)
+    assert page.evaluate("document.getElementById('movie_player').getPlaybackQuality()") == 'hd1080'
+    # ocultar interface: um toque traz de volta; o voltar do celular também
+    page.evaluate("window.__abrirMenu('div')")
+    page.click('.ld-item-ocultar')
+    expect(page.locator('#ld-som')).to_be_hidden()
+    page.mouse.click(200, 500)
+    expect(page.locator('#ld-som')).to_be_visible()
+    assert page.evaluate('window.__ldShortsVoltar()') is False
+    # rolagem automática: só com a chave ligada, quando o Short recomeça
+    volta = """() => { const v = document.querySelector('video'); let t = 0; window.__cliques.length = 0;
+      Object.defineProperty(v, 'duration', { value: 20, configurable: true });
+      Object.defineProperty(v, 'currentTime', { get: () => t, configurable: true });
+      for (const x of [19.8, 0.1]) { t = x; v.dispatchEvent(new Event('timeupdate')); } return window.__cliques.slice(); }"""
+    assert page.evaluate(volta) == []
+    page.evaluate("window.__abrirMenu('div')")
+    page.click('.ld-item-rolagem')
+    expect(page.locator('.ld-item-rolagem')).to_have_attribute('aria-checked', 'true')
+    assert page.evaluate(volta) == []  # com o menu aberto, espera
+    page.evaluate('history.back()')
+    expect(page.locator('.ld-menu')).to_have_count(0)
+    assert page.evaluate(volta) == ['proximo']
+    # Salvar: usa o item do menu do YouTube
+    page.click('.ld-salvar')
+    esperar(lambda: 'Salvar na playlist' in page.evaluate('window.__cliques'), msg='salvar')
+    # saiu dos Shorts: nada fica para trás
+    page.evaluate("history.pushState(null, '', '/')")
+    expect(page.locator('#ld-som')).to_have_count(0)
+    assert page.evaluate("document.documentElement.classList.contains('ld-shorts')") is False
+    assert not erros, erros
     ctx.close()
 
 
@@ -3348,7 +3452,7 @@ def main():
         t_interface_idioma(browser, base)
         t_ao_vivo_shorts(browser, base)
         t_gancho(browser, base)
-        t_youtube_sem_shorts(browser, base)
+        t_youtube_shorts(browser, base)
         t_busca(browser, base)
         t_ajustes_22_11(browser, base, en, pt)
         t_permissao_erros(browser, base)

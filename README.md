@@ -50,7 +50,9 @@ No app Android, um vídeo que já está em Meus vídeos (tocado no **histórico 
 
 **Descrições de sons:** tudo o que vem entre colchetes nas legendas, como [Music], [Applause], [Música] ou [risos], some sempre, em qualquer legenda (feita por pessoa, automática ou tradução automática do YouTube); falas que eram só isso desaparecem.
 
-No app Android, vídeos **ao vivo** e **Shorts** não abrem: aparece um aviso com o botão **Voltar ao YouTube**. O botão Shorts da barra de baixo do YouTube do app fica escondido.
+No app Android, vídeos **ao vivo** não abrem: aparece um aviso com o botão **Voltar ao YouTube**.
+
+**Shorts** (app 0.43 ou mais novo): aparecem na página inicial, na busca, nos canais e no histórico do YouTube do app e abrem em tela própria, parecida com a do app oficial, sem legenda do Legenda Dupla. Em cima: voltar, som, lupa e ⋮ (Descrição, Ocultar interface, Rolagem automática, Legendas, Qualidade, Denunciar, Enviar feedback e o que mais o YouTube oferecer com a conta conectada). Na lateral: Gostei, Salvar, comentários e Compartilhar. O botão Shorts da barra de baixo segue escondido.
 
 Quando a tradução não está na tela (desativada, ou vídeo tocando no modo “só quando pausar”), a legenda original fica maior, ocupando o lugar das duas. No modo lista, as três falas mudam de tamanho juntas. Se uma fala não couber na caixa, as letras diminuem um pouco (até 70%) em vez de aparecer rolagem.
 

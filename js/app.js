@@ -620,7 +620,7 @@ function limparFormulario() {
 }
 
 async function abrirDoFormulario() {
-  if (ANDROID && ehShorts($('#campo-link').value)) { mostrarBloqueio('shorts'); return; }
+  if (ANDROID && ehShorts($('#campo-link').value)) { abrirShort($('#campo-link').value); return; }
   const link = lerLink($('#campo-link').value);
   if (!link || (!S.escolha.estudo && !ANDROID)) return;
   const existente = await obterVideo(link.videoId);
@@ -1791,11 +1791,21 @@ function aoReceberDoGancho(ev) {
   conferirAoVivo();
 }
 
-// ============================================================ vídeos não suportados: ao vivo e Shorts
+// ============================================================ vídeos não suportados: ao vivo (e Shorts em app antigo)
 
 /** Link de um vídeo Shorts (youtube.com/shorts/...). */
 function ehShorts(texto) {
   return /(^|[/.])youtube\.com\/shorts\//i.test(String(texto || ''));
+}
+
+const APK_SHORTS = 43; // P37: o YouTube de dentro do app mostra os Shorts
+
+/** Short (Compartilhar ou campo do link): abre no YouTube de dentro do app, sem legenda, como no app oficial. */
+function abrirShort(texto) {
+  const id = /youtube\.com\/shorts\/([\w-]{6,})/i.exec(String(texto || ''))?.[1];
+  if (!id || APK < APK_SHORTS) { mostrarBloqueio('shorts'); return; }
+  limparFormulario();
+  abrirYoutube(`https://m.youtube.com/shorts/${id}`);
 }
 
 /**
@@ -1833,8 +1843,8 @@ function mostrarBloqueio(tipo) {
       'Esta é uma transmissão ao vivo. O Legenda Dupla precisa da legenda completa do vídeo para montar as falas, e uma live ainda não tem. Quando a transmissão terminar e ficar salva no canal, tente de novo.'],
     agendado: ['Vídeos ao vivo não são suportados',
       'Esta transmissão ao vivo ainda não começou. O Legenda Dupla só abre vídeos já gravados: quando a live terminar e ficar salva no canal, tente de novo.'],
-    shorts: ['Vídeos Shorts não são suportados',
-      'O Legenda Dupla é feito para os vídeos normais do YouTube. Volte e escolha outro vídeo.'],
+    shorts: ['Atualize o app para ver Shorts',
+      'Os Shorts abrem no Legenda Dupla a partir da versão 0.43 do app. Instale a versão nova e tente de novo.'],
   };
   const [titulo, texto] = textos[tipo] || textos.aoVivo;
   $('#bloqueio-selo').dataset.tipo = tipo === 'shorts' ? 'shorts' : 'aoVivo';
@@ -6067,7 +6077,7 @@ function lerCompartilhamento() {
   if (p.get('mockErro')) limpo.set('mockErro', p.get('mockErro'));
   const q = limpo.toString();
   history.replaceState(null, '', location.pathname + (q ? `?${q}` : '') + '#biblioteca');
-  if (ANDROID && ehShorts(texto)) { mostrarBloqueio('shorts'); return; }
+  if (ANDROID && ehShorts(texto)) { abrirShort(texto); return; }
   if (!link) {
     toast(MSG_LINK_INVALIDO);
     return;
@@ -6140,7 +6150,7 @@ function abrirYoutube(url) {
 /** O app Android chama esta função quando um vídeo é tocado no YouTube de dentro do app. */
 window.ldAbrirDoYoutube = (url) => {
   trocaDoApp = true; // quem anima é o app (ele espera o aviso "telaPronta")
-  if (ehShorts(url)) { mostrarBloqueio('shorts'); return; }
+  if (ehShorts(url)) { mostrarBloqueio('shorts'); return; } // só app antes do 43: o novo não manda Shorts para cá
   const link = lerLink(String(url || ''));
   if (!link) { trocaDoApp = false; return; }
   if (S.registro) fecharVideo();

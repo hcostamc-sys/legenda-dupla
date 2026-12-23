@@ -1,5 +1,5 @@
 # P37 — Shorts no app, quase iguais ao YouTube oficial (APK + página)
-Status: em andamento
+Status: testar
 Modelo: Opus alto
 Depende de: nada
 
@@ -61,3 +61,10 @@ O Short não abre na página do Legenda Dupla (player embutido + legenda): abre 
 
 ## Ao terminar
 Regra 9 do CLAUDE.md (APK novo: 43).
+
+## Resultado (23/12/2026)
+Feito como planejado (APK 43, `ld-v76`).
+- Conferido na página real do YouTube (Pixel 7, 360 e 412 px, sem conta), nas duas versões que o site sorteia: som liga/desliga e vale para o próximo Short, deslizar, menu na ordem do print, qualidade (144p e 1080p de verdade), rolagem automática, legendas, descrição, ocultar interface, comentários, lupa, Salvar (sem conta, leva ao login) e o voltar fechando o que está por cima.
+- Apareceu no caminho: o convite "Assistir no app YouTube", que cobre o Short e pausa o vídeo; é fechado sozinho, sem aparecer.
+- Testes: casos 12d e 15 do `e2e_test.py`.
+- Só dá para conferir no celular: som ao abrir na WebView, janela de compartilhar, barra do app sumindo e voltando e tudo que depende da conta (Gostei, Salvar na playlist, histórico, "Não tenho interesse" e "Não recomendar este canal"). Se esses dois itens não vierem com a conta conectada, pedir o print do menu antes de mexer.
