@@ -96,4 +96,4 @@ Ordem: o P27 entra antes do P23 (rápido e corrige falha do P20). Versões do AP
 "Testes ok da versão 0.40" → P29, P30 e P31 concluídos.
 1. Botão copiar da caixa de legenda copia o link do vídeo, não a frase (troca a suposição do P31) → P33.
 2. Toque no lado esquerdo da caixa de legenda volta uma fala; no lado direito, avança → P33. Suposição: tocar numa palavra segue abrindo o significado.
-3. Toque no vídeo mostra o ícone de play ou de pausa por 2 s → P33.
+3. Toque no vídeo mostra o ícone de play ou de pausa por 2 s → P33. (Ajuste no mesmo dia: 1 s e com movimento.)

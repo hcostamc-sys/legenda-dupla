@@ -24,7 +24,7 @@ De cima para baixo: o vídeo, a barra do tempo, a caixa da legenda e, embaixo de
 | Retroceder o vídeo (até a fala anterior) | Deslizar para a **direita**, ou tocar no **lado esquerdo** da legenda (fora das palavras) | Seta ← |
 | Acelerar para 2× enquanto segura (versão 14) | Segurar o dedo no vídeo: aparece o selo **2× ▶▶** no topo do vídeo; ao soltar, volta à velocidade dos Ajustes (pausado: anda em 2× e pausa de novo ao soltar) | — |
 | Repetir a fala | — | R ou ↓ |
-| Tocar / pausar | Toque no vídeo (o ícone de play ou de pausa aparece por 2 s), ou o botão amarelo | Espaço |
+| Tocar / pausar | Toque no vídeo (o ícone de play ou de pausa aparece por 1 s), ou o botão amarelo | Espaço |
 | Ir a qualquer ponto | Arrastar a barra do tempo | Igual |
 | Traduzir ou copiar uma palavra | Toque na palavra da linha de cima | Clique na palavra |
 | Repetir a fala atual sem parar | Botão **Loop** (seta com 1); toque de novo para desligar | L |

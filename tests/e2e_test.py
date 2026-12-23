@@ -2769,25 +2769,27 @@ def t_toque_dos_lados(browser, base, en, pt):
     visivel = re.compile(r'\bvisivel\b')
 
     time.sleep(3)  # entrada suave
-    # Toque no vídeo: pausa no meio do vídeo, por 2 s; de novo: play
+    # Toque no vídeo: pausa no meio do vídeo, por 1 s e com movimento ao entrar; de novo: play
     tocar_rapido(page, '#camada-gestos')
     esperar(lambda: estado(page) == 2, msg='pausou')
     t0 = time.time()
     expect(icone).to_have_class(visivel)
     expect(page.locator('#icone-play .ico-pausa')).to_be_visible()
     expect(page.locator('#icone-play .ico-play')).to_be_hidden()
+    movimento = "() => ['#icone-play', '#icone-play .ico-play', '#icone-play .ico-pausa path'].map((q) => getComputedStyle(document.querySelector(q)).animationName)"
+    assert page.evaluate(movimento) == ['icone-play-entra', 'icone-play-desliza', 'icone-pausa-junta'], page.evaluate(movimento)
     time.sleep(0.4)
     v, c = page.locator('#area-video').bounding_box(), icone.bounding_box()
     assert abs((c['x'] + c['width'] / 2) - (v['x'] + v['width'] / 2)) < 1, (c, v)
     assert abs((c['y'] + c['height'] / 2) - (v['y'] + v['height'] / 2)) < 1, (c, v)
     page.screenshot(path=os.path.join(CAPTURAS, 'p33-pausa-360.png'))
-    time.sleep(max(0, 1.6 - (time.time() - t0)))
-    expect(icone).to_have_class(visivel, timeout=100)
     expect(icone).not_to_have_class(visivel, timeout=1500)
+    assert 0.8 < time.time() - t0 < 1.5, f'ícone ficou {time.time() - t0:.2f} s'
     tocar_rapido(page, '#camada-gestos')
     esperar(lambda: estado(page) == 1, msg='tocou')
     expect(page.locator('#icone-play .ico-play')).to_be_visible()
     expect(page.locator('#icone-play .ico-pausa')).to_be_hidden()
+    assert page.evaluate(movimento) == ['icone-play-entra', 'icone-play-desliza', 'icone-pausa-junta'], page.evaluate(movimento)
     time.sleep(0.3)
     page.screenshot(path=os.path.join(CAPTURAS, 'p33-play-360.png'))
     page.click('#btn-play')  # mudou por outro botão: o ícone velho some

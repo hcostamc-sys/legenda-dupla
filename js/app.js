@@ -323,14 +323,16 @@ function mostrarRetorno(texto, acao = '') {
 }
 
 // P33: ícone no meio do vídeo a cada toque nele: play quando o toque fez tocar, pausa quando pausou.
-const ICONE_PLAY_MS = 2000;
+const ICONE_PLAY_MS = 1000;
 let timerIconePlay = null;
 
 function mostrarIconePlay(tocou) {
   const el = $('#icone-play');
   $('#retorno-gesto').classList.remove('visivel');
   $('#selo-controle').classList.remove('visivel');
+  el.classList.remove('visivel');
   el.classList.toggle('tocou', tocou);
+  void el.offsetWidth; // recomeça a animação em toques seguidos
   el.classList.add('visivel');
   clearTimeout(timerIconePlay);
   timerIconePlay = setTimeout(esconderIconePlay, ICONE_PLAY_MS);

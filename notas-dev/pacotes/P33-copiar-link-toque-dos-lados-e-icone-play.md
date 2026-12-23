@@ -63,3 +63,5 @@ Feito como planejado (`ld-v68`).
 2. `css/app.css` e `index.html`: o círculo entra com um pulinho; o ▶ desliza da esquerda e as duas barras do ❚❚ se juntam (pausa em dois `path`); na saída, cresce um pouco e some. Só movimento discreto, sem mexer na opacidade pela animação (o carregando e o aviso de rede escondem o ícone por ela). Com "remover animações" ligado no celular, sem movimento.
 3. README, `sw.js` (`ld-v69`) e caso 24 do e2e (tempo, movimento e centro).
 - [ ] Toque no vídeo → o ícone se mexe ao aparecer e some em 1 s, nos dois sentidos e em toques seguidos.
+
+Feito (`ld-v69`). Conferido: `node --test` (só o teste de desempenho de sempre falha), caso 24 do e2e 5 vezes seguidas (o e2e inteiro não foi rodado), quadros da animação em 360 px, toques seguidos e ícone escondido com o carregando na tela.

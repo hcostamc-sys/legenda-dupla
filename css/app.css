@@ -557,8 +557,9 @@ body.android .tela-ab { padding-top: 0; }
 .retorno-icone { display: inline-grid; place-items: center; }
 .retorno-icone svg { width: 26px; height: 26px; fill: var(--ambar); }
 
-/* P33: toque no vídeo = ícone de play ou de pausa no meio, por 2 s (não pega toque). No mesmo lugar do carregando e
-   do aviso de rede: com um deles na tela, o ícone não aparece. */
+/* P33: toque no vídeo = ícone de play ou de pausa no meio, por 1 s (não pega toque). No mesmo lugar do carregando e
+   do aviso de rede: com um deles na tela, o ícone não aparece (por isso as animações só mexem na posição e no tamanho,
+   nunca na opacidade). Entra com um pulinho, o play desliza e as barras da pausa se juntam; sai crescendo. */
 .icone-play {
   position: absolute;
   z-index: 5;
@@ -571,16 +572,25 @@ body.android .tela-ab { padding-top: 0; }
   place-items: center;
   background: rgba(0, 0, 0, 0.55);
   box-shadow: 0 2px 14px rgba(0, 0, 0, 0.35);
-  transform: translate(-50%, -50%) scale(0.85);
+  transform: translate(-50%, -50%) scale(1.2);
   opacity: 0;
   pointer-events: none;
   transition: opacity 0.18s ease-out, transform 0.18s ease-out;
 }
-.icone-play.visivel { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+.icone-play.visivel { opacity: 1; transform: translate(-50%, -50%) scale(1); animation: icone-play-entra 0.34s ease-out; }
+.icone-play.visivel .ico-play { animation: icone-play-desliza 0.34s ease-out; }
+.icone-play.visivel .ico-pausa path { --de: -3.5px; animation: icone-pausa-junta 0.34s ease-out; }
+.icone-play.visivel .ico-pausa path + path { --de: 3.5px; }
+@keyframes icone-play-entra {
+  from { transform: translate(-50%, -50%) scale(0.6); }
+  60% { transform: translate(-50%, -50%) scale(1.1); }
+}
+@keyframes icone-play-desliza { from { transform: translateX(-12px); } 60% { transform: translateX(3px); } }
+@keyframes icone-pausa-junta { from { transform: translateX(var(--de)); } 60% { transform: translateX(calc(var(--de) * -0.2)); } }
 .icone-play svg { width: 38px; height: 38px; fill: #fff; }
 .icone-play.tocou .ico-pausa, .icone-play:not(.tocou) .ico-play { display: none; }
 .video-carregando:not([hidden]) ~ .icone-play, .aviso-rede:not([hidden]) ~ .icone-play { opacity: 0; }
-@media (prefers-reduced-motion: reduce) { .icone-play { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .icone-play { transition: none; } .icone-play.visivel, .icone-play.visivel * { animation: none !important; } }
 
 /* Segurando o dedo no vídeo: selo "2× ▶▶" no topo do vídeo (como no app do YouTube, no estilo dos selos do app) */
 .selo-rapido {
