@@ -1376,15 +1376,27 @@ def t_app_novo(browser, base):
     expect(page.locator('#tela-biblioteca')).to_be_visible()
     time.sleep(0.4)  # o painel de ajustes termina de descer (0,25 s)
     expect(page.locator('.item-bib')).to_have_count(2)
-    # vídeo aberto pela lista: voltar volta para a lista, não para o YouTube
-    n = len(msgs())
-    page.locator('.item-bib .abrir-item').first.click()
-    expect(page.locator('#tela-assistir')).to_be_visible()
-    expect(page.locator('#btn-voltar')).to_have_attribute('aria-label', 'Voltar para Meus vídeos')
-    page.click('#btn-voltar')
-    expect(page.locator('#tela-biblioteca')).to_be_visible()
-    time.sleep(0.3)
-    assert not any(m.get('acao') == 'youtube' for m in msgs()[n:]), msgs()[n:]
+    # P36: vídeo aberto pela lista: a seta do topo e o voltar do celular levam ao YouTube, uma vez só, e a
+    # lista só aparece por baixo depois que o YouTube cobriu a tela
+    page.evaluate('''() => {
+      const antes = window.LDNativo.postMessage;
+      window.LDNativo.postMessage = (m) => {
+        if (JSON.parse(m).acao === 'youtube') window.__listaAoSair = !document.querySelector('#tela-biblioteca').hidden;
+        antes(m);
+      };
+    }''')
+    for sair in (lambda: page.click('#btn-voltar'), lambda: page.evaluate('window.ldVoltar()')):
+        page.locator('.item-bib .abrir-item').first.click()
+        expect(page.locator('#tela-assistir')).to_be_visible()
+        expect(page.locator('#btn-voltar')).to_have_attribute('aria-label', 'Voltar ao YouTube')
+        n = len(msgs())
+        sair()
+        esperar(lambda: any(m.get('acao') == 'youtube' for m in msgs()[n:]), limite=3, msg='voltou ao YouTube')
+        assert page.evaluate('window.__listaAoSair') is False
+        expect(page.locator('#tela-biblioteca')).to_be_visible()
+        time.sleep(0.3)
+        assert [m for m in msgs()[n:] if m.get('acao') == 'youtube'] == [{'acao': 'youtube', 'url': ''}], msgs()[n:]
+        assert page.evaluate('window.__ld.S.registro') is None
     assert not erros, erros
     ctx.close()
 

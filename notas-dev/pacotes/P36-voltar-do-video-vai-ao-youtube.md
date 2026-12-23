@@ -1,5 +1,5 @@
 # P36 — Voltar do vídeo sempre leva ao YouTube
-Status: pendente
+Status: testar
 Modelo: Sonnet médio
 Depende de: nada
 
@@ -43,3 +43,8 @@ O voltar da tela do vídeo leva sempre à tela do YouTube, também quando o víd
 
 ## Ao terminar
 Regra 9 do CLAUDE.md (só página: "só fechar e abrir o app").
+
+## Resultado (23/12/2026)
+Feito como planejado (`ld-v75`).
+- Conferido: `node --test` (só o teste de desempenho de sempre falha) e os 40 casos do `tests/e2e_test.py` (12b: seta do topo e voltar do celular com vídeo da lista; o YouTube é pedido uma vez só e a lista não aparece antes dele).
+- Só dá para conferir no celular: a transição de verdade para o YouTube.

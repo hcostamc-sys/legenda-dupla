@@ -146,7 +146,6 @@ const S = {
   telaLigada: null,
   formatoVideo: 0, // P35: largura ÷ altura da imagem (gancho v8, app 42+); 0 = não se sabe, vale 16:9
   vindoDaBiblioteca: false,
-  origem: 'youtube', // de onde o vídeo foi aberto: 'youtube' ou 'biblioteca' (app novo: para onde voltar)
   // tradução automática
   trad: { estado: 'ocioso', feitos: 0, total: 0, controle: null },
   // formulário
@@ -719,7 +718,7 @@ async function renderBiblioteca() {
       if (!reg) return;
       reg.abertoEm = new Date().toISOString();
       await salvarVideo(reg);
-      abrirVideo(reg, Math.max(0, (reg.posicao || 0) - 2), 'biblioteca');
+      abrirVideo(reg, Math.max(0, (reg.posicao || 0) - 2));
     });
 
     const menu = document.createElement('div');
@@ -929,10 +928,10 @@ function rota() {
       mostrarTelaAssistir();
     }
   } else {
-    const voltarAoYoutube = APP_NOVO && !!S.registro && S.origem === 'youtube';
-    if (voltarAoYoutube) {
-      // O vídeo veio do YouTube: volta para lá. O YouTube entra por cima desta tela; a troca para Meus
-      // vídeos aqui embaixo só acontece depois que ele cobriu tudo (antes, Meus vídeos aparecia de relance).
+    if (APP_NOVO && S.registro) {
+      // P36: sair do vídeo volta sempre ao YouTube, também se ele foi aberto em Meus vídeos.
+      // O YouTube entra por cima desta tela; a troca para Meus vídeos aqui embaixo só acontece
+      // depois que ele cobriu tudo (antes, Meus vídeos aparecia de relance).
       fecharVideo();
       abrirYoutube('');
       setTimeout(() => {
@@ -1002,13 +1001,12 @@ function corrigirPapeisSalvos(reg) {
   return true;
 }
 
-async function abrirVideo(reg, inicio, origem = 'youtube') {
+async function abrirVideo(reg, inicio) {
   if (S.player) encerrarPlayer();
   zerarLegendaYoutube();
   zerarAnuncio();
   $('#tela-bloqueio').hidden = true;
-  S.origem = origem;
-  $('#btn-voltar').setAttribute('aria-label', !APP_NOVO ? 'Voltar para a biblioteca' : origem === 'youtube' ? 'Voltar ao YouTube' : 'Voltar para Meus vídeos');
+  $('#btn-voltar').setAttribute('aria-label', APP_NOVO ? 'Voltar ao YouTube' : 'Voltar para a biblioteca');
   const corrigido = corrigirPapeisSalvos(reg);
   clearTimeout(timerToast);
   $('#toast').hidden = true;
@@ -1109,7 +1107,7 @@ async function abrirVideo(reg, inicio, origem = 'youtube') {
     diag(`player não carregou: ${detalheErro(e)}`);
     // Sem internet ou com internet fraca (P04: antes, com a internet fraca, aparecia o erro e o vídeo não
     // tentava de novo): o aviso de reconexão; o vídeo abre sozinho quando a internet voltar ou melhorar.
-    S.rede.reabrir = { reg, inicio, origem };
+    S.rede.reabrir = { reg, inicio };
     mostrarPreparandoVideo(false);
     atualizarAvisoRede();
     if (S.rede.online) setTimeout(() => { if (S.player === p && S.rede.reabrir?.reg === reg) recuperarRede(); }, 5000);
@@ -1621,7 +1619,7 @@ function mostrarCarregando() {
   $('#carregando-sem').hidden = f !== 'sem' || S.yt.trocando;
   $('#carregando-tentar').hidden = !(f === 'erro' || f === 'parado' || (f === 'sem' && !S.yt.trocando));
   $('#carregando-diag').hidden = !(f === 'sem' || f === 'erro' || f === 'parado');
-  $('#carregando-voltar').textContent = S.yt.trocando ? 'Cancelar' : APP_NOVO && S.origem === 'youtube' ? 'Voltar ao YouTube' : 'Voltar';
+  $('#carregando-voltar').textContent = S.yt.trocando ? 'Cancelar' : APP_NOVO ? 'Voltar ao YouTube' : 'Voltar';
   $('#carregando-voltar').hidden = f === 'pontuando';
   $('#carregando-simples').hidden = f !== 'pontuando';
   tela.hidden = false;
@@ -1679,7 +1677,7 @@ function perguntarIdioma(faixas, trocando = false, idiomaAudio = '') {
     trad.value = S.ajustes.destino;
     let mudouDestino = false;
     trad.onchange = () => { mudouDestino = true; };
-    $('#idioma-cancelar').textContent = trocando ? 'Cancelar' : APP_NOVO && S.origem === 'youtube' ? 'Voltar ao YouTube' : 'Voltar';
+    $('#idioma-cancelar').textContent = trocando ? 'Cancelar' : APP_NOVO ? 'Voltar ao YouTube' : 'Voltar';
     const tela = $('#tela-idioma');
     tela.hidden = false;
     $('#idioma-ok').focus();
@@ -1856,9 +1854,7 @@ function mostrarBloqueio(tipo) {
 function sairDoBloqueio() {
   $('#tela-bloqueio').hidden = true;
   if (S.registro) {
-    const doYoutube = S.origem === 'youtube';
-    voltarParaBiblioteca(); // o vídeo veio do YouTube: a rota fecha o vídeo e volta para lá
-    if (APP_NOVO && !doYoutube) abrirYoutube('');
+    voltarParaBiblioteca(); // no app, a rota fecha o vídeo e volta ao YouTube
   } else if (APP_NOVO) {
     abrirYoutube('');
   }
@@ -2747,7 +2743,7 @@ async function recarregarPlayer() {
   const tocar = S.rede.querTocar || S.tocandoLogico;
   S.rede.recarregar = false;
   S.rede.ultimaCutucada = performance.now();
-  if (!reg.estudo) { abrirVideo(reg, t, S.origem || 'youtube'); return; } // ainda pegava a legenda: começa de novo
+  if (!reg.estudo) { abrirVideo(reg, t); return; } // ainda pegava a legenda: começa de novo
   diag(`internet: recarregando o player em ${t.toFixed(1)} s`);
   $('#erro-player').hidden = true;
   try {
@@ -2772,9 +2768,9 @@ function recuperarRede() {
   const reg = S.registro;
   if (!reg || !r.online) { atualizarAvisoRede(); return; }
   if (r.reabrir && r.reabrir.reg === reg) {
-    const { inicio, origem } = r.reabrir;
+    const { inicio } = r.reabrir;
     r.reabrir = null;
-    abrirVideo(reg, inicio, origem);
+    abrirVideo(reg, inicio);
     return;
   }
   if (r.recarregar) { recarregarPlayer(); return; }
