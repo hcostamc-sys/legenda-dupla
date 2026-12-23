@@ -459,23 +459,25 @@ body.android .tela-ab { padding-top: 0; }
 .btn-liberar { font-variant-numeric: tabular-nums; }
 
 /* P12: botão de tela cheia no canto inferior direito do vídeo (no P02 era à esquerda). Escondido (sem pegar toque) até tocar no
-   vídeo; some sozinho em ~3 s. Deitado ou em tela cheia acompanha a barra do tempo (fica logo acima dela). */
+   vídeo; some sozinho em ~3 s. P35: o canto é o da imagem, sem a faixa preta (--canto-x e --canto-y, medirCantoDoVideo em
+   app.js). Deitado ou em tela cheia a barra do tempo cobre o fundo do vídeo: o botão fica logo acima dela. */
 .btn-tela-cheia {
   position: absolute;
   z-index: 4;
-  right: 6px;
-  bottom: 6px;
+  right: calc(var(--canto-x, 0px) + 6px);
+  bottom: calc(var(--canto-y, 0px) + 6px);
   background: rgba(0, 0, 0, 0.55);
   opacity: 0;
   pointer-events: none;
   transition: opacity 0.2s;
 }
 .btn-tela-cheia.visivel { opacity: 1; pointer-events: auto; }
-.imersivo .btn-tela-cheia { right: calc(8px + env(safe-area-inset-right)); bottom: calc(134px + env(safe-area-inset-bottom)); }
+.imersivo .btn-tela-cheia {
+  right: max(calc(var(--canto-x, 0px) + 6px), calc(8px + env(safe-area-inset-right)));
+  bottom: calc(max(var(--canto-y, 0px), calc(88px + env(safe-area-inset-bottom))) + 6px);
+}
 .imersivo .btn-tela-cheia.visivel { opacity: 0; pointer-events: none; }
 .imersivo.faixa-visivel .btn-tela-cheia { opacity: 1; pointer-events: auto; }
-/* Com o botão à mostra deitado, a legenda sobre o vídeo abre espaço dos dois lados (continua centrada) */
-.imersivo.faixa-visivel .legenda-sobre { left: calc(4% + 52px); right: calc(4% + 52px); }
 .toque-nativo .btn-tela-cheia { pointer-events: none !important; }
 
 /* Legendas sobre o vídeo: só deitado ou em tela cheia */
@@ -757,6 +759,9 @@ body.android .tela-ab { padding-top: 0; }
 .menu-traducao button:active { background: var(--fundo-2); }
 .menu-traducao button[aria-checked="true"] { color: var(--ambar); font-weight: 600; }
 .menu-traducao button[aria-checked="true"]::before { content: "✓"; position: absolute; left: 12px; }
+/* P35: itens que só existem com a legenda por cima do vídeo (tela cheia ou deitado) */
+.menu-linha { height: 1px; margin: 6px 10px; background: var(--borda); }
+body:not(.imersivo) .so-tela-cheia { display: none; }
 
 /* A única caixa de legenda: ocupa o espaço que sobra e centraliza o texto */
 .caixa-legenda {
@@ -1264,7 +1269,10 @@ body.imersivo { overflow: hidden; }
   height: auto;
 }
 .imersivo .legenda-sobre { display: flex; bottom: calc(14px + env(safe-area-inset-bottom)); transition: bottom 0.15s; }
-.imersivo.faixa-visivel .legenda-sobre { bottom: calc(134px + env(safe-area-inset-bottom)); }
+/* Com os controles à mostra, a legenda sobe para cima do botão de tela cheia (P35: 94 + 44 px, mais uma folga) */
+.imersivo.faixa-visivel .legenda-sobre { bottom: calc(142px + env(safe-area-inset-bottom)); }
+/* P35: "Desativar legenda" no menu da tradução */
+.imersivo .legenda-sobre.desligada { display: none; }
 
 .imersivo .barra-topo, .imersivo .faixa, .imersivo .barra-botoes {
   position: fixed;

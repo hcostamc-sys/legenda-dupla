@@ -57,3 +57,16 @@ O botão de tela cheia sempre dentro da imagem do vídeo, encostado no canto inf
 
 ## Ao terminar
 Regra 9 do CLAUDE.md (mexe em android/: APK novo, 0.42).
+
+## Resultado (23/12/2026, APK 42, `ld-v71`)
+Feito como planejado.
+- Medido em 354, 360 e 412 px em pé e 640, 758, 780 e 1024 px deitado, com vídeo 16:9, 2:1, 4:3 e 2,39:1: o botão fica a 6 px do canto da imagem em pé; em tela cheia, a 6 px do lado direito dela e 2 px acima da área de toque da barra do tempo.
+- Com a página nova e o APK 41, o botão já sai da faixa do lado em tela cheia; em vídeo 2:1 em pé, só o APK 42 acerta (antes dele a página não sabe o formato).
+- A legenda por cima do vídeo não se estreita mais quando os controles aparecem: sobe 8 px a mais e passa por cima do botão.
+
+### Conferido sem o celular
+- Player real do YouTube em modo celular com o gancho novo: o vídeo do print informa 2; um 4:3, 1,33; um 16:9, 1,78.
+- `node --test` e `tests/e2e_test.py` (casos 14 e 26 são deste pacote).
+
+### Só dá para conferir no celular
+A posição com o recorte da câmera e a tela cheia de verdade do Android.

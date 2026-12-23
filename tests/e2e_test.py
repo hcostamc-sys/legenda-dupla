@@ -1730,6 +1730,15 @@ def t_gancho(browser, base):
     assert not vis('.ytp-large-play-button')
     # velocidade exata (gancho v5): 0,85× direto no vídeo, e volta se o YouTube trocar (menos no anúncio)
     assert faixas.get('velFina') is True and faixas['versao'] >= 5, faixas
+    # formato da imagem (gancho v8, P35): 0 sem medida e no anúncio; largura ÷ altura com o vídeo carregado
+    ultimo_prop = lambda: page.evaluate("window.__vistas.filter((d) => d && d.ldFaixas).pop().prop")
+    assert ultimo_prop() == 0
+    page.evaluate("""() => { const v = window.__f.contentDocument.getElementById('v');
+      Object.defineProperty(v, 'videoWidth', { value: 1920 }); Object.defineProperty(v, 'videoHeight', { value: 960 }); }""")
+    esperar(lambda: ultimo_prop() == 2, limite=3, msg='formato 2:1 avisado')
+    page.evaluate("window.__f.contentDocument.getElementById('movie_player').classList.add('ad-showing')")
+    esperar(lambda: ultimo_prop() == 0, limite=3, msg='no anúncio não vale')
+    page.evaluate("window.__f.contentDocument.getElementById('movie_player').classList.remove('ad-showing')")
     taxa = lambda: page.evaluate("window.__f.contentDocument.getElementById('v').playbackRate")
     page.evaluate("window.__f.contentWindow.postMessage({ ldVelocidade: 0.85 }, '*')")
     esperar(lambda: abs(taxa() - 0.85) < 1e-6, limite=3, msg='velocidade 0,85 no vídeo')
@@ -3004,6 +3013,130 @@ def t_toque_dos_lados(browser, base, en, pt):
     ctx.close()
 
 
+@caso('26. Botão de tela cheia no canto da imagem do vídeo; "Desativar legenda" só em tela cheia (P35)')
+def t_tela_cheia(browser, base, en, pt):
+    os.makedirs(CAPTURAS, exist_ok=True)
+    pe, deitado = {'width': 360, 'height': 780}, {'width': 780, 'height': 360}
+    ctx = browser.new_context(locale='pt-BR', viewport=pe, device_scale_factor=2, has_touch=True, is_mobile=True)
+    page = ctx.new_page()
+    erros = []
+    page.on('pageerror', lambda e: erros.append(str(e)))
+    page.goto(base + '?mock=1')
+    page.fill('#campo-link', f'https://youtu.be/{ID}')
+    page.set_input_files('#arq-estudo', [en, pt])
+    page.click('#btn-abrir')
+    expect(page.locator('#tela-assistir')).to_be_visible()
+    page.goto(base + '?mock=1&app=android&apk=42')
+    page.evaluate(f"window.ldAbrirDoYoutube('https://m.youtube.com/watch?v={ID}')")
+    esperar(lambda: estado(page) == 1, msg='tocando')
+    page.evaluate('window.__ld.S.player.irPara(22.6)')
+    esperar(lambda: exibida(page) == 10, msg='fala 11')
+
+    def formato(prop, video=ID):
+        page.evaluate("(m) => window.postMessage(m, '*')", dict(
+            ldFaixas=True, versao=8, video=video, faixas=[], fontes=[], status='OK', temResposta=True, prop=prop))
+        time.sleep(0.2)
+
+    def folgas(prop):
+        """Folga (direita, baixo) do botão até o canto da imagem, e a folga dele até a barra do tempo."""
+        return page.evaluate("""(f) => { const q = document.querySelector('#player-host').getBoundingClientRect();
+            const w = Math.min(q.width, q.height * f), h = Math.min(q.height, q.width / f);
+            const b = document.querySelector('#btn-tela-cheia').getBoundingClientRect();
+            const barra = document.querySelector('#barra-progresso').getBoundingClientRect();
+            return [q.right - (q.width - w) / 2 - b.right, q.bottom - (q.height - h) / 2 - b.bottom, barra.top - b.bottom]; }""", prop)
+
+    perto = lambda v, alvo, tol=1.0: abs(v - alvo) <= tol
+    opcao, menu, sobre = page.locator('#op-legenda-tela-cheia'), page.locator('#menu-traducao'), page.locator('#legenda-sobre')
+
+    # Em pé: a 6 px do canto da imagem em qualquer formato; sem o formato (app antigo), vale 16:9
+    d, b, _ = folgas(16 / 9)
+    assert perto(d, 6) and perto(b, 6), (d, b)
+    for prop in (2, 1.33, 2.39, 1.78):
+        formato(prop)
+        d, b, _ = folgas(prop)
+        assert perto(d, 6) and perto(b, 6), (prop, d, b)
+    # Anúncio (0) e aviso de outro vídeo não mudam o que já se sabia
+    formato(2)
+    formato(0)
+    formato(1.33, 'OUTROVIDEO0')
+    d, b, _ = folgas(2)
+    assert perto(d, 6) and perto(b, 6), (d, b)
+    tocar_rapido(page, '#camada-gestos')
+    esperar(lambda: estado(page) == 2, msg='pausou')
+    time.sleep(0.4)
+    page.screenshot(path=os.path.join(CAPTURAS, 'p35-em-pe.png'))
+    # Em pé o menu não tem a opção
+    page.click('#btn-traducao')
+    expect(menu).to_be_visible()
+    expect(opcao).to_be_hidden()
+    expect(page.locator('.menu-linha')).to_be_hidden()
+
+    # Deitado: o menu aberto fecha; botão na imagem, logo acima da barra do tempo; legenda acima do botão
+    page.set_viewport_size(deitado)
+    expect(page.locator('body')).to_have_class(re.compile('imersivo'))
+    expect(menu).to_be_hidden()
+    time.sleep(0.4)
+    for prop in (2, 1.33, 1.78):
+        formato(prop)
+        d, b, barra = folgas(prop)
+        assert perto(d, 6) and b >= 6 and 0 <= barra <= 6, (prop, d, b, barra)
+    formato(2)
+    leg, bt = sobre.bounding_box(), page.locator('#btn-tela-cheia').bounding_box()
+    assert leg['y'] + leg['height'] <= bt['y'], (leg, bt)
+    page.screenshot(path=os.path.join(CAPTURAS, 'p35-deitado.png'))
+    page.click('#btn-traducao')
+    expect(opcao).to_be_visible()
+    expect(opcao).to_have_attribute('aria-checked', 'false')
+    time.sleep(0.5)
+    m = menu.bounding_box()
+    assert m['y'] >= 0 and m['y'] + m['height'] <= deitado['height'], m
+    page.screenshot(path=os.path.join(CAPTURAS, 'p35-menu.png'))
+
+    # Desativar: some a original e a tradução; o ajuste fica guardado
+    expect(sobre).to_be_visible()
+    opcao.click()
+    expect(menu).to_be_hidden()
+    expect(sobre).to_be_hidden()
+    assert page.evaluate("JSON.parse(localStorage.getItem('ld.ajustes')).legendaTelaCheia") is False
+    time.sleep(0.4)
+    page.screenshot(path=os.path.join(CAPTURAS, 'p35-sem-legenda.png'))
+    # Em pé a caixa mostra as falas do mesmo jeito
+    page.set_viewport_size(pe)
+    expect(page.locator('body')).not_to_have_class(re.compile('imersivo'))
+    expect(page.locator('#caixa-l1')).to_be_visible()
+    expect(page.locator('#caixa-l1')).to_have_text('Line 11 of the test, with words.')
+    expect(page.locator('#caixa-l2')).to_be_visible()
+    page.click('#btn-traducao')
+    expect(menu).to_be_visible()
+    expect(opcao).to_be_hidden()
+    page.click('#menu-traducao [data-modo="pausado"]')  # em pé, os modos da tradução não mexem na opção
+    assert page.evaluate('window.__ld.S.ajustes.legendaTelaCheia') is False
+
+    # De novo deitado: segue desativada; a opção marcada traz de volta
+    page.set_viewport_size(deitado)
+    expect(page.locator('body')).to_have_class(re.compile('imersivo'))
+    expect(sobre).to_be_hidden()
+    page.click('#btn-traducao')
+    expect(opcao).to_have_attribute('aria-checked', 'true')
+    time.sleep(0.5)
+    page.screenshot(path=os.path.join(CAPTURAS, 'p35-menu-desativada.png'))
+    opcao.click()
+    expect(sobre).to_be_visible()
+    # Desativada, escolher um modo que mostra a tradução também traz de volta; "Desativar" a tradução, não
+    page.click('#btn-traducao')
+    opcao.click()
+    expect(sobre).to_be_hidden()
+    page.click('#btn-traducao')
+    page.click('#menu-traducao [data-modo="desligada"]')
+    expect(sobre).to_be_hidden()
+    page.click('#btn-traducao')
+    page.click('#menu-traducao [data-modo="sempre"]')
+    expect(sobre).to_be_visible()
+    expect(sobre.locator('.l2')).to_have_text('Linha 11 do teste, com ação.')
+    assert not erros, erros
+    ctx.close()
+
+
 def main():
     srv, porta = subir_servidor()
     base = f'http://localhost:{porta}/'
@@ -3061,6 +3194,7 @@ def main():
         t_canal(browser, base, en, pt)
         t_toque_dos_lados(browser, base, en, pt)
         t_curtir_video(browser, base, en, pt)
+        t_tela_cheia(browser, base, en, pt)
         browser.close()
     srv.shutdown()
     shutil.rmtree(pasta, ignore_errors=True)

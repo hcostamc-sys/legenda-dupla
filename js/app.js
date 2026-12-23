@@ -25,6 +25,7 @@ import { ligarGestos, TOQUE_MAX_MS } from './gestos.js';
 import { criarVoz } from './voz.js';
 import { mudouMidia, lerComandoMidia, destinoMidia } from './midia.js';
 import { linkCompartilhar, lerCanal, lerCurtida, textoErroCanal } from './canal.js';
+import { lerFormato, sobraDoVideo } from './tela-cheia.js';
 import {
   abreviarNumero, textoEstadoComentarios, dataCurta, inicialAutor, corAutor,
   buscarSimples, trechoComDestaque, lotesBusca, juntarAchados, ordenarAchados,
@@ -144,6 +145,7 @@ const S = {
   arrastandoBarra: false,
   telaLigada: null,
   timerFaixa: null,
+  formatoVideo: 0, // P35: largura ÷ altura da imagem (gancho v8, app 42+); 0 = não se sabe, vale 16:9
   vindoDaBiblioteca: false,
   origem: 'youtube', // de onde o vídeo foi aberto: 'youtube' ou 'biblioteca' (app novo: para onde voltar)
   // tradução automática
@@ -1044,6 +1046,8 @@ async function abrirVideo(reg, inicio, origem = 'youtube') {
   S.tituloConferido = false;
   S.gestosNestaAbertura = false;
   S.histVideo = null;
+  S.formatoVideo = 0;
+  medirCantoDoVideo();
   // O app já busca no YouTube o que precisa para pôr o vídeo no histórico: quando o vídeo começar, o
   // registro sai na hora (antes, essa busca só começava com o vídeo tocando e atrasava tudo).
   if (ANDROID && APK >= 11) mandarAoApp({ acao: 'historico', evento: 'preparar', video: reg.id, tempo: 0 });
@@ -1797,6 +1801,12 @@ function aoReceberDoGancho(ev) {
     diag(`gancho: vídeo ${novo.video || '?'}, ${faixas.length} faixas (${faixas.map((f) => `${f.languageCode}${f.kind === 'asr' ? '/asr' : ''}`).join(', ') || '—'}), fontes ${novo.fontes || '—'}, resposta ${novo.temResposta ? novo.status || 'sim' : 'não'}${novo.semCaptions ? ', SEM legendas' : ''}${novo.audio ? `, áudio original ${novo.audio} (${novo.audioFonte || '?'})` : ''}`);
   }
   S.yt.gancho = novo;
+  // Gancho v8 (P35): formato da imagem do vídeo aberto (0 no anúncio: fica o que já se sabia).
+  const formato = lerFormato(d.prop);
+  if (formato && formato !== S.formatoVideo && novo.video && novo.video === S.registro?.id) {
+    S.formatoVideo = formato;
+    medirCantoDoVideo();
+  }
   // Gancho v5: velocidades de 0,05 em 0,05. Vale para a sessão toda (é o mesmo app).
   if (d.velFina === true && !S.velFina) {
     S.velFina = true;
@@ -4737,6 +4747,10 @@ function atualizarBotaoTraducao() {
   const nomes = { sempre: 'mostrando sempre', pausado: 'só quando pausar', desligada: 'desativada' };
   b.setAttribute('aria-label', `Opções da tradução (agora: ${nomes[modo]})`);
   for (const op of $$('#menu-traducao [data-modo]')) op.setAttribute('aria-checked', String(op.dataset.modo === modo));
+  // P35: legenda por cima do vídeo (tela cheia ou deitado). A caixa de legenda, em pé, não depende disto.
+  const semLegenda = !S.ajustes.legendaTelaCheia;
+  $('#op-legenda-tela-cheia').setAttribute('aria-checked', String(semLegenda));
+  $('#legenda-sobre').classList.toggle('desligada', semLegenda);
 }
 
 function abrirMenuTraducao() {
@@ -4766,6 +4780,8 @@ function fecharMenuTraducao() {
 
 function definirModoTraducao(modo) {
   S.ajustes.modoTraducao = modo;
+  // P35: em tela cheia com a legenda desativada, pedir para mostrar a tradução traz a legenda de volta.
+  if (modo !== 'desligada' && document.body.classList.contains('imersivo')) S.ajustes.legendaTelaCheia = true;
   salvar();
   atualizarBotaoTraducao();
   fecharMenuTraducao();
@@ -4774,6 +4790,16 @@ function definirModoTraducao(modo) {
 
 function seloTraducao(modo) {
   selo({ sempre: 'Tradução: mostrar sempre', pausado: 'Tradução: só quando pausar', desligada: 'Tradução desativada' }[modo], 1300, '#btn-traducao', modo === 'desligada');
+}
+
+/** P35: "Desativar legenda" do menu (só aparece em tela cheia ou deitado): some com a original e a tradução. */
+function alternarLegendaTelaCheia() {
+  const ligar = !S.ajustes.legendaTelaCheia;
+  S.ajustes.legendaTelaCheia = ligar;
+  salvar();
+  atualizarBotaoTraducao();
+  fecharMenuTraducao();
+  selo(ligar ? 'Legenda ativada' : 'Legenda desativada', 1300, '#btn-traducao', !ligar);
 }
 
 function ciclarModoTraducao() {
@@ -5617,8 +5643,24 @@ function atualizarImersivo() {
   const antes = document.body.classList.contains('imersivo');
   document.body.classList.toggle('imersivo', im);
   if (!im) document.body.classList.remove('faixa-visivel');
+  if (im !== antes) fecharMenuTraducao(); // o botão mudou de lugar e o menu muda de itens (P35)
   if (im && !antes) mostrarFaixa();
   if (!im && antes) requestAnimationFrame(ajustarEscala); // a caixa da legenda voltou a aparecer
+}
+
+/**
+ * P35: diz ao CSS onde fica a imagem do vídeo (--canto-x e --canto-y = faixa preta do lado e embaixo), para o botão
+ * de tela cheia ficar no canto dela. Roda quando o quadro muda de tamanho e quando o app informa o formato do vídeo.
+ */
+function medirCantoDoVideo() {
+  const area = $('#area-video');
+  const quadro = $('#player-host');
+  const sobra = sobraDoVideo(
+    { l: area.clientWidth, a: area.clientHeight }, { l: quadro.clientWidth, a: quadro.clientHeight }, S.formatoVideo,
+  );
+  if (!sobra) return; // tela de assistir escondida: mede quando ela aparecer
+  area.style.setProperty('--canto-x', `${sobra.x}px`);
+  area.style.setProperty('--canto-y', `${sobra.y}px`);
 }
 
 function mostrarFaixa() {
@@ -5825,7 +5867,7 @@ async function confirmarFonte(el) {
 async function restaurarAjustesPadrao() {
   const r = await dialogo({
     texto: 'Restaurar todos os ajustes ao padrão? Velocidade 1×, letras de 19\u00a0px, sentido de deslizamento '
-      + 'normal, tradução para o idioma do celular e mostrada sempre, e falas em lista. Seus vídeos, as '
+      + 'normal, tradução para o idioma do celular e mostrada sempre, legenda na tela cheia e falas em lista. Seus vídeos, as '
       + 'legendas salvas e os pacotes de pontuação baixados continuam como estão.',
     ok: 'Restaurar',
     cancelar: 'Cancelar',
@@ -6442,6 +6484,8 @@ function ligarEventos() {
   for (const op of $$('#menu-traducao [data-modo]')) {
     op.addEventListener('click', (ev) => { ev.stopPropagation(); definirModoTraducao(op.dataset.modo); seloTraducao(op.dataset.modo); });
   }
+  $('#op-legenda-tela-cheia').addEventListener('click', (ev) => { ev.stopPropagation(); alternarLegendaTelaCheia(); });
+  new ResizeObserver(medirCantoDoVideo).observe($('#player-host')); // P35
   $('#btn-tela-cheia').addEventListener('click', () => {
     alternarTelaCheia();
     alternarBotaoTelaCheia(true); // reinicia os 3 s

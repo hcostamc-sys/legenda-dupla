@@ -121,7 +121,7 @@
   <div id="area-video" class="area-video">
     <div id="player-host" class="player-host"></div>
     <div id="camada-gestos" class="camada-gestos" aria-hidden="true"></div>
-    <!-- P12: tela cheia no canto inferior direito do vídeo; aparece ao tocar no vídeo e some sozinho -->
+    <!-- P12/P35: tela cheia no canto inferior direito da imagem do vídeo; aparece ao tocar no vídeo e some sozinho -->
     <button id="btn-tela-cheia" type="button" class="btn-icone btn-tela-cheia" aria-label="Tela cheia" title="Tela cheia">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 14H5v5h5v-2H7zm-2-4h2V7h3V5H5zm12 7h-3v2h5v-5h-2zM14 5v2h3v3h2V5z"/></svg>
     </button>
@@ -195,6 +195,9 @@
     <button type="button" role="menuitemradio" data-modo="sempre">Mostrar sempre</button>
     <button type="button" role="menuitemradio" data-modo="pausado">Só quando pausar</button>
     <button type="button" role="menuitemradio" data-modo="desligada">Desativar</button>
+    <!-- P35: só em tela cheia ou deitado, onde a legenda fica por cima do vídeo -->
+    <div class="menu-linha so-tela-cheia" role="separator"></div>
+    <button id="op-legenda-tela-cheia" type="button" role="menuitemcheckbox" class="so-tela-cheia" aria-checked="false">Desativar legenda</button>
   </div>
 
   <div id="caixa-legenda" class="caixa-legenda">
@@ -464,7 +467,7 @@
         <li>Para ir a qualquer ponto: arraste a barra do tempo.</li>
         <li><b>Loop</b> (setas com 1): repete a fala atual até você desligar.</li>
         <li><b>A–B</b> (setas com A-B): abre a lista das falas na tela inteira. Toque na fala onde o trecho começa (A) e numa fala depois dela, onde termina (B): o trecho tem no mínimo 2 falas e fica repetindo. Toque no botão de novo para parar.</li>
-        <li><b>文A</b>: mostrar a tradução sempre, só quando pausar, ou desativar.</li>
+        <li><b>文A</b>: mostrar a tradução sempre, só quando pausar, ou desativar. Em tela cheia, também desativa a legenda por cima do vídeo.</li>
         <li><b>Lista</b> (três barras): mostra a fala anterior, a atual no meio e a próxima.</li>
         <li>Ao abrir um vídeo, a legenda já vem escolhida pelo <b>idioma do áudio original</b> e a tradução no <b>idioma do seu celular</b>. Dá para trocar nas listas antes de tocar em Começar, ou depois em <b>Idioma do vídeo</b> (aqui nos Ajustes).</li>
         <li>A tradução pode ser para qualquer idioma do tradutor do Google: escolha em <b>Tradução automática</b>, acima. Se o vídeo já estiver no idioma da tradução, a segunda linha não aparece.</li>

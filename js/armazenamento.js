@@ -23,6 +23,7 @@ export const AJUSTES_PADRAO = Object.freeze({
   // Padrões de quem acabou de instalar (22/11/2026): tradução "mostrar sempre" e as falas em lista.
   modoTraducao: 'sempre', // sempre | pausado (só com o vídeo parado) | desligada
   modoLegenda: 'lista', // lista (anterior, atual e próxima) | uma (uma fala por vez)
+  legendaTelaCheia: true, // P35: legenda por cima do vídeo em tela cheia ou deitado (em pé, a caixa sempre mostra)
   fonteL1: 19, // a linha 2 usa 85% deste tamanho
   velocidade: 1,
   // Folga máxima (s) antes da fala ao avançar, retroceder ou repetir (versão 20). Com silêncio curto
