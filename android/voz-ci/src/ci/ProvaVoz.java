@@ -50,16 +50,19 @@ public class ProvaVoz {
         }
     }
 
-    /** P30: pedidos reais ao YouTube, sem conta (inscrever sem conta não chega ao YouTube). */
+    /**
+     * P30: pedidos reais ao YouTube, sem conta (inscrever sem conta não chega ao YouTube). "::notice::" = o resultado
+     * aparece nas anotações do Actions, que dá para ler sem entrar no GitHub (os registros não dão).
+     */
     static void canal(String[] ids) {
         ObterAudio.iniciar("BR");
         for (String id : ids) {
             long t0 = System.nanoTime();
             String json = Canal.buscar(id, false, null);
-            System.out.printf("canal (%.1f s): %s%n", (System.nanoTime() - t0) / 1e9, json);
-            if (!Canal.buscar(id, false, null).equals(json)) System.out.println("  FALHOU: a segunda leitura veio diferente");
+            System.out.printf("::notice title=canal %s (%.1f s)::%s%n", id, (System.nanoTime() - t0) / 1e9, json);
+            if (!Canal.buscar(id, false, null).equals(json)) System.out.println("::warning::canal " + id + ": a segunda leitura veio diferente");
         }
-        System.out.println("inscrever sem conta: " + Canal.inscrever("UCAuUUnT6oDeKwE6v1NGQxug", true, null));
+        System.out.println("::notice title=inscrever sem conta::" + Canal.inscrever("UCAuUUnT6oDeKwE6v1NGQxug", true, null));
     }
 
     static void youtube(String id, boolean baixar) throws Exception {
