@@ -6,6 +6,7 @@ import android.app.Dialog;
 import android.app.NotificationManager;
 import android.content.ClipData;
 import android.content.ClipboardManager;
+import android.content.ComponentName;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.ActivityInfo;
@@ -75,6 +76,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import io.github.hcostamcsys.legendadupla.voz.Canal;
+import io.github.hcostamcsys.legendadupla.voz.CanalTexto;
 import io.github.hcostamcsys.legendadupla.voz.Comentarios;
 import io.github.hcostamcsys.legendadupla.voz.ComentariosTexto;
 import io.github.hcostamcsys.legendadupla.voz.ObterAudio;
@@ -146,7 +149,7 @@ public class MainActivity extends Activity {
 
     private static final String ORIGEM_APP = "https://hcostamc-sys.github.io";
     private static final String PAGINA = ORIGEM_APP + "/legenda-dupla/";
-    private static final int VERSAO_APK = 39; // a página usa para saber o que o app sabe fazer
+    private static final int VERSAO_APK = 40; // a página usa para saber o que o app sabe fazer
     private static final int PEDIDO_NOTIFICACAO = 7;
     private static final String INICIO_YOUTUBE = "https://m.youtube.com/";
 
@@ -177,6 +180,15 @@ public class MainActivity extends Activity {
     private final ExecutorService comentariosExec = Executors.newSingleThreadExecutor();
     /** P21: leitura em lote dos comentários (pode levar minutos): fila própria, para não segurar as páginas da lista. */
     private final ExecutorService comentariosTodosExec = Executors.newSingleThreadExecutor();
+    /** P30: canal do vídeo e inscrição: fila própria, para não esperar os comentários. */
+    private final ExecutorService canalExec = Executors.newSingleThreadExecutor();
+    /**
+     * P30: página do canal aberta a partir do vídeo: posição do YouTube no histórico dele antes de abrir (-1 = o YouTube
+     * ainda não tinha página). null = o YouTube não está mostrando um canal pedido pela página.
+     */
+    private Integer posicaoAntesDoCanal;
+    /** P30: endereço que o app tinha pedido ao YouTube antes de abrir o canal. */
+    private String urlAntesDoCanal = "";
     /** Pedido de download esperando a permissão de notificações (null: nenhum). */
     private String pedidoPendente;
     /** A página já mostrou "o Android não pergunta mais": o próximo toque abre as configurações. */
@@ -969,6 +981,7 @@ public class MainActivity extends Activity {
             String host = u.getHost() == null ? "" : u.getHost();
             if (!"https".equals(u.getScheme()) || !host.endsWith("youtube.com")) return;
         }
+        posicaoAntesDoCanal = null; // P30: abrirCanal marca de novo depois de mostrar
         if (painelYt == null) criarPainelYoutube();
         ytWeb.onResume();
         atualizarBotaoEntrar();
@@ -1011,6 +1024,48 @@ public class MainActivity extends Activity {
         } else {
             restaurarPagina();
         }
+    }
+
+    /**
+     * P30: página do canal no YouTube do app, por cima do vídeo aberto. O voltar do celular anda dentro do YouTube e,
+     * da página do canal, volta ao vídeo (voltarDoCanal). A página já pausou o vídeo antes de pedir.
+     */
+    private void abrirCanal(String url) {
+        String alvo = CanalTexto.paginaCelular(url);
+        if (alvo.isEmpty()) {
+            avisarCanal("recusado", "não é o endereço de um canal do YouTube");
+            return;
+        }
+        if (painelYt == null) criarPainelYoutube();
+        // Canal aberto de dentro de outro canal: vale a posição de antes do primeiro.
+        int posicao = posicaoAntesDoCanal != null ? posicaoAntesDoCanal : ytWeb.copyBackForwardList().getCurrentIndex();
+        String antes = posicaoAntesDoCanal != null ? urlAntesDoCanal : ultimoUrlYt;
+        ultimoUrlYt = ""; // carrega sempre, mesmo que este canal tenha sido o último endereço pedido
+        mostrarYoutube(alvo);
+        posicaoAntesDoCanal = posicao;
+        urlAntesDoCanal = antes;
+        avisarCanal("aberto", "");
+    }
+
+    /**
+     * P30: voltar do celular na página do canal: volta ao vídeo, e o YouTube volta a onde estava antes do canal (a
+     * lista em que a pessoa escolheu o vídeo). false = a pessoa andou dentro do YouTube: o voltar normal, uma página.
+     */
+    private boolean voltarDoCanal() {
+        if (posicaoAntesDoCanal == null) return false;
+        int antes = posicaoAntesDoCanal;
+        int atual = ytWeb.copyBackForwardList().getCurrentIndex();
+        if (atual > antes + 1) return false;
+        ultimoUrlYt = urlAntesDoCanal;
+        fecharYoutube();
+        if (antes >= 0 && atual > antes && ytWeb.canGoBackOrForward(antes - atual)) ytWeb.goBackOrForward(antes - atual);
+        avisarCanal("fechado", ""); // a pessoa pode ter mudado a inscrição lá dentro: a página pede o canal de novo
+        return true;
+    }
+
+    /** P30: window.ldCanalPagina({estado: 'aberto' | 'fechado' | 'recusado', detalhe}). */
+    private void avisarCanal(String estado, String detalhe) {
+        chamarPagina("ldCanalPagina", "{\"estado\":" + JSONObject.quote(estado) + ",\"detalhe\":" + JSONObject.quote(detalhe) + "}");
     }
 
     /** Largura da tela do app (para as telas entrarem inteiras pela borda). */
@@ -1119,6 +1174,7 @@ public class MainActivity extends Activity {
      */
     private void fecharYoutube(boolean esperarPagina) {
         if (!youtubeNaTela()) return;
+        posicaoAntesDoCanal = null; // P30: saiu do canal (voltou, tocou num vídeo ou foi para Meus vídeos)
         pausarYoutube();
         ytFechando = true;
         final int g = ++geracaoTransicao;
@@ -1212,6 +1268,7 @@ public class MainActivity extends Activity {
     public void onBackPressed() {
         if (telaCheia != null) { sairTelaCheia(); return; }
         if (youtubeNaTela()) {
+            if (voltarDoCanal()) return; // P30: da página do canal, volta ao vídeo
             if (ytWeb.canGoBack()) ytWeb.goBack();
             else super.onBackPressed(); // o YouTube é a tela inicial: voltar daqui sai do app
             return;
@@ -1414,6 +1471,7 @@ public class MainActivity extends Activity {
         comentariosExec.shutdownNow();
         Comentarios.novaLeituraTodos();
         comentariosTodosExec.shutdownNow();
+        canalExec.shutdownNow();
         if (ytWeb != null) ytWeb.destroy();
         if (web != null) web.destroy();
         super.onDestroy();
@@ -1549,6 +1607,52 @@ public class MainActivity extends Activity {
                 });
                 return;
             }
+            if ("canal".equals(acao)) {
+                // P30 (APK 40): {acao:'canal', video, novo} → window.ldCanal(json) (CanalTexto.respostaCanal).
+                // novo: true = não usar o que o app guardou (depois de voltar da página do canal).
+                final String video = o.optString("video", "");
+                final boolean novo = o.optBoolean("novo", false);
+                final String cookie = cookieDaConta();
+                canalExec.execute(() -> {
+                    ObterAudio.iniciar(Locale.getDefault().getCountry());
+                    final String json = Canal.buscar(video, novo, cookie);
+                    runOnUiThread(() -> chamarPagina("ldCanal", json));
+                });
+                return;
+            }
+            if ("inscrever".equals(acao)) {
+                // P30 (APK 40): {acao:'inscrever', canal, inscrever:true|false} → window.ldInscricao(json).
+                final String canal = o.optString("canal", "");
+                final boolean inscrever = o.optBoolean("inscrever", true);
+                final String cookie = cookieDaConta();
+                canalExec.execute(() -> {
+                    ObterAudio.iniciar(Locale.getDefault().getCountry());
+                    final String json = Canal.inscrever(canal, inscrever, cookie);
+                    runOnUiThread(() -> chamarPagina("ldInscricao", json));
+                });
+                return;
+            }
+            if ("abrirCanal".equals(acao)) {
+                // P30 (APK 40): {acao:'abrirCanal', url} → window.ldCanalPagina(json).
+                final String url = o.optString("url", "");
+                runOnUiThread(() -> abrirCanal(url));
+                return;
+            }
+            if ("compartilhar".equals(acao)) {
+                // P30 (APK 40): {acao:'compartilhar', texto, titulo} → janela do Android e window.ldCompartilhado(json).
+                final String texto = o.optString("texto", "");
+                final String titulo = o.optString("titulo", "");
+                runOnUiThread(() -> chamarPagina("ldCompartilhado", respostaSimples(compartilhar(texto, titulo), "")));
+                return;
+            }
+            if ("copiarTexto".equals(acao)) {
+                // P30 (APK 40): {acao:'copiarTexto', texto} → window.ldCopiado(json). avisoDoSistema: o Android 13+ já
+                // mostra que copiou; a página não repete.
+                final String texto = o.optString("texto", "");
+                runOnUiThread(() -> chamarPagina("ldCopiado", respostaSimples(copiarTexto(texto),
+                        ",\"avisoDoSistema\":" + (Build.VERSION.SDK_INT >= 33))));
+                return;
+            }
             if ("midia".equals(acao)) {
                 // P28: {"acao":"midia","estado":"tocando"|"pausado"|"fechado","titulo":"..."}; P29 (APK 39): mais
                 // "canal", "id" (para a capa), "pos" e "dur" em segundos e "vel" (0 = parado, carregando ou anúncio).
@@ -1599,6 +1703,39 @@ public class MainActivity extends Activity {
             });
         } catch (Exception e) {
             // mensagem inválida: ignora
+        }
+    }
+
+    /** P30: {ok, detalhe} mais os campos extra (começam por vírgula). erro "" = deu certo. */
+    private static String respostaSimples(String erro, String extra) {
+        return "{\"ok\":" + erro.isEmpty() + ",\"detalhe\":" + JSONObject.quote(erro) + extra + "}";
+    }
+
+    /** P30: copia o texto para a área de transferência. Devolve o motivo se não deu ("" = copiou). */
+    private String copiarTexto(String texto) {
+        if (texto.isEmpty()) return "texto vazio";
+        try {
+            ClipboardManager cm = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+            if (cm == null) return "sem área de transferência";
+            cm.setPrimaryClip(ClipData.newPlainText("Legenda Dupla", texto));
+            return "";
+        } catch (Exception e) {
+            return String.valueOf(e);
+        }
+    }
+
+    /** P30: janela de compartilhar do Android, sem o próprio Legenda Dupla na lista. Devolve o motivo se não abriu. */
+    private String compartilhar(String texto, String titulo) {
+        if (texto.isEmpty()) return "texto vazio";
+        try {
+            Intent enviar = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, texto);
+            if (!titulo.isEmpty()) enviar.putExtra(Intent.EXTRA_SUBJECT, titulo).putExtra(Intent.EXTRA_TITLE, titulo);
+            Intent janela = Intent.createChooser(enviar, null);
+            janela.putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS, new ComponentName[]{new ComponentName(this, MainActivity.class)});
+            startActivity(janela);
+            return "";
+        } catch (Exception e) {
+            return String.valueOf(e);
         }
     }
 

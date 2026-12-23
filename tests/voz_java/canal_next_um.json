@@ -1,0 +1,146 @@
+{
+ "responseContext": {
+  "mainAppWebResponseContext": {
+   "loggedOut": true
+  }
+ },
+ "contents": {
+  "twoColumnWatchNextResults": {
+   "results": {
+    "results": {
+     "contents": [
+      {
+       "videoPrimaryInfoRenderer": {}
+      },
+      {
+       "videoSecondaryInfoRenderer": {
+        "owner": {
+         "videoOwnerRenderer": {
+          "thumbnail": {
+           "thumbnails": [
+            {
+             "url": "https://yt3.ggpht.com/ytc/AIdro_koIFcCOrvh0KThLNOiazAIDu6hcs8bjkGNwe1f6A_OYm8=s48-c-k-c0x00ffffff-no-rj",
+             "width": 48,
+             "height": 48
+            },
+            {
+             "url": "https://yt3.ggpht.com/ytc/AIdro_koIFcCOrvh0KThLNOiazAIDu6hcs8bjkGNwe1f6A_OYm8=s88-c-k-c0x00ffffff-no-rj",
+             "width": 88,
+             "height": 88
+            },
+            {
+             "url": "https://yt3.ggpht.com/ytc/AIdro_koIFcCOrvh0KThLNOiazAIDu6hcs8bjkGNwe1f6A_OYm8=s176-c-k-c0x00ffffff-no-rj",
+             "width": 176,
+             "height": 176
+            }
+           ]
+          },
+          "title": {
+           "runs": [
+            {
+             "text": "TED",
+             "navigationEndpoint": {
+              "browseEndpoint": {
+               "browseId": "UCAuUUnT6oDeKwE6v1NGQxug",
+               "canonicalBaseUrl": "/@TED"
+              }
+             }
+            }
+           ]
+          },
+          "subscriptionButton": {
+           "type": "FREE"
+          },
+          "navigationEndpoint": {
+           "browseEndpoint": {
+            "browseId": "UCAuUUnT6oDeKwE6v1NGQxug",
+            "canonicalBaseUrl": "/@TED"
+           }
+          },
+          "subscriberCountText": {
+           "simpleText": "28.1M subscribers"
+          }
+         }
+        },
+        "subscribeButton": {
+         "subscribeButtonRenderer": {
+          "subscribed": false,
+          "enabled": true,
+          "type": "FREE",
+          "channelId": "UCAuUUnT6oDeKwE6v1NGQxug",
+          "showPreferences": false,
+          "subscribedEntityKey": "EhhVQ0F1VVVuVDZvRGVLd0U2djFOR1F4dWcgMygB",
+          "onSubscribeEndpoints": [
+           {
+            "subscribeEndpoint": {
+             "channelIds": [
+              "UCAuUUnT6oDeKwE6v1NGQxug"
+             ],
+             "params": "EgIIAxgAIgthcmo3b1N0R0xrVQ%3D%3D"
+            }
+           }
+          ],
+          "onUnsubscribeEndpoints": [
+           {
+            "signalServiceEndpoint": {
+             "signal": "CLIENT_SIGNAL",
+             "actions": [
+              {
+               "openPopupAction": {
+                "popup": {
+                 "confirmDialogRenderer": {
+                  "confirmButton": {
+                   "buttonRenderer": {
+                    "text": {
+                     "runs": [
+                      {
+                       "text": "Unsubscribe"
+                      }
+                     ]
+                    },
+                    "serviceEndpoint": {
+                     "unsubscribeEndpoint": {
+                      "channelIds": [
+                       "UCAuUUnT6oDeKwE6v1NGQxug"
+                      ],
+                      "params": "CgIIAxILYXJqN29TdEdMa1UYAA%3D%3D"
+                     }
+                    }
+                   }
+                  },
+                  "primaryIsCancel": false
+                 }
+                },
+                "popupType": "DIALOG"
+               }
+              }
+             ]
+            }
+           }
+          ]
+         }
+        }
+       }
+      }
+     ]
+    }
+   }
+  }
+ },
+ "frameworkUpdates": {
+  "entityBatchUpdate": {
+   "mutations": [
+    {
+     "entityKey": "EhhVQ0F1VVVuVDZvRGVLd0U2djFOR1F4dWcgMygB",
+     "type": "ENTITY_MUTATION_TYPE_REPLACE",
+     "payload": {
+      "subscriptionStateEntity": {
+       "key": "EhhVQ0F1VVVuVDZvRGVLd0U2djFOR1F4dWcgMygB",
+       "subscribed": false
+      }
+     }
+    }
+   ]
+  }
+ }
+}

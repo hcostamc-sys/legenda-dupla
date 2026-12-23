@@ -1,6 +1,7 @@
 package ci;
 
 import io.github.hcostamcsys.legendadupla.voz.AnaliseAudio;
+import io.github.hcostamcsys.legendadupla.voz.Canal;
 import io.github.hcostamcsys.legendadupla.voz.LimpezaVoz;
 import io.github.hcostamcsys.legendadupla.voz.MixadorVoz;
 import io.github.hcostamcsys.legendadupla.voz.ModeloDfn3;
@@ -26,6 +27,7 @@ import java.util.ArrayDeque;
  *        → separa, mede o tempo, mixa com a margem; com PASTA_DFN3, limpa a voz como o app (ServicoVoz.separar)
  *   limpeza PASTA_DFN3 ENTRADA.wav SAIDA.wav [sem-eco|so-eco] → só a limpeza da voz (eco + ruído)
  *   youtube ID [baixar]                                  → lista os áudios do vídeo e (opcional) baixa o escolhido
+ *   canal ID [ID2 ...]                                   → P30: dados do canal de cada vídeo, sem conta (como o app)
  *   analise PASTA_DFN3 ARQ.wav [ARQ2.wav ...]           → P09: nota da qualidade do áudio de cada arquivo (como o app)
  * WAV: PCM 16 bits, 44,1 kHz, estéreo.
  */
@@ -40,10 +42,24 @@ public class ProvaVoz {
             analise(a[1], java.util.Arrays.copyOfRange(a, 2, a.length));
         } else if (a.length >= 2 && a[0].equals("youtube")) {
             youtube(a[1], a.length > 2 && a[2].equals("baixar"));
+        } else if (a.length >= 2 && a[0].equals("canal")) {
+            canal(java.util.Arrays.copyOfRange(a, 1, a.length));
         } else {
-            System.out.println("uso: modelo ARQ ENTRADA VOZ MIX MARGEM [DFN3 LIMPA] | limpeza DFN3 ENTRADA SAIDA [sem-eco|so-eco] | analise DFN3 ARQ... | youtube ID [baixar]");
+            System.out.println("uso: modelo ARQ ENTRADA VOZ MIX MARGEM [DFN3 LIMPA] | limpeza DFN3 ENTRADA SAIDA [sem-eco|so-eco] | analise DFN3 ARQ... | youtube ID [baixar] | canal ID...");
             System.exit(2);
         }
+    }
+
+    /** P30: pedidos reais ao YouTube, sem conta (inscrever sem conta não chega ao YouTube). */
+    static void canal(String[] ids) {
+        ObterAudio.iniciar("BR");
+        for (String id : ids) {
+            long t0 = System.nanoTime();
+            String json = Canal.buscar(id, false, null);
+            System.out.printf("canal (%.1f s): %s%n", (System.nanoTime() - t0) / 1e9, json);
+            if (!Canal.buscar(id, false, null).equals(json)) System.out.println("  FALHOU: a segunda leitura veio diferente");
+        }
+        System.out.println("inscrever sem conta: " + Canal.inscrever("UCAuUUnT6oDeKwE6v1NGQxug", true, null));
     }
 
     static void youtube(String id, boolean baixar) throws Exception {

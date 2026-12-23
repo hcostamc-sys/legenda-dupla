@@ -400,7 +400,7 @@ public final class Comentarios {
         return "erro";
     }
 
-    private static String detalheErro(Throwable e) {
+    static String detalheErro(Throwable e) {
         String detalhe = e.getClass().getSimpleName() + (e instanceof ReCaptchaException ? " (YouTube pediu verificação)" : "")
                 + (e.getMessage() == null ? "" : ": " + e.getMessage());
         return detalhe.length() > 300 ? detalhe.substring(0, 300) : detalhe;
@@ -468,7 +468,7 @@ public final class Comentarios {
     // ------------------------------------------------------------------ P25: ações com a conta
 
     /** Resultado de um pedido de ação: código HTTP, corpo e o JSON lido (null se não é JSON). */
-    private static final class Resultado {
+    static final class Resultado {
         int codigo;
         String corpo = "";
         JsonObject json;
@@ -477,9 +477,10 @@ public final class Comentarios {
     /**
      * Pedido POST ao youtubei/v1 com a conta (cliente web do NewPipe, os cabeçalhos do NewPipe por cima dos quais vão
      * os da conta). repetirSe5xx: falha passageira ou 5xx = mais 1 tentativa (lição 4); as ações que publicam só
-     * repetem quando a conexão nem abriu, para não publicar duas vezes.
+     * repetem quando a conexão nem abriu, para não publicar duas vezes. cookie null = o mesmo pedido sem a conta (P30:
+     * Canal usa este caminho).
      */
-    private static Resultado postar(String endpoint, JsonBuilder<JsonObject> corpo, String cookie, boolean repetirSe5xx)
+    static Resultado postar(String endpoint, JsonBuilder<JsonObject> corpo, String cookie, boolean repetirSe5xx)
             throws Exception {
         byte[] bytes = JsonWriter.string(corpo.done()).getBytes(StandardCharsets.UTF_8);
         for (int tentativa = 0; ; tentativa++) {
@@ -510,13 +511,13 @@ public final class Comentarios {
         }
     }
 
-    private static JsonBuilder<JsonObject> corpoBase() throws Exception {
+    static JsonBuilder<JsonObject> corpoBase() throws Exception {
         return YoutubeParsingHelper.prepareDesktopJsonBuilder(NewPipe.getPreferredLocalization(),
                 NewPipe.getPreferredContentCountry());
     }
 
     /** Estado de uma resposta do YouTube a uma ação: ok, recusado ou erro (com o detalhe). */
-    private static String[] avaliar(Resultado r) {
+    static String[] avaliar(Resultado r) {
         if (r.codigo == 401 || r.codigo == 403) {
             return new String[]{"recusado", "HTTP " + r.codigo + ": " + (r.json != null ? ComentariosConta.erroYoutube(r.json) : trecho(r.corpo, 200))};
         }
@@ -533,7 +534,7 @@ public final class Comentarios {
         return new String[]{"recusado", status};
     }
 
-    private static String estadoDaFalha(Throwable e) {
+    static String estadoDaFalha(Throwable e) {
         if (e instanceof ReCaptchaException) return "recusado";
         return semInternet(e) ? "semInternet" : "erro";
     }

@@ -16,3 +16,9 @@ SAIDA=$(mktemp -d)
 javac -encoding UTF-8 -d "$SAIDA" "$PASTA/ComentariosTexto.java" "$PASTA/ComentariosOrdem.java" "$PASTA/ComentariosConta.java" "$RAIZ/tests/voz_java/TesteComentarios.java"
 java -cp "$SAIDA" TesteComentarios "$RAIZ/tests/voz_java"
 rm -rf "$SAIDA"
+# P30: canal do vídeo e inscrição (usa o leitor de JSON e os exemplos do teste dos comentários)
+SAIDA=$(mktemp -d)
+javac -encoding UTF-8 -d "$SAIDA" "$PASTA/ComentariosTexto.java" "$PASTA/ComentariosOrdem.java" "$PASTA/ComentariosConta.java" "$PASTA/CanalTexto.java" \
+  "$RAIZ/tests/voz_java/TesteComentarios.java" "$RAIZ/tests/voz_java/TesteCanal.java"
+java -cp "$SAIDA" TesteCanal "$RAIZ/tests/voz_java"
+rm -rf "$SAIDA"

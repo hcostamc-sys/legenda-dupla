@@ -1,0 +1,146 @@
+{
+ "responseContext": {
+  "mainAppWebResponseContext": {
+   "loggedOut": true
+  }
+ },
+ "contents": {
+  "twoColumnWatchNextResults": {
+   "results": {
+    "results": {
+     "contents": [
+      {
+       "videoPrimaryInfoRenderer": {}
+      },
+      {
+       "videoSecondaryInfoRenderer": {
+        "owner": {
+         "videoOwnerRenderer": {
+          "thumbnail": {
+           "thumbnails": [
+            {
+             "url": "https://yt3.ggpht.com/Tyx1R_RCijQJcBOOJEDqubRkpH0CYKeb_8KfxY_KCrGVktmwkB9yXYgQmwXySThHppPycR75=s48-c-k-c0x00ffffff-no-rj",
+             "width": 48,
+             "height": 48
+            },
+            {
+             "url": "https://yt3.ggpht.com/Tyx1R_RCijQJcBOOJEDqubRkpH0CYKeb_8KfxY_KCrGVktmwkB9yXYgQmwXySThHppPycR75=s88-c-k-c0x00ffffff-no-rj",
+             "width": 88,
+             "height": 88
+            },
+            {
+             "url": "https://yt3.ggpht.com/Tyx1R_RCijQJcBOOJEDqubRkpH0CYKeb_8KfxY_KCrGVktmwkB9yXYgQmwXySThHppPycR75=s176-c-k-c0x00ffffff-no-rj",
+             "width": 176,
+             "height": 176
+            }
+           ]
+          },
+          "title": {
+           "runs": [
+            {
+             "text": "Anirudh Ravichander",
+             "navigationEndpoint": {
+              "browseEndpoint": {
+               "browseId": "UC1mupr-2YbkxQVmcO3ve6SA",
+               "canonicalBaseUrl": "/channel/UC1mupr-2YbkxQVmcO3ve6SA"
+              }
+             }
+            }
+           ]
+          },
+          "subscriptionButton": {
+           "type": "FREE"
+          },
+          "navigationEndpoint": {
+           "browseEndpoint": {
+            "browseId": "UC1mupr-2YbkxQVmcO3ve6SA",
+            "canonicalBaseUrl": "/channel/UCbRSywya_rl8YS15Lo9ttsA"
+           }
+          },
+          "subscriberCountText": {
+           "simpleText": "3.58M subscribers"
+          }
+         }
+        },
+        "subscribeButton": {
+         "subscribeButtonRenderer": {
+          "subscribed": false,
+          "enabled": true,
+          "type": "FREE",
+          "channelId": "UC1mupr-2YbkxQVmcO3ve6SA",
+          "showPreferences": false,
+          "subscribedEntityKey": "EhhVQzFtdXByLTJZYmt4UVZtY08zdmU2U0EgMygB",
+          "onSubscribeEndpoints": [
+           {
+            "subscribeEndpoint": {
+             "channelIds": [
+              "UC1mupr-2YbkxQVmcO3ve6SA"
+             ],
+             "params": "EgIIAxgAIgswdWpHQkxYN1UyWQ%3D%3D"
+            }
+           }
+          ],
+          "onUnsubscribeEndpoints": [
+           {
+            "signalServiceEndpoint": {
+             "signal": "CLIENT_SIGNAL",
+             "actions": [
+              {
+               "openPopupAction": {
+                "popup": {
+                 "confirmDialogRenderer": {
+                  "confirmButton": {
+                   "buttonRenderer": {
+                    "text": {
+                     "runs": [
+                      {
+                       "text": "Unsubscribe"
+                      }
+                     ]
+                    },
+                    "serviceEndpoint": {
+                     "unsubscribeEndpoint": {
+                      "channelIds": [
+                       "UC1mupr-2YbkxQVmcO3ve6SA"
+                      ],
+                      "params": "CgIIAxILMHVqR0JMWDdVMlkYAA%3D%3D"
+                     }
+                    }
+                   }
+                  },
+                  "primaryIsCancel": false
+                 }
+                },
+                "popupType": "DIALOG"
+               }
+              }
+             ]
+            }
+           }
+          ]
+         }
+        }
+       }
+      }
+     ]
+    }
+   }
+  }
+ },
+ "frameworkUpdates": {
+  "entityBatchUpdate": {
+   "mutations": [
+    {
+     "entityKey": "EhhVQzFtdXByLTJZYmt4UVZtY08zdmU2U0EgMygB",
+     "type": "ENTITY_MUTATION_TYPE_REPLACE",
+     "payload": {
+      "subscriptionStateEntity": {
+       "key": "EhhVQzFtdXByLTJZYmt4UVZtY08zdmU2U0EgMygB",
+       "subscribed": false
+      }
+     }
+    }
+   ]
+  }
+ }
+}

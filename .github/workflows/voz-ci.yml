@@ -37,6 +37,10 @@ jobs:
       - name: Compilar a prova
         run: gradle -p android/voz-ci installDist --no-daemon --stacktrace
 
+      - name: Canal do vídeo no YouTube, sem conta (P30) — só informativo
+        continue-on-error: true
+        run: android/voz-ci/build/install/voz-ci/bin/voz-ci canal arj7oStGLkU a-iReT6fwVI 0ujGBLX7U2Y aaaaaaaaaaa
+
       - name: Modelo no Hugging Face (versão e tamanho)
         run: |
           curl -sS https://huggingface.co/api/models/StemSplitio/htdemucs-ft-vocals-onnx?blobs=true \
