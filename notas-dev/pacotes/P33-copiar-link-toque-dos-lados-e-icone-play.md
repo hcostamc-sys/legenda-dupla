@@ -56,3 +56,10 @@ Feito como planejado (`ld-v68`).
 - Saiu o "tocar na fala anterior ou na próxima para ir até ela" do modo lista: agora o lado do toque decide.
 - Conferido: `node --test` (só falha o teste de desempenho de `legendas.test.mjs`, que já falhava neste Windows), os 38 casos do `tests/e2e_test.py` (caso 24 = este pacote) e prints em 360 px.
 - Só dá para conferir no celular: a cópia pelo Android e o ícone por cima do vídeo de verdade.
+
+## Ajuste pedido no teste (23/12/2026)
+"Reduza o tempo pela metade do ícone pause e ícone play ao tocar na região do vídeo (e também deve haver um pequena animação de movimento nesses ícones)"
+1. `js/app.js`: `ICONE_PLAY_MS` 2000 → 1000; `mostrarIconePlay` recomeça a animação a cada toque, mesmo com o ícone ainda na tela.
+2. `css/app.css` e `index.html`: o círculo entra com um pulinho; o ▶ desliza da esquerda e as duas barras do ❚❚ se juntam (pausa em dois `path`); na saída, cresce um pouco e some. Só movimento discreto, sem mexer na opacidade pela animação (o carregando e o aviso de rede escondem o ícone por ela). Com "remover animações" ligado no celular, sem movimento.
+3. README, `sw.js` (`ld-v69`) e caso 24 do e2e (tempo, movimento e centro).
+- [ ] Toque no vídeo → o ícone se mexe ao aparecer e some em 1 s, nos dois sentidos e em toques seguidos.
