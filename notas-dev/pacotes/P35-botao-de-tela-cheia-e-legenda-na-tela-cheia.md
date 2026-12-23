@@ -73,3 +73,22 @@ A posição com o recorte da câmera e a tela cheia de verdade do Android.
 
 ## Decisão do Heric (23/12/2026)
 Pediu o vídeo ocupando a tela toda em tela cheia; depois viu que o YouTube oficial também deixa faixa preta dos lados e retirou o pedido. A imagem fica inteira, como antes. A versão que preenche a tela cortando em cima e embaixo (`ld-v72`, commit 9c8e352) foi desfeita na `ld-v73`; se ele quiser no futuro, partir desse commit.
+
+## Ajuste pedido no teste (23/12/2026, comparado com o YouTube oficial)
+"Ao tocar na tela na regiao do vídeo (comparei com YT Oficial): 1. Vídeo em reprodução: os botões Pause e Tela cheia aparecem de forma suave e ficam por 2 segundos se não tocar novamente; Se tocar fora do botão Pause, os botões Pause e tela cheia somem de forma suave; se tocar no botão tela cheia, o vídeo é ampliado para tela cheia sem exibir nenhum botão (nada) na tela (reprodução sem pausa); se apertar no botão Pausa, o botão Pausa se transforma no botão Play e ele permanece junto com o botão tela cheia o tempo todo até apertar em play novamente (mesmo se nesse momento, com vídeo pausado, tocar no botão tela cheia, os botões Play e tela cheia permanecem na tela); Se o vídeo tá pausado, e eu tocar na região do vídeo fora do botão play e botão tela cheia, os botões play e tela cheia somem suavemente e o vídeo permanece pausado com vídeo limpo sem nada na tela."
+
+Troca o item 3 do P33 (o toque no vídeo pausava e o ícone aparecia por 1 s) e o "some em 3 s" do P02.
+
+1. `index.html`: o ícone `#icone-play` vira o botão de verdade `#btn-play-video` (último item de `#area-video`).
+2. `js/app.js`: um estado só para tudo que aparece por cima do vídeo (`CTRL` + classe `faixa-visivel` no `body`, em pé e em tela cheia): `mostrarControles`, `esconderControles`, `contarControles` (2 s, só tocando), `pedirPlay` (o ícone muda na hora), `controlesAoMudarEstado`. Saem `mostrarFaixa`, `alternarBotaoTelaCheia`, `mostrarIconePlay` e `esconderIconePlay`.
+3. Tocar no vídeo só mostra ou esconde; quem toca e pausa é o botão. Deslizar começando em cima do botão continua mudando de fala.
+4. Entrar ou sair da tela cheia: tocando, sem nada na tela, nem de relance; pausado, os botões ficam como estavam.
+5. `acomodarControles`: em tela cheia, a legenda por cima do vídeo não pode ficar debaixo do botão do meio.
+6. Textos: Ajuda e README. `sw.js`. Testes: casos 4, 24 e 26 do e2e.
+
+Suposições: em tela cheia, as barras (título, tempo e botões de baixo) aparecem e somem junto com os dois botões; a legenda por cima do vídeo não conta como botão e continua (tem a opção própria de desligar); depois do play, os botões somem em 2 s; pausar pelo botão amarelo de baixo não faz nada aparecer no vídeo em pé.
+
+- [ ] Tocando, toque no vídeo → pausa e tela cheia aparecem suaves, o vídeo não para, somem em 2 s ou num segundo toque.
+- [ ] Botão de tela cheia tocando → tela cheia sem nada na tela, sem pausar.
+- [ ] Pausa → vira play e fica com a tela cheia até tocar em play, também ao entrar e sair da tela cheia.
+- [ ] Pausado, toque fora dos botões → somem e o vídeo fica pausado e limpo; outro toque traz de volta.
