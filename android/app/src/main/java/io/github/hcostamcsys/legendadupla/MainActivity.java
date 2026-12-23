@@ -146,7 +146,7 @@ public class MainActivity extends Activity {
 
     private static final String ORIGEM_APP = "https://hcostamc-sys.github.io";
     private static final String PAGINA = ORIGEM_APP + "/legenda-dupla/";
-    private static final int VERSAO_APK = 38; // a página usa para saber o que o app sabe fazer
+    private static final int VERSAO_APK = 39; // a página usa para saber o que o app sabe fazer
     private static final int PEDIDO_NOTIFICACAO = 7;
     private static final String INICIO_YOUTUBE = "https://m.youtube.com/";
 
@@ -345,9 +345,8 @@ public class MainActivity extends Activity {
         // Voz mais clara: o estado vai para a página; trabalho que ficou pela metade continua.
         ServicoVoz.ouvinte = json -> runOnUiThread(() -> chamarPagina("ldVozEstado", json));
         vozExec.execute(() -> ServicoVoz.retomar(this));
-        // P28: comandos da notificação de mídia (tocar/pausar) e linhas do diagnóstico do segundo plano.
+        // P28 e P29: comandos da notificação de mídia, da tela de bloqueio e do fone (tocar, pausar, ir, pular).
         ServicoTocando.ouvinte = comando -> runOnUiThread(() -> chamarPagina("ldMidia", comando));
-        ServicoTocando.ouvinteDiag = linha -> runOnUiThread(() -> chamarPagina("ldDiagFundo", linha));
         ServicoTocando.aoEncerrar = () -> runOnUiThread(() -> { if (web != null) web.manterVisivel(false); });
         // A WebView (processo separado) segue com a prioridade do app também fora da tela.
         try {
@@ -1228,7 +1227,6 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
-        diagFundo("app voltou à tela (onResume)");
         ServicoModelos.appVisivel = true;
         ServicoVoz.appVisivel = true;
         appNaTela = true;
@@ -1247,7 +1245,6 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onPause() {
-        diagFundo("app saiu da tela (onPause)");
         ServicoModelos.appVisivel = false;
         ServicoVoz.appVisivel = false;
         appNaTela = false;
@@ -1257,7 +1254,6 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onStop() {
-        diagFundo("app parado pelo Android (onStop)");
         chamarPagina("ldAppFora", "true"); // P28: a WebView pode seguir "visível"; a página sabe por aqui
         super.onStop();
     }
@@ -1265,7 +1261,6 @@ public class MainActivity extends Activity {
     @Override
     protected void onStart() {
         super.onStart();
-        diagFundo("app de volta (onStart)");
         chamarPagina("ldAppFora", "false");
     }
 
@@ -1291,11 +1286,6 @@ public class MainActivity extends Activity {
             manter = m;
             if (real != View.VISIBLE) super.onWindowVisibilityChanged(manter ? View.VISIBLE : real);
         }
-    }
-
-    /** P28: linha do diagnóstico do segundo plano, guardada pela página (tirar quando o P29 não precisar). */
-    private void diagFundo(String texto) {
-        chamarPagina("ldDiagFundo", texto);
     }
 
     // ------------------------------------------------------------------ internet
@@ -1418,7 +1408,6 @@ public class MainActivity extends Activity {
         ServicoModelos.ouvinte = null;
         ServicoVoz.ouvinte = null;
         ServicoTocando.ouvinte = null;
-        ServicoTocando.ouvinteDiag = null;
         ServicoTocando.parar(this); // fechou o app: o som para e a notificação some
         rede.shutdownNow();
         vozExec.shutdownNow();
@@ -1561,14 +1550,21 @@ public class MainActivity extends Activity {
                 return;
             }
             if ("midia".equals(acao)) {
-                // P28: {"acao":"midia","estado":"tocando"|"pausado"|"fechado","titulo":"..."}
+                // P28: {"acao":"midia","estado":"tocando"|"pausado"|"fechado","titulo":"..."}; P29 (APK 39): mais
+                // "canal", "id" (para a capa), "pos" e "dur" em segundos e "vel" (0 = parado, carregando ou anúncio).
                 final String estado = o.optString("estado");
-                final String titulo = o.optString("titulo");
+                final ServicoTocando.Video v = new ServicoTocando.Video();
+                v.titulo = o.optString("titulo");
+                v.canal = o.optString("canal");
+                v.id = o.optString("id");
+                v.pos = o.optDouble("pos", -1);
+                v.dur = o.optDouble("dur", 0);
+                v.vel = o.optDouble("vel", 1);
                 runOnUiThread(() -> {
                     // P28 (APK 38): com um vídeo aberto, a WebView segue "visível" fora da tela; senão o navegador
                     // pausa o vídeo ao esconder o app (visto no diagnóstico do APK 37).
                     web.manterVisivel(!"fechado".equals(estado));
-                    ServicoTocando.estado(this, estado, titulo);
+                    ServicoTocando.estado(this, estado, v);
                 });
                 return;
             }

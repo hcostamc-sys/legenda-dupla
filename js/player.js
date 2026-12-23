@@ -2,7 +2,7 @@
 // Duas implementações com a mesma interface: PlayerYouTube (real) e PlayerFalso (?mock=1).
 //
 // carregar(videoId, inicioSeg) -> Promise (resolvida no "pronto")
-// tocar() pausar() irPara(seg, buscar = true) tempo() duracao() estado() titulo()
+// tocar() pausar() irPara(seg, buscar = true) tempo() duracao() estado() titulo() canal()
 // velocidades() velocidade() definirVelocidade(v) destruir()
 // eventos (on): pronto, estado, velocidade, erro, autoplayBloqueado, modulos
 //
@@ -351,6 +351,11 @@ export class PlayerYouTube extends Emissor {
     try { return (this.yt?.getVideoData?.().title || '').trim(); } catch { return ''; }
   }
 
+  /** Nome do canal (P29: notificação de mídia do app); '' enquanto o player não informa. */
+  canal() {
+    try { return String(this.yt?.getVideoData?.().author || '').trim(); } catch { return ''; }
+  }
+
   /** Transmissão ao vivo agora? (getVideoData().isLive do player; não documentado, só confia em true) */
   aoVivo() {
     try { return this.yt?.getVideoData?.().isLive === true; } catch { return false; }
@@ -551,6 +556,7 @@ export class PlayerFalso extends Emissor {
   duracao() { return this._dur; }
   estado() { return this._estado; }
   titulo() { return 'Vídeo de teste'; }
+  canal() { return 'Canal de teste'; }
 
   /** ?mockAoVivo=1: transmissão ao vivo (o player só informa depois de carregar). */
   aoVivo() { return !!this.opcoes.aoVivo && this._estado !== -1; }

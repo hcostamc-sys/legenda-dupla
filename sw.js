@@ -13,6 +13,7 @@ const ARQUIVOS = [
   './js/busca.js',
   './js/player.js',
   './js/gestos.js',
+  './js/midia.js',
   './js/armazenamento.js',
   './js/idiomas.js',
   './js/i18n.js',

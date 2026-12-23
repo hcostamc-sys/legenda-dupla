@@ -45,4 +45,6 @@
     <string name="canal_tocando">Lecture</string>
     <string name="tocando_tocar">Lire</string>
     <string name="tocando_pausar">Pause</string>
+    <string name="tocando_voltar">Reculer de 10 secondes</string>
+    <string name="tocando_avancar">Avancer de 10 secondes</string>
 </resources>

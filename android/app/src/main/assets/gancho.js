@@ -18,8 +18,7 @@
 //    para o áudio tratado tocar junto. A API do iframe só informa o tempo de vez em quando.
 // 9) Segundo plano (v7, P28): o player do YouTube pausa sozinho quando a página fica escondida (app fora da tela
 //    ou tela apagada). Aqui o quadro do player sempre se vê "visível" e o aviso visibilitychange não chega ao
-//    código do YouTube. A página e o app decidem se o vídeo segue tocando. O estado real vai à página
-//    ({ldFundo: true, evento}) para o diagnóstico.
+//    código do YouTube. A página e o app decidem se o vídeo segue tocando.
 (function () {
   if (window.__ldGancho) return;
   window.__ldGancho = true;
@@ -45,38 +44,16 @@
 
   // ---------------------------------------------------------------- segundo plano (v7, P28)
 
-  // Leitura verdadeira (do protótipo), para o diagnóstico; o código do YouTube só vê "visível".
-  var visReal = null;
-  try { visReal = Object.getOwnPropertyDescriptor(Document.prototype, 'visibilityState'); } catch (e) { /* nada */ }
-  function estadoReal() {
-    try { return visReal && visReal.get ? String(visReal.get.call(document)) : '?'; } catch (e) { return '?'; }
-  }
-  function avisarFundo(evento) {
-    enviar({ ldFundo: true, evento: evento, real: estadoReal() });
-  }
   if (noPlayer) {
     try {
       Object.defineProperty(document, 'hidden', { configurable: true, get: function () { return false; } });
       Object.defineProperty(document, 'visibilityState', { configurable: true, get: function () { return 'visible'; } });
       Object.defineProperty(document, 'webkitHidden', { configurable: true, get: function () { return false; } });
       Object.defineProperty(document, 'webkitVisibilityState', { configurable: true, get: function () { return 'visible'; } });
-    } catch (e) {
-      avisarFundo('não deu para fixar visível: ' + String((e && e.message) || e));
-    }
+    } catch (e) { /* o app também segura a página "visível" (WebViewTocando) */ }
     // Na captura do window, antes de qualquer ouvinte do YouTube (este código roda antes do dele).
     ['visibilitychange', 'webkitvisibilitychange'].forEach(function (nome) {
-      window.addEventListener(nome, function (ev) {
-        ev.stopImmediatePropagation();
-        if (nome === 'visibilitychange') avisarFundo('quadro do player ' + (estadoReal() === 'hidden' ? 'escondido' : 'visível'));
-      }, true);
-    });
-    ['pause', 'play'].forEach(function (nome) {
-      document.addEventListener(nome, function (ev) {
-        var v = ev.target;
-        if (estadoReal() !== 'hidden' || !v || v.tagName !== 'VIDEO') return;
-        avisarFundo('vídeo ' + (nome === 'pause' ? 'pausou' : 'voltou a tocar') + ' com a página escondida em '
-          + (Number(v.currentTime) || 0).toFixed(1) + ' s');
-      }, true);
+      window.addEventListener(nome, function (ev) { ev.stopImmediatePropagation(); }, true);
     });
   }
 

@@ -45,4 +45,6 @@
     <string name="canal_tocando">Reproducción</string>
     <string name="tocando_tocar">Reproducir</string>
     <string name="tocando_pausar">Pausar</string>
+    <string name="tocando_voltar">Retroceder 10 segundos</string>
+    <string name="tocando_avancar">Avanzar 10 segundos</string>
 </resources>

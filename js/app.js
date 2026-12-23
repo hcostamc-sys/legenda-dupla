@@ -23,6 +23,7 @@ import { lerTimedText, infoUrl, faixaSugerida } from './timedtext.js';
 import { urlBusca, misturarFiltros, OPCOES_FILTROS } from './busca.js';
 import { ligarGestos, TOQUE_MAX_MS } from './gestos.js';
 import { criarVoz } from './voz.js';
+import { mudouMidia, lerComandoMidia, destinoMidia } from './midia.js';
 import {
   abreviarNumero, textoEstadoComentarios, dataCurta, inicialAutor, corAutor,
   buscarSimples, trechoComDestaque, lotesBusca, juntarAchados, ordenarAchados,
@@ -115,9 +116,10 @@ const S = {
   saltoEm: 0,
   assistido: { pendente: 0, ultimo: 0 }, // P08: ms tocando ainda não gravados; último quadro que contou
   // P28: laço de 1 s com a página escondida (app fora da tela ou tela apagada) e o vídeo seguindo; `midia` = último
-  // estado mandado à notificação.
+  // aviso mandado à notificação (com `em`, o instante dele; null = nenhum). P29: `pausaSistema` = o Android pausou o
+  // áudio tratado (ligação, outro app tocando); se ele devolver o som, o vídeo volta a tocar.
   lacoFundo: 0,
-  fundo: { midia: '', appFora: false, escondida: false },
+  fundo: { midia: null, appFora: false, escondida: false, pausaSistema: false },
   loop: { ligado: false, alvo: null }, // loop da fala atual
   // Dedo segurando a legenda: { alvo: índice da fala } repete até soltar (pedido do Heric, 29/11/2026).
   // null = não está segurando. Não mexe em S.loop.
@@ -170,6 +172,8 @@ const voz = criarVoz({
   toast: (msg, ms) => toast(msg, ms),
   dialogo: (op) => dialogo(op),
   naTelaDoVideo: () => !$('#tela-assistir').hidden,
+  aoPausarSistema: () => pausaDoSistema(), // P29: ligação ou outro app tocando
+  aoVoltarSistema: () => voltaDoSistema(),
   // Testes (?mock=1&mockVozArquivo=...): um arquivo de áudio qualquer no lugar do entregue pelo app.
   urlArquivo: (id, arquivo) => (MOCK && PARAMS_VOZ.get('mockVozArquivo')) || new URL(`./__ld_voz/${id}/${arquivo}`, location.href).href,
   diag: (texto) => diag(texto),
@@ -2437,7 +2441,7 @@ function aoMudarEstado(st) {
     aplicarVelocidadeSalva(); // o player pode ter ignorado o pedido feito antes de tocar
     lerTitulo();
   }
-  if (st === 1) avisarMidiaTocando();
+  if (st === 1) { S.fundo.pausaSistema = false; avisarMidiaTocando(); }
   else if (st === 2 || st === 0) avisarMidia('pausado');
   atualizarBotaoPlay();
   if (S.tocandoLogico !== antes) renderLegenda(false); // modo "só quando pausar"
@@ -2855,7 +2859,10 @@ function soltarTelaLigada() {
 // O vídeo segue tocando com o app fora da tela ou a tela apagada: o gancho (v7) faz o player se ver sempre
 // visível; o app segura o processo com um serviço de mídia (ServicoTocando) e mostra a notificação com
 // tocar/pausar. A página avisa o estado do vídeo (acao 'midia') e recebe os comandos em window.ldMidia.
+// P29 (app 39+): o aviso leva também a posição, a duração, a velocidade, o canal e o id (capa), para a barra e os
+// botões −10 s / +10 s da notificação, da tela de bloqueio e do fone.
 const APK_FUNDO = 37;
+const APK_MIDIA_COMPLETA = 39;
 
 function podeFundo() {
   return ANDROID && APK >= APK_FUNDO && !!window.LDNativo;
@@ -2897,11 +2904,35 @@ window.ldAppFora = (fora) => {
 /** Estado do vídeo para a notificação do app: 'tocando', 'pausado' ou 'fechado' (só manda o que mudou). */
 function avisarMidia(estado) {
   if (!podeFundo()) return;
-  const titulo = estado === 'fechado' ? '' : tituloAtual();
-  const chave = `${estado}|${titulo}`;
-  if (S.fundo.midia === chave || (estado === 'fechado' && !S.fundo.midia)) return;
-  S.fundo.midia = estado === 'fechado' ? '' : chave;
-  mandarAoApp({ acao: 'midia', estado, titulo });
+  if (estado === 'fechado') {
+    S.fundo.pausaSistema = false;
+    if (S.fundo.midia) mandarAoApp({ acao: 'midia', estado, titulo: '' });
+    S.fundo.midia = null;
+    return;
+  }
+  const completa = APK >= APK_MIDIA_COMPLETA;
+  const agora = performance.now();
+  const novo = { estado, titulo: tituloAtual(), ...(completa ? posicaoMidia() : {}) };
+  if (!mudouMidia(S.fundo.midia, novo, agora, completa)) return;
+  S.fundo.midia = { ...novo, em: agora };
+  mandarAoApp({ acao: 'midia', ...novo });
+}
+
+/** P29: o que a barra da notificação precisa. Parada (vel 0) com o vídeo carregando ou num anúncio. */
+function posicaoMidia() {
+  const p = S.player;
+  const id = S.registro?.id || '';
+  const ultimo = S.fundo.midia?.id === id ? S.fundo.midia : null;
+  const anuncio = S.anuncio.ativo; // o tempo do player no anúncio não é o do vídeo
+  const pos = anuncio ? (ultimo?.pos ?? S.inicio) : p?.tempo();
+  const dur = p?.duracao() || S.durProvisoria || 0;
+  return {
+    canal: p?.canal?.() || ultimo?.canal || '',
+    id,
+    pos: Math.max(0, Math.round((Number(pos) || 0) * 10) / 10),
+    dur: Math.round(dur * 10) / 10,
+    vel: !anuncio && p?.estado() === 1 ? S.velConfirmada || 1 : 0,
+  };
 }
 
 /** Tocando de verdade: fora da espera mudo da legenda e da janela de idioma (aí ainda não há notificação). */
@@ -2909,16 +2940,62 @@ function avisarMidiaTocando() {
   if (S.player?.estado() === 1 && !S.yt.preparando && !S.yt.fase) avisarMidia('tocando');
 }
 
-/** Tocar/pausar da notificação (e, na parte B, do fone e da tela de bloqueio). */
-window.ldMidia = (comando) => {
+/** P29: nos laços, para a barra da notificação acompanhar os pulos e as paradas para carregar. */
+function acompanharMidia(st) {
+  if (st === 1) { avisarMidiaTocando(); return; }
+  const m = S.fundo.midia;
+  if (!m || APK < APK_MIDIA_COMPLETA) return;
+  if (st === 3 && m.estado === 'tocando') avisarMidia('tocando');
+  else if ((st === 2 || st === 0) && m.estado === 'pausado') avisarMidia('pausado');
+}
+
+/** Comandos da notificação, da tela de bloqueio e do fone: "tocar", "pausar", "ir:SEG" e "pular:±10" (P29). */
+window.ldMidia = (texto) => {
   const p = S.player;
   if (!p) { avisarMidia('fechado'); return; }
-  if (comando === 'tocar') {
+  const c = lerComandoMidia(texto);
+  if (!c) return;
+  if (c.acao === 'tocar') {
     if (!S.primeiroPlay) tocarPrimeiraVez(); else p.tocar();
-  } else if (comando === 'pausar') {
+  } else if (c.acao === 'pausar') {
+    S.fundo.pausaSistema = false; // pausou de propósito: o fim da ligação não volta a tocar
     p.pausar();
+  } else if (!S.anuncio.ativo) {
+    irParaTempo(destinoMidia(c, p.tempo(), p.duracao() || S.durProvisoria || 0));
   }
 };
+
+/** P29: vai para um ponto do vídeo (s), como soltar a barra do tempo; continua tocando ou pausado como estava. */
+function irParaTempo(seg) {
+  const p = S.player;
+  if (!p) return;
+  p.irPara(seg, true);
+  S.saltoEm = performance.now();
+  S.memoriaNav = null;
+  S.alvoNav = null;
+  if (!paginaEscondida()) { renderLegenda(true); atualizarProgresso(); }
+  acompanharMidia(p.estado());
+  setTimeout(() => { if (S.player === p) avisarHistorico('progresso', true); }, 1500);
+}
+
+/**
+ * P29: o Android tirou o som do áudio tratado (ligação, outro app tocando). O vídeo, que está sem som, seguiria
+ * sozinho e o laço mandaria tocar de novo por cima da ligação: pausa junto. Sem o áudio tratado, quem pausa e volta
+ * é o próprio navegador do app (foco de áudio da WebView), direto no vídeo.
+ */
+function pausaDoSistema() {
+  const p = S.player;
+  if (!p || (p.estado() !== 1 && p.estado() !== 3)) return;
+  p.pausar();
+  S.fundo.pausaSistema = true;
+}
+
+/** P29: a ligação acabou e o Android devolveu o som: volta a tocar, se foi ele que pausou. */
+function voltaDoSistema() {
+  if (!S.fundo.pausaSistema) return;
+  S.fundo.pausaSistema = false;
+  S.player?.tocar();
+}
 
 // ============================================================ laço, relógio e exibição
 
@@ -2964,8 +3041,9 @@ function tique(fundo = false) {
     atualizarProgresso();
     conferirAoVivo();
     conferirRede(st, t);
-    avisarMidiaTocando(); // P28: a espera da legenda acabou com o vídeo já tocando (sem mudar de estado)
+    acompanharMidia(st); // P28: a espera da legenda acabou com o vídeo já tocando (sem mudar de estado); P29: pulos
   }
+  if (fundo) acompanharMidia(st);
   if (st === 1 && agora - S.ultimoSalvamento >= 5000) {
     S.ultimoSalvamento = agora;
     salvarPosicao();

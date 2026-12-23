@@ -2392,6 +2392,124 @@ def t_voz(browser, base, en, pt):
     ctx.close()
 
 
+@caso('22. P29: notificação de mídia (posição, comandos, fora da tela, app antigo) e pausa do Android com o áudio tratado')
+def t_midia(browser, base, en, pt):
+    os.makedirs(CAPTURAS, exist_ok=True)
+    criar_wav_teste(os.path.join(CAPTURAS, 'voz-teste.wav'))
+    ctx = browser.new_context(locale='pt-BR', viewport={'width': 412, 'height': 915})
+    ctx.add_init_script("window.__msgs = []; window.LDNativo = { postMessage: (m) => window.__msgs.push(JSON.parse(m)) };")
+    page = ctx.new_page()
+    erros = []
+    page.on('pageerror', lambda e: erros.append(str(e)))
+    page.goto(base + '?mock=1')
+    page.fill('#campo-link', f'https://youtu.be/{ID}')
+    page.set_input_files('#arq-estudo', [en, pt])
+    page.click('#btn-abrir')
+    expect(page.locator('#tela-assistir')).to_be_visible()
+    midia = lambda: [m for m in page.evaluate('window.__msgs') if m.get('acao') == 'midia']
+    tempo = lambda: page.evaluate('window.__ld.S.player.tempo()')
+    mandar = lambda c: page.evaluate('(c) => window.ldMidia(c)', c)
+
+    def abrir(apk, extra=''):
+        page.goto(base + f'?mock=1&app=android&apk={apk}{extra}')
+        page.evaluate(f"window.ldAbrirDoYoutube('https://m.youtube.com/watch?v={ID}')")
+        expect(page.locator('#tela-assistir')).to_be_visible()
+        esperar(lambda: estado(page) == 1, msg='vídeo tocando')
+        esperar(lambda: midia(), msg='avisou o app')
+
+    abrir(39)
+    m = midia()[-1]
+    assert m['estado'] == 'tocando' and m['id'] == ID and m['canal'] == 'Canal de teste' and m['titulo'], m
+    assert m['dur'] == 600 and m['vel'] == 1 and m['pos'] >= 0, m
+    # Tocando normalmente: nenhum aviso novo (o Android anda a barra sozinho)
+    n = len(midia())
+    time.sleep(3)
+    assert len(midia()) == n, midia()[n:]
+    # Arrastar a barra da notificação, −10 s e +10 s
+    mandar('ir:200')
+    esperar(lambda: len(midia()) > n and abs(midia()[-1]['pos'] - 200) < 1, msg='foi para 200 s e avisou')
+    assert abs(tempo() - 200) < 1 and estado(page) == 1
+    mandar('pular:10')
+    esperar(lambda: abs(midia()[-1]['pos'] - 210) < 1.5, msg='+10 s')
+    mandar('pular:-10')
+    esperar(lambda: abs(midia()[-1]['pos'] - 200) < 2.5 and tempo() < 204, msg='-10 s')
+    # Pausar, pular pausado (continua pausado) e tocar
+    mandar('pausar')
+    esperar(lambda: midia()[-1]['estado'] == 'pausado', msg='pausou')
+    mandar('ir:50')
+    esperar(lambda: midia()[-1]['estado'] == 'pausado' and midia()[-1]['pos'] == 50, msg='pulo pausado')
+    assert estado(page) == 2
+    mandar('tocar')
+    esperar(lambda: midia()[-1]['estado'] == 'tocando', msg='voltou a tocar')
+    # Pulo feito no app e velocidade também chegam à notificação
+    page.evaluate('window.__ld.S.player.irPara(300)')
+    esperar(lambda: abs(midia()[-1]['pos'] - 300) < 2, msg='pulo do app')
+    page.evaluate('window.__ld.S.player.definirVelocidade(1.5)')
+    esperar(lambda: midia()[-1]['vel'] == 1.5, msg='velocidade')
+    # Anúncio: a barra para e os pulos não fazem nada
+    page.evaluate('window.__ld.S.anuncio.ativo = true')
+    esperar(lambda: midia()[-1]['vel'] == 0, msg='barra parada no anúncio')
+    antes = tempo()
+    mandar('pular:10')
+    assert abs(tempo() - antes) < 2
+    page.evaluate('window.__ld.S.anuncio.ativo = false')
+    esperar(lambda: midia()[-1]['vel'] == 1.5, msg='fim do anúncio')
+    # Fora da tela (laço de 1 s): os comandos seguem valendo
+    page.evaluate('window.ldAppFora("true")')
+    mandar('ir:100')
+    esperar(lambda: abs(midia()[-1]['pos'] - 100) < 1, msg='pulo fora da tela')
+    page.evaluate('window.__ld.S.player.irPara(400)')
+    esperar(lambda: abs(midia()[-1]['pos'] - 400) < 4, msg='laço de 1 s avisa o pulo')
+    page.evaluate('window.ldAppFora("false")')
+    # Comando sem sentido: nada
+    antes = len(midia())
+    mandar('ir:abc')
+    mandar('fechar')
+    assert len(midia()) == antes
+    page.evaluate('window.ldVoltar && window.ldVoltar()')
+    esperar(lambda: midia()[-1]['estado'] == 'fechado', msg='fechou o vídeo')
+
+    # App 38 (sem a posição): só estado e título, como antes
+    abrir(38)
+    assert set(midia()[-1]) == {'acao', 'estado', 'titulo'}, midia()[-1]
+    n = len(midia())
+    page.evaluate('window.__ld.S.player.irPara(300)')
+    time.sleep(1)
+    assert len(midia()) == n, midia()[n:]
+
+    # Áudio tratado: o Android pausa o áudio (ligação) → o vídeo pausa e não insiste; devolve → volta a tocar
+    abrir(39, '&mockVozArquivo=/tests/capturas/voz-teste.wav')
+    page.evaluate('(e) => window.ldVozEstado(JSON.stringify(e))', {
+        'modelo': {'estado': 'pronto'}, 'fila': [], 'usado': 1, 'livre': 5_000_000_000, 'segPorSeg': 0,
+        'videos': {ID: {'estado': 'pronto', 'titulo': 'Teste', 'progresso': 1, 'margem': 12, 'limpeza': 100, 'limpa': True,
+                        'arquivo': 'mix-12-100.m4a', 'bytes': 30_000_000}}})
+    mandar('ir:5')
+    tocando = lambda: page.evaluate("() => { const a = document.querySelector('#audio-voz'); return !!a && !a.paused; }")
+    esperar(tocando, msg='áudio tratado tocando')
+    time.sleep(1.2)
+    assert tocando() and estado(page) == 1
+    for fora in ('false', 'true'):
+        page.evaluate(f'window.ldAppFora("{fora}")')
+        page.evaluate("document.querySelector('#audio-voz').pause()")  # como a WebView faz numa ligação
+        esperar(lambda: estado(page) == 2, msg='o vídeo pausou junto')
+        time.sleep(2.5)
+        assert not tocando() and estado(page) == 2 and midia()[-1]['estado'] == 'pausado'
+        page.evaluate("document.querySelector('#audio-voz').play()")  # a ligação acabou
+        esperar(lambda: estado(page) == 1, msg='o vídeo voltou')
+        esperar(tocando, msg='o áudio voltou')
+        time.sleep(1.5)
+        assert tocando() and estado(page) == 1 and midia()[-1]['estado'] == 'tocando'
+    # Pausado de propósito durante a ligação: a volta do som não toca o vídeo
+    page.evaluate("document.querySelector('#audio-voz').pause()")
+    esperar(lambda: estado(page) == 2, msg='pausou')
+    mandar('pausar')
+    page.evaluate("document.querySelector('#audio-voz').play()")
+    time.sleep(1.5)
+    assert estado(page) == 2 and not tocando()
+    assert not erros, erros
+    ctx.close()
+
+
 def main():
     srv, porta = subir_servidor()
     base = f'http://localhost:{porta}/'
@@ -2445,6 +2563,7 @@ def main():
         t_ajustes_22_11_4(browser, base)
         t_voz(browser, base, en, pt)
         t_p10_janela_audio(browser, base)
+        t_midia(browser, base, en, pt)
         browser.close()
     srv.shutdown()
     shutil.rmtree(pasta, ignore_errors=True)

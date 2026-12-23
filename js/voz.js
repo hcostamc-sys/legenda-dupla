@@ -34,6 +34,8 @@ export const PULO = 0.25;
 export const CORRECAO_MAX = 0.05;
 /** Relógio do gancho mais velho que isso (ms) não vale: usa o tempo do player. */
 export const RELOGIO_VALIDADE = 700;
+/** P29: pausa do Android sem o vídeo parar junto (ms): passado isso, o áudio tenta tocar de novo. */
+const SISTEMA_MAX_MS = 3000;
 
 /** Agora, no mesmo relógio do gancho (performance.timeOrigin + performance.now(), em ms). */
 export function agoraMs() {
@@ -278,6 +280,7 @@ export function decidirAprimorar({ nota = null, vozAuto = false, mexeu = false, 
  *   ajustes(): objeto dos ajustes (vozMargem, vozAuto); salvar(): grava os ajustes;
  *   player(), registro(), salvarRegistro(reg), anuncio(), carregando(): o vídeo está na espera da legenda;
  *   velocidade(): velocidade confirmada do vídeo; mandar(msg): para o app; toast(msg, ms); dialogo(op);
+ *   aoPausarSistema(), aoVoltarSistema(): o Android pausou o áudio tratado (ligação, outro app) ou o devolveu (P29);
  *   naTelaDoVideo(); urlArquivo(id, arquivo): endereço do áudio tratado; diag(texto);
  *   podeAnalisar(): o app sabe dar a nota da qualidade do áudio (APK 27+, P09)
  * }
@@ -299,6 +302,8 @@ export function criarVoz(ctx) {
     falhouEm: '', // arquivo que já falhou (para não repetir o aviso)
     analisePedida: new Set(), // P09: vídeos cuja nota já foi pedida ao app nesta sessão
     janela: { aberta: false, mexeu: false }, // P10: cartão "Tratamento do áudio" da janela de idiomas
+    noAr: false, // P29: o áudio tratado está tocando a pedido da página (parou sem ela pedir = foi o Android)
+    sistema: null, // P29: { em, parou } desde que o Android pausou o áudio (ligação, outro app); null = nada
   };
 
   function elementoAudio() {
@@ -316,9 +321,46 @@ export function criarVoz(ctx) {
       V.falhouEm = V.src;
       falhar(primeira ? 'Não consegui tocar o áudio tratado. O vídeo continua com o som original.' : '');
     });
+    // P29: a WebView cuida do foco de áudio do Android: numa ligação ou com outro app tocando ela pausa o áudio (e, no
+    // fim da ligação, toca de novo) por conta própria. Só o evento conta isso à página.
+    a.addEventListener('pause', () => conferirSistema(a));
+    a.addEventListener('play', () => conferirSistema(a));
     document.body.appendChild(a);
     V.audio = a;
     return a;
+  }
+
+  /**
+   * P29: o áudio parou ou voltou sem a página pedir? Então foi o Android. Devolve true enquanto a pausa dele vale: até o
+   * vídeo parar e tocar de novo (o som voltou ou a pessoa tocou), o laço não manda o áudio tocar.
+   */
+  function conferirSistema(a, deveTocar = null) {
+    if (!V.src || a.ended || a.error) { V.sistema = null; return false; }
+    if (V.noAr && a.paused) {
+      V.noAr = false;
+      V.sistema = { em: performance.now(), parou: false };
+      ctx.aoPausarSistema?.();
+    } else if (!V.noAr && !a.paused) {
+      V.noAr = true;
+      V.sistema = null;
+      ctx.aoVoltarSistema?.();
+    }
+    if (V.sistema && deveTocar !== null) {
+      if (!deveTocar) V.sistema.parou = true;
+      else if (V.sistema.parou || performance.now() - V.sistema.em > SISTEMA_MAX_MS) V.sistema = null;
+    }
+    return !!V.sistema;
+  }
+
+  function pausarAudio(a) {
+    V.noAr = false;
+    a.pause();
+  }
+
+  function tocarAudio(a) {
+    const r = a.play();
+    V.noAr = !a.paused; // recusado (sem permissão, arquivo com erro): continua pausado
+    return r;
   }
 
   function falhar(msg) {
@@ -349,10 +391,11 @@ export function criarVoz(ctx) {
   function soltarAudio() {
     const a = V.audio;
     if (a && V.src) {
-      try { a.pause(); } catch { /* nada */ }
+      try { pausarAudio(a); } catch { /* nada */ }
       a.removeAttribute('src');
       try { a.load(); } catch { /* nada */ }
     }
+    V.sistema = null;
     V.src = '';
   }
 
@@ -388,6 +431,8 @@ export function criarVoz(ctx) {
     const url = ctx.urlArquivo(reg.id, v.arquivo);
     if (V.src !== url) {
       V.src = url;
+      V.noAr = false;
+      V.sistema = null;
       a.src = url;
       V.ultimoAudio = { t: -1, em: performance.now() };
     }
@@ -416,10 +461,11 @@ export function criarVoz(ctx) {
     }
     if (a.readyState < 1) return; // ainda sem os dados do arquivo
     const deveTocar = tocando && !anuncio && !espera;
+    if (conferirSistema(a, deveTocar)) return; // P29: o Android pausou (ligação, outro app): não insiste
     const d = decidirSincronia({
       tAudio: a.currentTime, tVideo, taxa, deveTocar, audioPausado: a.paused, audioBuscando: a.seeking,
     });
-    if (d.pausar) a.pause();
+    if (d.pausar) pausarAudio(a);
     if (d.irPara !== null) {
       try { a.currentTime = d.irPara; } catch { /* nada */ }
       V.ultimoAudio = { t: -1, em: performance.now() };
@@ -427,7 +473,7 @@ export function criarVoz(ctx) {
     if (Math.abs(a.playbackRate - d.taxa) > 1e-4) {
       try { a.playbackRate = d.taxa; } catch { /* nada */ }
     }
-    if (d.tocar) a.play().catch(() => { /* o próximo quadro tenta de novo */ });
+    if (d.tocar) tocarAudio(a).catch(() => { /* o próximo quadro tenta de novo */ });
     // Áudio travado (deveria andar e não anda há 2,5 s): volta ao som original por 15 s.
     if (deveTocar && !a.paused && !a.seeking) {
       if (Math.abs(a.currentTime - V.ultimoAudio.t) > 0.001) {

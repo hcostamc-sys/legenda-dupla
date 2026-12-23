@@ -46,4 +46,6 @@
     <string name="canal_tocando">Playback</string>
     <string name="tocando_tocar">Play</string>
     <string name="tocando_pausar">Pause</string>
+    <string name="tocando_voltar">Back 10 seconds</string>
+    <string name="tocando_avancar">Forward 10 seconds</string>
 </resources>
