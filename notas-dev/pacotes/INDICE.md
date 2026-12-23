@@ -31,7 +31,7 @@
 | P26 | Comentários — parte G, tela: curtir, não curtir e responder ali mesmo | 2, 3 (2º log 09/12) | 4 | Opus alto | P25, P24 | concluído |
 | P28 | Tocar em segundo plano — parte A: som fora do app e com a tela apagada (APK + página) | 6 (log 21/12) | 4 | Opus extra alto | nada | concluído |
 | P32 | Busca com IA nos comentários sem resultados sem relação | relato do teste do P26 (21/12) | 3 | Opus extra alto | nada | concluído |
-| P29 | Tocar em segundo plano — parte B: tela de bloqueio, fone e notificação completa (APK) | 6 (log 21/12) | 4 | Opus alto | P28 | pendente |
+| P29 | Tocar em segundo plano — parte B: tela de bloqueio, fone e notificação completa (APK) | 6 (log 21/12) | 4 | Opus alto | P28 | testar |
 | P30 | Canal, Inscrever-se, compartilhar e copiar — parte A, app (APK) | 3, 5 (log 21/12) | 4 | Opus alto | P25 | pendente |
 | P31 | Canal, Inscrever-se, compartilhar e copiar — parte B, linha no topo da caixa de legenda | 3, 5 (log 21/12) | 4 | Opus médio | P30, P26 | pendente |
 ## Lista normalizada (log de 28/11/2026)
@@ -87,3 +87,6 @@ Ordem: o P27 entra antes do P23 (rápido e corrige falha do P20). Versões do AP
 
 ## Relato de 21/12/2026 (teste do P26)
 - "Tudo funcionando no teste de comentários (só os resultados da IA que tá entregando comentários nada a ver, sem relação com o que coloquei na busca)" → P26 concluído; a busca com IA é falha do P23 → P32 (entra depois do P28). Lição 5 ampliada para resposta de IA.
+
+## Pedido de 22/12/2026 (à noite)
+- "Não espere minhas próximas msgs para prosseguir com todas as pendências, coloque todas em início de nova sessão automática até vc fazer todas pendências." → P29, P30 e P31 feitos em sequência, um por sessão, sem esperar o teste do celular entre eles; os três ficam em "testar" juntos.

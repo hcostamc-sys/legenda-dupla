@@ -1,5 +1,5 @@
 # P29 — Tocar em segundo plano — parte B: controles na tela de bloqueio, no fone e na notificação (APK)
-Status: pendente
+Status: testar
 Modelo: Opus alto
 Depende de: P28
 
@@ -49,3 +49,12 @@ Completar o segundo plano como no YouTube Premium: notificação de mídia compl
 
 ## Ao terminar
 Regra 9 do CLAUDE.md (mexe em android/: APK novo). Diagnóstico do P28: a caixa da página já saiu (21/12); no Android ficaram `diagFundo`/`ouvinteDiag` (`MainActivity`, `ServicoTocando`) e o `{ldFundo}` do `gancho.js`, que a página ignora. Tirar no fim do P29 (ou reaproveitar com uma caixa nova, se precisar de diagnóstico).
+
+## Como foi feito (22/12/2026, APK 39)
+- Foco de áudio: conferido no código do Chromium que a WebView já pede o foco e trata ligação (pausa e volta) e outro app tocando (pausa de vez). O serviço não pede o foco (tiraria o da WebView e pausaria o vídeo). Por isso o passo 5 só acrescentou o "fone tirado" (`ACTION_AUDIO_BECOMING_NOISY`).
+- Achado a mais: com o áudio tratado ligado, o laço da página mandava o `<audio>` tocar de novo logo depois da pausa da ligação (ou de outro app). Agora a página percebe que foi o Android, pausa o vídeo junto e só volta quando ele devolve o som (ou a pessoa toca).
+- Ação da ponte: a mesma `midia` do P28 com campos a mais (`canal`, `id`, `pos`, `dur`, `vel`), em vez de uma `midiaEstado` nova; o app recebe o `id` e monta o endereço da capa. Não manda a cada 1 s: só quando muda algo ou a posição foge 1,5 s da que o Android já mostra (menos trabalho e bateria).
+- Android 13+: os botões da notificação vêm do `PlaybackState`; se ele declarasse "próxima/anterior", apareceriam esses ícones no lugar dos de 10 s. As teclas próxima/anterior dos fones Bluetooth são lidas direto (`onMediaButtonEvent`) e andam 10 s.
+- Fone de botão único: 1 toque espera 0,3 s para saber se vem outro.
+- Diagnóstico do P28 tirado do Android e do `gancho.js`.
+- Testado no computador: 169 testes da lógica (o de desempenho falha por tempo de máquina) e 36 casos de interface, com o caso 22 novo (posição, comandos, fora da tela, app 38 e pausa do Android com o áudio tratado). APK compilado no Actions. No celular: falta o teste do Heric.
