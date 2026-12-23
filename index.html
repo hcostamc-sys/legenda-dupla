@@ -154,6 +154,11 @@
       <p id="aviso-rede-texto" class="aviso-rede-texto">O vídeo continua sozinho quando a conexão voltar.</p>
     </div>
     <div id="retorno-gesto" class="retorno-gesto" aria-live="polite"></div>
+    <!-- P33: ícone de play ou de pausa no meio do vídeo, por 2 s, a cada toque no vídeo -->
+    <div id="icone-play" class="icone-play" aria-hidden="true">
+      <svg class="ico-play" viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z"/></svg>
+      <svg class="ico-pausa" viewBox="0 0 24 24"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/></svg>
+    </div>
     <!-- Segurando o dedo no vídeo: anda em 2× (selo no topo do vídeo, como no app do YouTube) -->
     <div id="selo-rapido" class="selo-rapido" hidden role="status" aria-live="polite">
       <span class="selo-rapido-texto">2×</span>
@@ -201,7 +206,7 @@
       <button id="btn-compartilhar" type="button" class="btn-topo-caixa" aria-label="Compartilhar o vídeo neste ponto" title="Compartilhar">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 16.08c-.76 0-1.44.3-1.96.77L8.91 12.7c.05-.23.09-.46.09-.7s-.04-.47-.09-.7l7.05-4.11c.54.5 1.25.81 2.04.81a3 3 0 1 0-3-3c0 .24.04.47.09.7L8.04 9.81A3 3 0 1 0 6 15c.79 0 1.5-.31 2.04-.81l7.12 4.16c-.05.21-.08.43-.08.65a2.92 2.92 0 1 0 2.92-2.92z"/></svg>
       </button>
-      <button id="btn-copiar-fala" type="button" class="btn-topo-caixa" aria-label="Copiar a legenda que está na tela" title="Copiar">
+      <button id="btn-copiar-link" type="button" class="btn-topo-caixa" aria-label="Copiar o link do vídeo" title="Copiar o link">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 1H4a2 2 0 0 0-2 2v14h2V3h12zm3 4H8a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2zm0 16H8V7h11z"/></svg>
       </button>
     </div>
@@ -445,6 +450,7 @@
       <h3>Dicas</h3>
       <ul class="lista-gestos">
         <li>Deslizar para a <b>esquerda</b> no vídeo ou na legenda: <b>avança</b> o vídeo (até a próxima fala). Para a <b>direita</b>: <b>retrocede</b> o vídeo (até a fala anterior).</li>
+        <li><b>Tocar</b> na legenda, fora das palavras: no <b>lado esquerdo</b>, volta uma fala; no <b>lado direito</b>, avança para a próxima.</li>
       </ul>
       <button id="btn-ver-gestos" type="button" class="btn">Ver como avançar e retroceder o vídeo</button>
       <ul class="lista-gestos">
@@ -455,7 +461,7 @@
         <li><b>Loop</b> (setas com 1): repete a fala atual até você desligar.</li>
         <li><b>A–B</b> (setas com A-B): abre a lista das falas na tela inteira. Toque na fala onde o trecho começa (A) e numa fala depois dela, onde termina (B): o trecho tem no mínimo 2 falas e fica repetindo. Toque no botão de novo para parar.</li>
         <li><b>文A</b>: mostrar a tradução sempre, só quando pausar, ou desativar.</li>
-        <li><b>Lista</b> (três barras): mostra a fala anterior, a atual no meio e a próxima. Toque na anterior ou na próxima para ir até ela.</li>
+        <li><b>Lista</b> (três barras): mostra a fala anterior, a atual no meio e a próxima.</li>
         <li>Ao abrir um vídeo, a legenda já vem escolhida pelo <b>idioma do áudio original</b> e a tradução no <b>idioma do seu celular</b>. Dá para trocar nas listas antes de tocar em Começar, ou depois em <b>Idioma do vídeo</b> (aqui nos Ajustes).</li>
         <li>A tradução pode ser para qualquer idioma do tradutor do Google: escolha em <b>Tradução automática</b>, acima. Se o vídeo já estiver no idioma da tradução, a segunda linha não aparece.</li>
       </ul>
@@ -630,7 +636,7 @@
       <li><b>Da esquerda para a direita</b>: <span id="gestos-acao-direita">retrocede o vídeo</span>.</li>
       <li><b>Da direita para a esquerda</b>: <span id="gestos-acao-esquerda">avança o vídeo</span>.</li>
     </ul>
-    <p class="dica dica-pequena">Cada deslize pula para o começo da fala seguinte ou da anterior da legenda.</p>
+    <p class="dica dica-pequena">Cada deslize pula uma fala. Tocar na legenda também: à esquerda volta, à direita avança.</p>
     <label class="ajuste ajuste-check"><input id="gestos-nao-mostrar" type="checkbox"> Não mostrar mais esta explicação</label>
     <div class="dialogo-botoes">
       <button id="gestos-ok" type="button" class="btn btn-principal">Concluir</button>

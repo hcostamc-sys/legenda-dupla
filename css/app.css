@@ -557,6 +557,31 @@ body.android .tela-ab { padding-top: 0; }
 .retorno-icone { display: inline-grid; place-items: center; }
 .retorno-icone svg { width: 26px; height: 26px; fill: var(--ambar); }
 
+/* P33: toque no vídeo = ícone de play ou de pausa no meio, por 2 s (não pega toque). No mesmo lugar do carregando e
+   do aviso de rede: com um deles na tela, o ícone não aparece. */
+.icone-play {
+  position: absolute;
+  z-index: 5;
+  left: 50%;
+  top: 50%;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: rgba(0, 0, 0, 0.55);
+  box-shadow: 0 2px 14px rgba(0, 0, 0, 0.35);
+  transform: translate(-50%, -50%) scale(0.85);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.18s ease-out, transform 0.18s ease-out;
+}
+.icone-play.visivel { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+.icone-play svg { width: 38px; height: 38px; fill: #fff; }
+.icone-play.tocou .ico-pausa, .icone-play:not(.tocou) .ico-play { display: none; }
+.video-carregando:not([hidden]) ~ .icone-play, .aviso-rede:not([hidden]) ~ .icone-play { opacity: 0; }
+@media (prefers-reduced-motion: reduce) { .icone-play { transition: none; } }
+
 /* Segurando o dedo no vídeo: selo "2× ▶▶" no topo do vídeo (como no app do YouTube, no estilo dos selos do app) */
 .selo-rapido {
   position: absolute;
@@ -854,7 +879,6 @@ body.android .tela-ab { padding-top: 0; }
   overflow: hidden;
   opacity: 0.4;
   gap: 4px;
-  cursor: pointer;
   transition: opacity 0.2s;
 }
 /* a anterior encosta na atual por cima; se não couber, some aos poucos na borda de cima */

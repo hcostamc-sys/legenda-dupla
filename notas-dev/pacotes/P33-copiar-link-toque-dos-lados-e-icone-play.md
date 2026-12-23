@@ -1,5 +1,5 @@
 # P33 — Copiar o link, toque dos lados da legenda e ícone de play/pausa no vídeo
-Status: pendente
+Status: testar
 Modelo: Opus médio
 Depende de: P31
 
@@ -49,3 +49,10 @@ Três ajustes na tela do vídeo, só na página (sem APK novo).
 
 ## Ao terminar
 Regra 9 do CLAUDE.md (só página: "só fechar e abrir o app").
+
+## Resultado (23/12/2026)
+Feito como planejado (`ld-v68`).
+- Durante um anúncio, o toque dos lados da legenda não faz nada.
+- Saiu o "tocar na fala anterior ou na próxima para ir até ela" do modo lista: agora o lado do toque decide.
+- Conferido: `node --test` (só falha o teste de desempenho de `legendas.test.mjs`, que já falhava neste Windows), os 38 casos do `tests/e2e_test.py` (caso 24 = este pacote) e prints em 360 px.
+- Só dá para conferir no celular: a cópia pelo Android e o ícone por cima do vídeo de verdade.

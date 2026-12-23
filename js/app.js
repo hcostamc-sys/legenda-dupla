@@ -24,7 +24,7 @@ import { urlBusca, misturarFiltros, OPCOES_FILTROS } from './busca.js';
 import { ligarGestos, TOQUE_MAX_MS } from './gestos.js';
 import { criarVoz } from './voz.js';
 import { mudouMidia, lerComandoMidia, destinoMidia } from './midia.js';
-import { linkCompartilhar, textoCopiado, lerCanal, textoErroCanal } from './canal.js';
+import { linkCompartilhar, lerCanal, textoErroCanal } from './canal.js';
 import {
   abreviarNumero, textoEstadoComentarios, dataCurta, inicialAutor, corAutor,
   buscarSimples, trechoComDestaque, lotesBusca, juntarAchados, ordenarAchados,
@@ -247,6 +247,7 @@ let timerSelo = null;
 function selo(msg, ms = 1300, icone = '', desligado = false) {
   const el = $('#selo-controle');
   if (!el || $('#tela-assistir').hidden) { toast(msg, ms); return; }
+  esconderIconePlay();
   const caixa = el.querySelector('.selo-icone');
   caixa.textContent = '';
   if (icone.startsWith('<')) caixa.innerHTML = icone;
@@ -303,6 +304,7 @@ const SVG_AVANCAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18l
 
 /** Aviso rápido no meio do vídeo depois de um gesto. acao 'voltar' ou 'avancar' põe o ícone. */
 function mostrarRetorno(texto, acao = '') {
+  esconderIconePlay();
   const el = $('#retorno-gesto');
   el.textContent = '';
   const rotulo = document.createElement('span');
@@ -318,6 +320,25 @@ function mostrarRetorno(texto, acao = '') {
   el.classList.add('visivel');
   clearTimeout(timerRetorno);
   timerRetorno = setTimeout(() => el.classList.remove('visivel'), 500);
+}
+
+// P33: ícone no meio do vídeo a cada toque nele: play quando o toque fez tocar, pausa quando pausou.
+const ICONE_PLAY_MS = 2000;
+let timerIconePlay = null;
+
+function mostrarIconePlay(tocou) {
+  const el = $('#icone-play');
+  $('#retorno-gesto').classList.remove('visivel');
+  $('#selo-controle').classList.remove('visivel');
+  el.classList.toggle('tocou', tocou);
+  el.classList.add('visivel');
+  clearTimeout(timerIconePlay);
+  timerIconePlay = setTimeout(esconderIconePlay, ICONE_PLAY_MS);
+}
+
+function esconderIconePlay() {
+  clearTimeout(timerIconePlay);
+  $('#icone-play').classList.remove('visivel');
 }
 
 function vibrar() {
@@ -2494,6 +2515,7 @@ function atualizarBotaoPlay() {
 function alternarPlay() {
   const p = S.player;
   if (!p) return;
+  esconderIconePlay(); // P33: o ícone do último toque no vídeo já não vale
   if (!S.primeiroPlay) { tocarPrimeiraVez(); return; }
   if (p.estado() === 1) p.pausar(); else p.tocar();
 }
@@ -4393,23 +4415,6 @@ function atualizarBotaoModoLegenda() {
   $('#caixa-legenda').classList.toggle('modo-lista', lista);
 }
 
-/** Toque na fala anterior ou na próxima (modo lista): vai até ela, como o gesto de arrastar. */
-function irParaVizinha(el) {
-  const i = Number(el.dataset.indice);
-  const p = S.player;
-  if (!p || !Number.isInteger(i) || !S.unidades[i] || el.dataset.indice === '') return;
-  S.memoriaNav = { indice: i, quando: performance.now() };
-  if (S.loop.ligado) S.loop.alvo = i;
-  const pausado = S.primeiroPlay && p.estado() === 2; // pausado continua pausado (como nos gestos)
-  const acao = i < S.exibida ? 'voltar' : 'avancar'; // antes de ir (depois, a exibida já é a nova)
-  irParaIndice(i);
-  if (!pausado && p.estado() !== 1 && p.estado() !== 3) {
-    if (S.primeiroPlay) p.tocar(); else tocarPrimeiraVez();
-  }
-  mostrarRetorno(TEXTO_RETORNO[acao], acao);
-  vibrar();
-}
-
 function atualizarProgresso(forcar = false) {
   const p = S.player;
   if (!p || S.arrastandoBarra) return;
@@ -4837,6 +4842,7 @@ function acelerarSegurando() {
   const st = p.estado();
   const pausado = st === 2;
   if (!pausado && st !== 1 && st !== 3) return;
+  esconderIconePlay();
   S.rapido = { pausarAoSoltar: pausado };
   velocidadeMomentanea(VEL_RAPIDA);
   if (pausado) p.tocar();
@@ -5230,10 +5236,10 @@ function fecharCartao() {
   $$('.palavra.tocada').forEach((e) => e.classList.remove('tocada'));
 }
 
-async function copiar(texto) {
+async function copiar(texto, aviso = 'Copiado.') {
   try {
     await navigator.clipboard.writeText(texto);
-    toast('Copiado.', 1200);
+    toast(aviso, 1200);
   } catch {
     toast('Não consegui copiar.');
   }
@@ -5306,7 +5312,7 @@ function desenharCanal() {
   // Fora do app não há como abrir o canal nem se inscrever: os dois não aparecem (lição 7).
   $('#btn-canal').hidden = !ANDROID;
   $('#btn-inscrever').hidden = !ANDROID;
-  for (const id of ['#btn-canal', '#btn-compartilhar', '#btn-copiar-fala']) $(id).classList.toggle('apagado', antigo);
+  for (const id of ['#btn-canal', '#btn-compartilhar', '#btn-copiar-link']) $(id).classList.toggle('apagado', antigo);
 
   const foto = $('#canal-foto');
   const nome = d?.nome || S.player?.canal?.() || '';
@@ -5415,27 +5421,27 @@ async function compartilharVideo() {
       if (e?.name === 'AbortError') return; // a pessoa fechou a janela
     }
   }
-  copiar(link);
+  copiar(link, 'Link copiado.');
 }
 
 window.ldCompartilhado = (json) => {
   if (lerRespostaDoApp(json)?.ok === false) toast('Não consegui abrir a janela de compartilhar.', 3200);
 };
 
-/** Copia a fala da tela (original e, se estiver aparecendo, a tradução). */
-function copiarFala() {
+/** P33: copia o link do vídeo, sem o tempo (com o segundo atual é o compartilhar). */
+function copiarLink() {
+  if (!S.registro) return;
   if (ANDROID && !podeCanal()) { toast(textoErroCanal('appAntigo'), 3200); return; }
-  const texto = textoCopiado($('#caixa-l1').textContent, $('#caixa-l2').textContent);
-  if (!texto) { toast('Nenhuma legenda na tela para copiar.', 2200); return; }
-  if (podeCanal()) mandarAoApp({ acao: 'copiarTexto', texto }); // o WebView pode recusar a área de transferência (lição 3)
-  else copiar(texto);
+  const link = linkCompartilhar(S.registro.id);
+  if (podeCanal()) mandarAoApp({ acao: 'copiarTexto', texto: link }); // o WebView pode recusar a área de transferência (lição 3)
+  else copiar(link, 'Link copiado.');
 }
 
 window.ldCopiado = (json) => {
   const r = lerRespostaDoApp(json);
   if (!r) return;
   if (!r.ok) toast('Não consegui copiar.');
-  else if (!r.avisoDoSistema) toast('Copiado.', 1200); // o Android 13+ já mostra o aviso dele
+  else if (!r.avisoDoSistema) toast('Link copiado.', 1200); // o Android 13+ já mostra o aviso dele
 };
 
 function ligarLinhaDoCanal() {
@@ -5444,7 +5450,7 @@ function ligarLinhaDoCanal() {
   $('#btn-canal').addEventListener('click', tocarFotoDoCanal);
   $('#btn-inscrever').addEventListener('click', tocarInscrever);
   $('#btn-compartilhar').addEventListener('click', compartilharVideo);
-  $('#btn-copiar-fala').addEventListener('click', copiarFala);
+  $('#btn-copiar-link').addEventListener('click', copiarLink);
 }
 
 // ============================================================ gestos
@@ -5455,15 +5461,39 @@ function toqueNoVideo() {
     mostrarFaixa();
     return;
   }
+  const tocou = S.player?.estado() !== 1; // o que o alternarPlay vai fazer (lido antes: o player demora a responder)
+  const mostrar = !!S.player && S.primeiroPlay;
   alternarPlay();
+  if (mostrar) mostrarIconePlay(tocou); // P33
   if (document.body.classList.contains('imersivo')) mostrarFaixa();
 }
 
-function toqueNaCaixa(alvo) {
+const PALAVRA_PERTO_PX = 10; // errar a palavra por até isso ainda é tocar nela (P33)
+let toqueFechouCartao = false; // este toque fechou o cartão da palavra: não muda de fala
+
+/** Palavra da fala atual mais perto do ponto, até PALAVRA_PERTO_PX; senão, null. */
+function palavraPerto(x, y) {
+  let perto = null;
+  let menor = PALAVRA_PERTO_PX;
+  for (const e of $$('#caixa-l1 .palavra')) {
+    for (const r of e.getClientRects()) {
+      const d = Math.hypot(Math.max(r.left - x, 0, x - r.right), Math.max(r.top - y, 0, y - r.bottom));
+      if (d <= menor) { menor = d; perto = e; }
+    }
+  }
+  return perto;
+}
+
+/** Toque na legenda: palavra = significado; no resto (P33), lado esquerdo volta uma fala e lado direito avança. */
+function toqueNaCaixa(alvo, ev) {
   if (!(alvo instanceof Element)) return;
   if (alvo.classList.contains('palavra') && alvo.closest('#caixa-l1')) { escolherPalavra(alvo); return; }
-  const vizinha = alvo.closest('.fala.vizinha');
-  if (vizinha && !vizinha.hidden) irParaVizinha(vizinha);
+  if (toqueFechouCartao || $('#btn-traducao').getAttribute('aria-expanded') === 'true') return; // o toque só fecha o que estava aberto
+  const perto = palavraPerto(ev.clientX, ev.clientY);
+  if (perto) { escolherPalavra(perto); return; }
+  if (S.anuncio.ativo) return;
+  const r = $('#caixa-legenda').getBoundingClientRect();
+  navegarAcao(ev.clientX < r.left + r.width / 2 ? 'voltar' : 'avancar');
 }
 
 // P07: segurar o dedo na legenda volta ao início da fala atual (mesmo destino do "repetir", com a folga antes
@@ -6288,7 +6318,8 @@ function ligarEventos() {
   });
   document.addEventListener('pointerdown', (ev) => {
     const c = $('#cartao-palavra');
-    if (!c.hidden && !ev.target.closest?.('#cartao-palavra') && !ev.target.closest?.('.palavra')) fecharCartao();
+    toqueFechouCartao = !c.hidden && !ev.target.closest?.('#cartao-palavra') && !ev.target.closest?.('.palavra');
+    if (toqueFechouCartao) fecharCartao();
   });
 
   // assistir
@@ -6453,7 +6484,7 @@ function ligarEventos() {
   ligarLinhaDoCanal(); // P31
   ligarGestos($('#caixa-legenda'), {
     arrastar: (dir) => navegarAcao(direcaoDoArraste(dir)),
-    toque: (alvo) => toqueNaCaixa(alvo),
+    toque: (alvo, ev) => toqueNaCaixa(alvo, ev),
     // P07: segurar a legenda (350 ms) volta ao início da fala atual (com a folga), sem ligar o loop.
     segurar: () => segurarLegenda(),
     soltar: () => soltarLegenda(), // fim da repetição enquanto segura

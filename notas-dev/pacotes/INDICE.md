@@ -34,7 +34,7 @@
 | P29 | Tocar em segundo plano — parte B: tela de bloqueio, fone e notificação completa (APK) | 6 (log 21/12) | 4 | Opus alto | P28 | concluído |
 | P30 | Canal, Inscrever-se, compartilhar e copiar — parte A, app (APK) | 3, 5 (log 21/12) | 4 | Opus alto | P25 | concluído |
 | P31 | Canal, Inscrever-se, compartilhar e copiar — parte B, linha no topo da caixa de legenda | 3, 5 (log 21/12) | 4 | Opus médio | P30, P26 | concluído |
-| P33 | Copiar o link, toque dos lados da legenda e ícone de play/pausa no vídeo | 1, 2, 3 (log 23/12) | 3 | Opus médio | P31 | pendente |
+| P33 | Copiar o link, toque dos lados da legenda e ícone de play/pausa no vídeo | 1, 2, 3 (log 23/12) | 3 | Opus médio | P31 | testar |
 ## Lista normalizada (log de 28/11/2026)
 1. Folga: opções 0,18 / 0,3 / 0,45, padrão 0,3 → P01
 2. a) renomear o recurso "Modelo de separação de voz" (decisão: só renomear) → P01 (página) e P05 (textos nativos); b) download lento → P05

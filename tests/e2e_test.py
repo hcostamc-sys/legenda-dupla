@@ -715,7 +715,7 @@ def t_lista(page):
     esperar(lambda: estado(page) == 2, msg='pausado')
     page.click('#btn-traducao')
     page.click('#menu-traducao [data-modo="sempre"]')
-    # toque na próxima fala: vai até ela
+    # toque na próxima fala (P33: metade direita da caixa): vai até ela
     i = exibida(page)
     tocar_rapido(page, '#fala-prox')
     esperar(lambda: exibida(page) == i + 1, msg='foi para a próxima')
@@ -2532,7 +2532,7 @@ def t_canal(browser, base, en, pt):
     expect(page.locator('#btn-canal')).to_be_hidden()
     expect(page.locator('#btn-inscrever')).to_be_hidden()
     expect(page.locator('#btn-compartilhar')).to_be_visible()
-    expect(page.locator('#btn-copiar-fala')).to_be_visible()
+    expect(page.locator('#btn-copiar-link')).to_be_visible()
     time.sleep(0.5)
 
     msgs = lambda acao: [m for m in page.evaluate('window.__msgs') if m.get('acao') == acao]
@@ -2560,7 +2560,7 @@ def t_canal(browser, base, en, pt):
     # App antigo: os quatro apagados e só com o aviso; nada vai ao app
     abrir(39)
     assert not msgs('canal')
-    for sel in ('#btn-canal', '#btn-inscrever', '#btn-compartilhar', '#btn-copiar-fala'):
+    for sel in ('#btn-canal', '#btn-inscrever', '#btn-compartilhar', '#btn-copiar-link'):
         expect(page.locator(sel)).to_have_class(re.compile(r'\bapagado\b'))
         page.click(sel)
         expect(toast).to_have_text('Atualize o app para usar este botão.')
@@ -2588,7 +2588,7 @@ def t_canal(browser, base, en, pt):
     # Tamanhos: os quatro com 32 px, o meio na mesma linha, na ordem pedida e dentro da caixa; a fala segue no meio
     medir = """() => {
       const r = (s) => { const b = document.querySelector(s).getBoundingClientRect(); return { x: b.left, d: b.right, h: b.height, w: b.width, m: b.top + b.height / 2, b: b.bottom, t: b.top }; };
-      return { itens: ['#btn-canal', '#btn-inscrever', '#btn-compartilhar', '#btn-copiar-fala'].map(r), caixa: r('#caixa-legenda'), atual: r('#fala-atual') };
+      return { itens: ['#btn-canal', '#btn-inscrever', '#btn-compartilhar', '#btn-copiar-link'].map(r), caixa: r('#caixa-legenda'), atual: r('#fala-atual') };
     }"""
 
     def conferir_medidas():
@@ -2679,18 +2679,18 @@ def t_canal(browser, base, en, pt):
     expect(inscrever).to_have_text('Inscrito')
     assert abs(tempo(page) - antes) < 0.1 and estado(page) == 2
 
-    # Compartilhar: link no segundo atual e título; copiar: a fala da tela com a tradução
+    # Compartilhar: link no segundo atual e título; copiar: o link do vídeo, sem o tempo
     page.evaluate('window.__ld.S.player.irPara(12.9)')
     esperar(lambda: exibida(page) == 5, msg='fala 6')
     page.click('#btn-compartilhar')
     assert msgs('compartilhar')[-1] == {'acao': 'compartilhar', 'texto': f'https://youtu.be/{ID}?t=12', 'titulo': 'Vídeo de teste'}, msgs('compartilhar')
-    page.click('#btn-copiar-fala')
-    assert msgs('copiarTexto')[-1]['texto'] == 'Line 6 of the test, with words.\nLinha 6 do teste, com ação.', msgs('copiarTexto')
+    page.click('#btn-copiar-link')
+    assert msgs('copiarTexto')[-1]['texto'] == f'https://youtu.be/{ID}', msgs('copiarTexto')  # P33: o link, não a fala
     page.evaluate("document.querySelector('#toast').hidden = true")
     chamar('ldCopiado', {'ok': True, 'detalhe': '', 'avisoDoSistema': True})  # Android 13+: já avisou
     expect(toast).to_be_hidden()
     chamar('ldCopiado', {'ok': True, 'detalhe': '', 'avisoDoSistema': False})
-    expect(toast).to_have_text('Copiado.')
+    expect(toast).to_have_text('Link copiado.')
     chamar('ldCopiado', {'ok': False, 'detalhe': 'x', 'avisoDoSistema': False})
     expect(toast).to_have_text('Não consegui copiar.')
 
@@ -2738,6 +2738,116 @@ def t_canal(browser, base, en, pt):
     page.click('#btn-canal')
     expect(toast).to_have_text(re.compile('Não foi possível falar com o YouTube'))
     assert len(msgs('canal')) == n + 2 and not msgs('abrirCanal')
+    assert not erros, erros
+    ctx.close()
+
+
+@caso('24. Toque dos lados da legenda muda de fala; ícone de play/pausa no toque do vídeo (P33)')
+def t_toque_dos_lados(browser, base, en, pt):
+    os.makedirs(CAPTURAS, exist_ok=True)
+    ctx = browser.new_context(locale='pt-BR', viewport={'width': 360, 'height': 640}, device_scale_factor=2)
+    page = ctx.new_page()
+    erros = []
+    page.on('pageerror', lambda e: erros.append(str(e)))
+    page.goto(base + '?mock=1')
+    page.fill('#campo-link', f'https://youtu.be/{ID}')
+    page.set_input_files('#arq-estudo', [en, pt])
+    page.click('#btn-abrir')
+    page.click('#btn-tocar-grande')
+    esperar(lambda: estado(page) == 1, msg='tocando')
+
+    def tocar(x, y):
+        page.mouse.move(x, y)
+        page.mouse.down()
+        time.sleep(0.05)
+        page.mouse.up()
+
+    caixa = page.locator('#caixa-legenda').bounding_box()
+    esq, dir_ = caixa['x'] + 12, caixa['x'] + caixa['width'] - 12
+    meio = caixa['y'] + caixa['height'] / 2
+    cartao, retorno, icone = page.locator('#cartao-palavra'), page.locator('#retorno-gesto'), page.locator('#icone-play')
+    visivel = re.compile(r'\bvisivel\b')
+
+    time.sleep(3)  # entrada suave
+    # Toque no vídeo: pausa no meio do vídeo, por 2 s; de novo: play
+    tocar_rapido(page, '#camada-gestos')
+    esperar(lambda: estado(page) == 2, msg='pausou')
+    t0 = time.time()
+    expect(icone).to_have_class(visivel)
+    expect(page.locator('#icone-play .ico-pausa')).to_be_visible()
+    expect(page.locator('#icone-play .ico-play')).to_be_hidden()
+    time.sleep(0.4)
+    v, c = page.locator('#area-video').bounding_box(), icone.bounding_box()
+    assert abs((c['x'] + c['width'] / 2) - (v['x'] + v['width'] / 2)) < 1, (c, v)
+    assert abs((c['y'] + c['height'] / 2) - (v['y'] + v['height'] / 2)) < 1, (c, v)
+    page.screenshot(path=os.path.join(CAPTURAS, 'p33-pausa-360.png'))
+    time.sleep(max(0, 1.6 - (time.time() - t0)))
+    expect(icone).to_have_class(visivel, timeout=100)
+    expect(icone).not_to_have_class(visivel, timeout=1500)
+    tocar_rapido(page, '#camada-gestos')
+    esperar(lambda: estado(page) == 1, msg='tocou')
+    expect(page.locator('#icone-play .ico-play')).to_be_visible()
+    expect(page.locator('#icone-play .ico-pausa')).to_be_hidden()
+    time.sleep(0.3)
+    page.screenshot(path=os.path.join(CAPTURAS, 'p33-play-360.png'))
+    page.click('#btn-play')  # mudou por outro botão: o ícone velho some
+    expect(icone).not_to_have_class(visivel, timeout=500)
+    esperar(lambda: estado(page) == 2, msg='pausou pelo botão')
+
+    # Lados da legenda, nos dois modos; pausado continua pausado
+    for _ in range(2):
+        page.evaluate('window.__ld.S.player.irPara(12)')
+        esperar(lambda: exibida(page) == 5, msg='fala 6')
+        time.sleep(1.6)  # fora da janela de toques seguidos
+        tocar(dir_, meio)
+        esperar(lambda: exibida(page) == 6, msg='direita avança')
+        expect(retorno).to_have_text('Avançar')
+        tocar(esq, meio)
+        esperar(lambda: exibida(page) == 5, msg='esquerda volta')
+        expect(retorno).to_have_text('Retroceder')
+        tocar(esq, caixa['y'] + caixa['height'] - 12)  # embaixo, à esquerda: em cima da próxima no modo lista
+        esperar(lambda: exibida(page) == 4, msg='o lado manda também em cima da vizinha')
+        assert estado(page) == 2, 'o toque do lado fez tocar'
+        expect(cartao).to_be_hidden()
+        page.keyboard.press('v')
+
+    # Dois toques seguidos: duas falas
+    page.evaluate('window.__ld.S.player.irPara(12)')
+    esperar(lambda: exibida(page) == 5, msg='fala 6')
+    time.sleep(1.6)
+    tocar(dir_, meio)
+    tocar(dir_, meio)
+    esperar(lambda: exibida(page) == 7, msg='dois toques avançam duas falas')
+
+    # Palavra (ou bem perto dela): significado, sem mudar de fala; tocar fora com o cartão aberto só fecha
+    for desvio in (0, 6):
+        p = page.locator('#caixa-l1 .palavra').first.bounding_box()
+        tocar(p['x'] + 2 - desvio, p['y'] + p['height'] / 2)
+        expect(cartao).to_be_visible()
+        assert exibida(page) == 7
+        tocar(dir_, meio)
+        expect(cartao).to_be_hidden()
+        time.sleep(0.3)
+        assert exibida(page) == 7, 'fechar o cartão mudou de fala'
+    # Menu da tradução aberto: o toque na legenda só fecha o menu
+    page.click('#btn-traducao')
+    expect(page.locator('#menu-traducao')).to_be_visible()
+    tocar(esq, meio)
+    expect(page.locator('#menu-traducao')).to_be_hidden()
+    assert exibida(page) == 7, 'fechar o menu mudou de fala'
+    # Anúncio: o toque do lado não vale
+    page.evaluate('window.__ld.S.anuncio.ativo = true')
+    tocar(esq, meio)
+    time.sleep(0.3)
+    assert exibida(page) == 7, 'mudou de fala no anúncio'
+    page.evaluate('window.__ld.S.anuncio.ativo = false')
+
+    # Textos que explicam o toque
+    page.click('#btn-ajustes')
+    page.click('#btn-ver-gestos')
+    expect(page.locator('#tela-gestos .dica-pequena')).to_contain_text('à esquerda volta, à direita avança')
+    time.sleep(0.5)
+    page.screenshot(path=os.path.join(CAPTURAS, 'p33-gestos-360.png'))
     assert not erros, erros
     ctx.close()
 
@@ -2797,6 +2907,7 @@ def main():
         t_p10_janela_audio(browser, base)
         t_midia(browser, base, en, pt)
         t_canal(browser, base, en, pt)
+        t_toque_dos_lados(browser, base, en, pt)
         browser.close()
     srv.shutdown()
     shutil.rmtree(pasta, ignore_errors=True)

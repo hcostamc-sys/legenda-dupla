@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { linkCompartilhar, textoCopiado, lerCanal, textoErroCanal } from '../js/canal.js';
+import { linkCompartilhar, lerCanal, textoErroCanal } from '../js/canal.js';
 
 test('P31: link de compartilhar com o segundo atual, inteiro', () => {
   assert.equal(linkCompartilhar('arj7oStGLkU', 83.9), 'https://youtu.be/arj7oStGLkU?t=83');
@@ -9,13 +9,6 @@ test('P31: link de compartilhar com o segundo atual, inteiro', () => {
   assert.equal(linkCompartilhar('arj7oStGLkU', NaN), 'https://youtu.be/arj7oStGLkU');
   assert.equal(linkCompartilhar('arj7oStGLkU', -3), 'https://youtu.be/arj7oStGLkU');
   assert.equal(linkCompartilhar('', 10), '');
-});
-
-test('P31: texto copiado = fala e, se houver, a tradução embaixo', () => {
-  assert.equal(textoCopiado('Hello,  world. ', 'Olá, mundo.'), 'Hello, world.\nOlá, mundo.');
-  assert.equal(textoCopiado('Hello', ''), 'Hello');
-  assert.equal(textoCopiado('', ''), '');
-  assert.equal(textoCopiado(null, undefined), '');
 });
 
 test('P31: resposta do canal: só a deste vídeo, só endereços https, inscrito com três valores', () => {
