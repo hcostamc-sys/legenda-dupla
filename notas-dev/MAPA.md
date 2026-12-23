@@ -17,7 +17,7 @@
   - P14: bancada do áudio `tests/bancada_audio/` (nota e tratamento do app contra gabarito e DNSMOS P.835; workflow manual `bancada-audio.yml`, resultado e amostras na release `bancada-audio`; relatório `notas-dev/bancada-audio.md`; P15: a release guarda as faixas separadas `estemas*.tar` e `Bancada misturar` refaz só a mixagem, sem o modelo grande; `avaliar.py` mede o volume em onda e o critério só onde o app oferece). Do ambiente do Claude os artefatos do Actions não baixam; logs e releases sim;
   - Actions: `voz-ci.yml` (modelos de voz de verdade, só em branches `voz-*`), `pontuacao.yml` (modelos de pontuação de verdade).
 - Checagem rápida: `node --test` e, para cada arquivo JS mexido, `node --input-type=module --check < js/ARQUIVO.js`. Java: só o Actions compila.
-- Documentação longa: `PLANO.md` (seções numeradas por versão; 22 = voz mais clara v24, 23 = limpeza v25) e `README.md`.
+- Documentação longa: `PLANO.md` (seções numeradas por versão; 22 = voz mais clara v24, 23 = limpeza v25) e `notas-dev/MANUAL.md` (como cada função se comporta e histórico das versões; era o README). O `README.md` é só a apresentação curta do app no GitHub (botão de baixar: `icons/botao-baixar.svg`): mudança de função vai no MANUAL, não nele.
 
 ## Fluxo do app (da abertura até a legenda na tela)
 1. `MainActivity.onCreate` abre a página (`web`) e, por cima, o YouTube móvel (`criarPainelYoutube`, `ytWeb`, com `assets/youtube.js` injetado). Botões nativos: Meus vídeos à esquerda (`abrirMeusVideos` → `window.ldMostrarBiblioteca` em `js/app.js`), ícone + nome no meio, "i" (P20: `abrirInformacoes`) e Entrar à direita.
