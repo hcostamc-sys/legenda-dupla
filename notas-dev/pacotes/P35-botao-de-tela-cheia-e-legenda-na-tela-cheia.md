@@ -1,0 +1,59 @@
+# P35 — Botão de tela cheia no canto da imagem e "Desativar legenda" na tela cheia
+Status: em andamento
+Modelo: Opus alto
+Depende de: P12 (botão à direita)
+
+## Objetivo
+O botão de tela cheia sempre dentro da imagem do vídeo, encostado no canto inferior direito dela, em pé e em tela cheia. No menu do botão de tradução, uma opção para desligar a legenda que fica por cima do vídeo, que só existe em tela cheia.
+
+## Itens do log (texto original do Heric, 23/12/2026, com dois prints)
+1. "Perceba que o ícone de tela cheia (ativar e desativar), estão em posição incoerentes. Corrija para que fique bem corretamente no canto inferior direito do video (tanto em tela cheia quanto fora dela)."
+2. "Também adicione opção dentro do botão de tradução, opção para desativar legenda em modo tela cheia (Essa opção só mostra em tela cheia, fora de tela cheia não aparece, pois fora de tela cheia deve sempre aparecer legendas no campo de legenda)."
+
+## Causa (conferida em 23/12/2026)
+- O botão era preso ao quadro do player (16:9), não à imagem. O vídeo do print é 2:1 (1920×960): sobra faixa preta em cima e embaixo, e o círculo ficava metade na imagem, metade na faixa.
+- Em tela cheia ele era preso à borda da tela (na faixa preta do lado) e a 134 px do fundo, quase no meio da altura.
+- A página não tem como saber o formato do vídeo: o oEmbed do YouTube responde 16:9 para este vídeo 2:1. Dentro do player dá: `videoWidth`/`videoHeight` (medido no player real em modo celular: 2:1 = 1280×640, 4:3 = 320×240, 16:9 = 1280×720). Por isso há APK novo.
+
+## Onde mexer (do MAPA)
+- `android/.../assets/gancho.js` → `lerFormato`, campo `prop` no aviso `ldFaixas`, versão 8; versão 42 nos três lugares.
+- `js/player.js` ou módulo puro → conta do canto; `js/app.js` → `aoReceberDoGancho`, seção "tela cheia e modo deitado", menu da tradução, `restaurarAjustesPadrao`; `js/armazenamento.js` → ajuste novo; `index.html` `#menu-traducao` e Ajuda; `css/app.css` `.btn-tela-cheia`, `.legenda-sobre`, `.menu-traducao`; `sw.js`.
+- Testes: `tests/tela-cheia.test.mjs`, `tests/e2e_test.py` (caso 14 e caso novo).
+
+## O que fazer
+1. `gancho.js`: `prop` = largura ÷ altura da imagem (2 casas), 0 no anúncio ou sem medida. Vai junto do aviso das faixas (a cada 0,8 s quando muda), sem mensagem nova.
+2. `js/tela-cheia.js` (puro): `sobraDoVideo(area, quadro, prop)` = quanto sobra de cada lado e embaixo entre a área e a imagem. Sem `prop` (app antigo, site) = 16:9.
+3. `js/app.js`: `medirCantoDoVideo` grava `--canto-x` e `--canto-y` em `#area-video`; roda quando o quadro muda de tamanho (ResizeObserver) e quando o formato chega. Só vale o formato do vídeo aberto; vídeo novo começa em 16:9.
+4. CSS em pé: a 6 px dos dois lados da imagem. Tela cheia: mesmo recuo na imagem, logo acima da barra do tempo (que cobre o fundo do vídeo); se a imagem acabar acima da barra, vai para o canto dela.
+5. Legenda por cima do vídeo com os controles à mostra: fica acima do botão e não precisa mais se estreitar.
+6. Menu da tradução: separador e "Desativar legenda" (✓ quando ligada a opção), só com `body.imersivo`. Esconde original e tradução por cima do vídeo. Ajuste `legendaTelaCheia` (padrão true), guardado.
+7. Com a legenda desativada, escolher "Mostrar sempre" ou "Só quando pausar" em tela cheia liga a legenda de novo.
+8. Entrar ou sair da tela cheia fecha o menu.
+
+## Lições que se aplicam
+- 1 → o botão aparece em pé, deitado e em tela cheia: conferir os três. O menu também abre em pé: lá a opção não pode aparecer.
+- 2 → prints antes e depois em 360 px em pé e deitado, com vídeo 16:9, 2:1 e 4:3.
+- 3 → a medida vem do player pelo app, não de truque na página.
+- 7 → escolher um modo da tradução com a legenda desligada tem de fazer algo (item 7).
+- 9 → conferido no player real do YouTube em modo celular.
+
+## Suposições
+- "Tela cheia" vale também para o celular deitado: nos dois casos a caixa de legenda some e a legenda vai por cima do vídeo.
+- "Desativar legenda" esconde a original e a tradução, e fica guardada para os próximos vídeos.
+- Em tela cheia o canto de verdade é ocupado pela barra do tempo e pelos botões: o botão fica logo acima da barra, como no YouTube.
+
+## Critérios de aceitação
+- [ ] Em pé: o círculo inteiro dentro da imagem, no canto inferior direito, também em vídeo com faixa preta.
+- [ ] Tela cheia: dentro da imagem, à direita, logo acima da barra do tempo.
+- [ ] Menu da tradução em tela cheia: "Desativar legenda" some com a legenda do vídeo; tocar de novo traz de volta.
+- [ ] Em pé: a opção não aparece e a caixa de legenda continua mostrando as falas, mesmo com a legenda desativada na tela cheia.
+
+## Não mexer / regressões a vigiar
+- Modos da tradução, toque no vídeo (P33), botão que some em 3 s, A–B, cartão da palavra, tamanho do vídeo.
+
+## Testes
+- Automático: `node --test`; `tests/e2e_test.py`; gancho no player real do YouTube (Playwright, Pixel 7).
+- Manual: os critérios acima.
+
+## Ao terminar
+Regra 9 do CLAUDE.md (mexe em android/: APK novo, 0.42).
