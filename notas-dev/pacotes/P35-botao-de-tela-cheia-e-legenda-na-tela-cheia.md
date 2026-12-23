@@ -70,3 +70,11 @@ Feito como planejado.
 
 ### Só dá para conferir no celular
 A posição com o recorte da câmera e a tela cheia de verdade do Android.
+
+## Reaberto (23/12/2026, só página, `ld-v72`)
+Falha: "Em tela cheia o vídeo não tá usando a tela toda, tá menor. Corrija."
+- Causa: o quadro 16:9 cabia inteiro na altura; em tela 19,3:9 (print de 2316×1080) sobravam 198 px pretos de cada lado.
+- Correção: em tela cheia a imagem cobre a tela (`larguraDoQuadro`). Sem distorcer, isso corta em cima e embaixo: no celular do print, cerca de 8,5% de cada lado em vídeo 16:9 e 3,4% em 2:1.
+- Imagem inteira, com faixa: vídeo 4:3 ou vertical (o corte passaria de 25%), anúncio, toque livre e fora do app.
+- Critério novo: [ ] em tela cheia, vídeo comum sem faixa preta em nenhum lado.
+- Conferido: `node --test` (só falha o teste de desempenho já conhecido), e2e com os 40 casos, prints em 827×386.

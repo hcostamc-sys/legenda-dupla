@@ -3043,7 +3043,18 @@ def t_tela_cheia(browser, base, en, pt):
             const w = Math.min(q.width, q.height * f), h = Math.min(q.height, q.width / f);
             const b = document.querySelector('#btn-tela-cheia').getBoundingClientRect();
             const barra = document.querySelector('#barra-progresso').getBoundingClientRect();
-            return [q.right - (q.width - w) / 2 - b.right, q.bottom - (q.height - h) / 2 - b.bottom, barra.top - b.bottom]; }""", prop)
+            const a = document.querySelector('#area-video').getBoundingClientRect(); // o que passa da área é cortado
+            return [Math.min(a.right, q.right - (q.width - w) / 2) - b.right,
+                Math.min(a.bottom, q.bottom - (q.height - h) / 2) - b.bottom, barra.top - b.bottom]; }""", prop)
+
+    def imagem(prop):
+        """Largura e altura da imagem do vídeo, com o que passa da tela."""
+        return page.evaluate("""(f) => { const q = document.querySelector('#player-host').getBoundingClientRect();
+            return [Math.min(q.width, q.height * f), Math.min(q.height, q.width / f)]; }""", prop)
+
+    def anuncio(ativo):
+        page.evaluate("(a) => window.postMessage({ ldAnuncio: true, ativo: a, pulavel: a }, '*')", ativo)
+        time.sleep(0.2)
 
     perto = lambda v, alvo, tol=1.0: abs(v - alvo) <= tol
     opcao, menu, sobre = page.locator('#op-legenda-tela-cheia'), page.locator('#menu-traducao'), page.locator('#legenda-sobre')
@@ -3079,7 +3090,20 @@ def t_tela_cheia(browser, base, en, pt):
     for prop in (2, 1.33, 1.78):
         formato(prop)
         d, b, barra = folgas(prop)
-        assert perto(d, 6) and b >= 6 and 0 <= barra <= 6, (prop, d, b, barra)
+        # Imagem que cobre a tela: o botão fica a 8 px da borda da tela; com faixa preta (4:3), a 6 px da imagem
+        assert perto(d, 6 if prop == 1.33 else 8) and b >= 6 and 0 <= barra <= 6, (prop, d, b, barra)
+        w, h = imagem(prop)
+        if prop == 1.33:  # cobrir cortaria demais: imagem inteira
+            assert perto(h, 360) and w < 780, (prop, w, h)
+        else:
+            assert w >= 779.5 and h >= 359.5, (prop, w, h)
+    # No anúncio a imagem fica inteira (o "Pular" do YouTube é na borda) e depois volta a cobrir a tela
+    anuncio(True)
+    w, h = imagem(16 / 9)
+    assert perto(w, 640) and perto(h, 360), (w, h)
+    anuncio(False)
+    w, h = imagem(1.78)
+    assert w >= 779.5 and h >= 359.5, (w, h)
     formato(2)
     leg, bt = sobre.bounding_box(), page.locator('#btn-tela-cheia').bounding_box()
     assert leg['y'] + leg['height'] <= bt['y'], (leg, bt)
