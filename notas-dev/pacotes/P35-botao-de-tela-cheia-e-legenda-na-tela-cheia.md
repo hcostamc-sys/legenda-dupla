@@ -1,5 +1,5 @@
 # P35 — Botão de tela cheia no canto da imagem e "Desativar legenda" na tela cheia
-Status: testar
+Status: concluído
 Modelo: Opus alto
 Depende de: P12 (botão à direita)
 

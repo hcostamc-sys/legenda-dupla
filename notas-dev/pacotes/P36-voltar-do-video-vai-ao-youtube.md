@@ -1,5 +1,5 @@
 # P36 — Voltar do vídeo sempre leva ao YouTube
-Status: testar
+Status: concluído
 Modelo: Sonnet médio
 Depende de: nada
 

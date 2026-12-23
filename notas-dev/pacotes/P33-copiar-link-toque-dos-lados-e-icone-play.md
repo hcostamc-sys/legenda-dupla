@@ -1,5 +1,5 @@
 # P33 — Copiar o link, toque dos lados da legenda e ícone de play/pausa no vídeo
-Status: testar
+Status: concluído
 Modelo: Opus médio
 Depende de: P31
 

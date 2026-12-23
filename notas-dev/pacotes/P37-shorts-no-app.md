@@ -1,5 +1,5 @@
 # P37 — Shorts no app, quase iguais ao YouTube oficial (APK + página)
-Status: testar
+Status: concluído
 Modelo: Opus alto
 Depende de: nada
 

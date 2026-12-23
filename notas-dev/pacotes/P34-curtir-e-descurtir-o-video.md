@@ -1,5 +1,5 @@
 # P34 — Curtir e não curtir o vídeo, ao lado do Inscrever-se
-Status: testar
+Status: concluído
 Modelo: Opus alto
 Depende de: P31
 

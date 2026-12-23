@@ -1,5 +1,5 @@
 # P38 — "Carregando" dos comentários no lugar certo, modo lista fora da tela cheia e legenda sem toque dos lados
-Status: testar
+Status: concluído
 Modelo: Sonnet médio
 Depende de: nada
 

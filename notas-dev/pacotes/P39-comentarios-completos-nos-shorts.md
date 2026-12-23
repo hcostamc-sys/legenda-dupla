@@ -1,5 +1,5 @@
 # P39 — Comentários completos nos Shorts (APK + página)
-Status: pendente
+Status: em andamento
 Modelo: Opus alto
 Depende de: P38
 
