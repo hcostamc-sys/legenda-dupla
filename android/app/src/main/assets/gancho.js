@@ -19,10 +19,12 @@
 // 9) Segundo plano (v7, P28): o player do YouTube pausa sozinho quando a página fica escondida (app fora da tela
 //    ou tela apagada). Aqui o quadro do player sempre se vê "visível" e o aviso visibilitychange não chega ao
 //    código do YouTube. A página e o app decidem se o vídeo segue tocando.
+// 10) Formato da imagem (v8, P35): largura ÷ altura do vídeo, no aviso das faixas. Vídeo mais largo (ou mais
+//    estreito) que o quadro tem faixa preta; a página usa o formato para pôr o botão no canto da imagem.
 (function () {
   if (window.__ldGancho) return;
   window.__ldGancho = true;
-  var VERSAO = 7; // 3: ao vivo; 4: idioma do áudio original e player sem os enfeites do YouTube; 5: velocidade exata; 6: relógio; 7: segundo plano
+  var VERSAO = 8; // 3: ao vivo; 4: idioma do áudio original e player sem os enfeites do YouTube; 5: velocidade exata; 6: relógio; 7: segundo plano; 8: formato da imagem
   var noPlayer = window.top !== window && /^\/embed\//.test(location.pathname);
   var contagemLegendas = 0; // legendas vistas (para saber se o player já baixou)
 
@@ -335,7 +337,7 @@
       semCaptions: semCaptions, temResposta: !!resp, aoVivo: aoVivo, agendado: agendado,
       audio: lerAudio(p, resp, video),
       getPlayerResponse: !!(p && typeof p.getPlayerResponse === 'function'), token: !!token,
-      velFina: true,
+      velFina: true, prop: lerFormato(),
     };
   }
 
@@ -409,6 +411,13 @@
   function emAnuncio() {
     var p = document.querySelector('.html5-video-player');
     return !!p && (p.classList.contains('ad-showing') || p.classList.contains('ad-interrupting'));
+  }
+
+  /** Largura ÷ altura da imagem do vídeo (v8); 0 = ainda não se sabe (o formato do anúncio não serve). */
+  function lerFormato() {
+    var v = videoPrincipal();
+    if (!v || !v.videoWidth || !v.videoHeight || emAnuncio()) return 0;
+    return Math.round((v.videoWidth / v.videoHeight) * 100) / 100;
   }
 
   function aplicarVelocidade() {
