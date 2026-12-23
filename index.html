@@ -121,7 +121,7 @@
   <div id="area-video" class="area-video">
     <div id="player-host" class="player-host"></div>
     <div id="camada-gestos" class="camada-gestos" aria-hidden="true"></div>
-    <!-- P12/P35: tela cheia no canto inferior direito da imagem do vídeo; aparece ao tocar no vídeo e some sozinho -->
+    <!-- P12/P35: tela cheia no canto inferior direito da imagem do vídeo; aparece e some junto com #btn-play-video -->
     <button id="btn-tela-cheia" type="button" class="btn-icone btn-tela-cheia" aria-label="Tela cheia" title="Tela cheia">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 14H5v5h5v-2H7zm-2-4h2V7h3V5H5zm12 7h-3v2h5v-5h-2zM14 5v2h3v3h2V5z"/></svg>
     </button>
@@ -154,11 +154,6 @@
       <p id="aviso-rede-texto" class="aviso-rede-texto">O vídeo continua sozinho quando a conexão voltar.</p>
     </div>
     <div id="retorno-gesto" class="retorno-gesto" aria-live="polite"></div>
-    <!-- P33: ícone de play ou de pausa no meio do vídeo, por 1 s, a cada toque no vídeo -->
-    <div id="icone-play" class="icone-play" aria-hidden="true">
-      <svg class="ico-play" viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z"/></svg>
-      <svg class="ico-pausa" viewBox="0 0 24 24"><path d="M7 5h3.5v14H7z"/><path d="M13.5 5H17v14h-3.5z"/></svg>
-    </div>
     <!-- Segurando o dedo no vídeo: anda em 2× (selo no topo do vídeo, como no app do YouTube) -->
     <div id="selo-rapido" class="selo-rapido" hidden role="status" aria-live="polite">
       <span class="selo-rapido-texto">2×</span>
@@ -180,6 +175,12 @@
       <p id="erro-texto"></p>
       <a id="erro-abrir-yt" class="btn" href="#" target="_blank" rel="noopener" hidden>Abrir no YouTube</a>
     </div>
+    <!-- P35: pausa ou play no meio do vídeo. Um toque no vídeo mostra; tocando, some em 2 s; pausado, fica.
+         É o último da área: os avisos que ocupam o meio, logo acima, escondem o botão pelo CSS -->
+    <button id="btn-play-video" type="button" class="btn-play-video" aria-label="Tocar">
+      <svg class="ico-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg>
+      <svg class="ico-pausa" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h3.5v14H7z"/><path d="M13.5 5H17v14h-3.5z"/></svg>
+    </button>
   </div>
 
   <div id="faixa" class="faixa">
@@ -461,7 +462,7 @@
       </ul>
       <button id="btn-ver-gestos" type="button" class="btn">Ver como avançar e retroceder o vídeo</button>
       <ul class="lista-gestos">
-        <li><b>Segurar</b> o dedo no vídeo: o vídeo anda em <b>2×</b> enquanto o dedo estiver na tela; ao soltar, volta à velocidade de antes. <b>Tocar</b> no vídeo: toca ou pausa.</li>
+        <li><b>Segurar</b> o dedo no vídeo: o vídeo anda em <b>2×</b> enquanto o dedo estiver na tela; ao soltar, volta à velocidade de antes. <b>Tocar</b> no vídeo: mostra os botões de pausa e de tela cheia; tocar de novo fora deles esconde.</li>
         <li>Tocar numa <b>palavra</b> da legenda: mostra o significado dela, com os botões <b>Copiar</b>, <b>Copiar frase</b> e <b>Dicionário</b> (abre o dicionário para ver mais detalhes).</li>
         <li><b>Segurar</b> o dedo em qualquer lugar da legenda: <b>repete</b> a fala atual na hora (volta ao começo dela).</li>
         <li>Para ir a qualquer ponto: arraste a barra do tempo.</li>

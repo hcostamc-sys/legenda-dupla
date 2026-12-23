@@ -106,3 +106,6 @@ Ordem: o P27 entra antes do P23 (rápido e corrige falha do P20). Versões do AP
 ## Pedido de 23/12/2026 (à tarde, com dois prints)
 1. Botão de tela cheia fora do lugar, em pé e em tela cheia: tem de ficar no canto inferior direito do vídeo → P35. Causa: era preso ao quadro 16:9 e o vídeo do print é 2:1.
 2. No menu da tradução, opção de desativar a legenda, só em tela cheia → P35. Suposição: vale também para o celular deitado e fica guardada.
+
+## Pedido de 23/12/2026 (à tarde, comparando com o YouTube oficial)
+- Botões ao tocar no vídeo: o toque só mostra pausa e tela cheia (2 s, somem com outro toque), quem pausa é o botão; pausado, o play fica; tela cheia começa limpa → ajuste dentro do P35 (troca o item 3 do P33). Texto completo e critérios no fim do arquivo do P35.

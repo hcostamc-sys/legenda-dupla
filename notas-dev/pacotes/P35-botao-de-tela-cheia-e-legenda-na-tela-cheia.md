@@ -92,3 +92,10 @@ Suposições: em tela cheia, as barras (título, tempo e botões de baixo) apare
 - [ ] Botão de tela cheia tocando → tela cheia sem nada na tela, sem pausar.
 - [ ] Pausa → vira play e fica com a tela cheia até tocar em play, também ao entrar e sair da tela cheia.
 - [ ] Pausado, toque fora dos botões → somem e o vídeo fica pausado e limpo; outro toque traz de volta.
+
+Feito (`ld-v74`, só página).
+- Medido na tela deitada de 780×360, com vídeo 2:1 e 4:3: legenda curta fica na linha do botão de tela cheia e o botão do meio quase não sai do centro (9 px); legenda larga ou de duas linhas sobe para cima do botão, e o do meio sobe junto. Nada se sobrepõe. Só com letra muito grande e fala muito longa o botão ainda pode encostar na legenda.
+- Dedo na barra do tempo ou menu da tradução aberto: os 2 s não contam.
+- Parada de menos de 0,4 s avisada pelo player não faz os botões aparecerem em tela cheia.
+- Conferido: `node --test` (só o teste de desempenho de sempre falha), os 40 casos do `tests/e2e_test.py` (4, 24 e 26 são deste ajuste), tela cheia pelo botão com toque de dedo simulado (nenhum quadro com botão à mostra ao ampliar tocando) e o player real do YouTube em modo celular (toque, pausa, limpo, play, girar, mudar de fala).
+- Só dá para conferir no celular: a tela cheia de verdade do Android e a suavidade por cima do vídeo.

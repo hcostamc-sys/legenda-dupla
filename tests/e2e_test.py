@@ -174,6 +174,24 @@ def tocar_rapido(page, seletor):
     page.mouse.up()
 
 
+def tocar_fora(page):
+    """Toque rápido no vídeo, fora dos botões (no alto, à esquerda do meio)."""
+    c = page.locator('#area-video').bounding_box()
+    page.mouse.move(c['x'] + c['width'] * 0.25, c['y'] + c['height'] * 0.3)
+    page.mouse.down()
+    time.sleep(0.05)
+    page.mouse.up()
+
+
+def controles(page):
+    """O que está à mostra por cima do vídeo: 'nada', 'pausa' ou 'play' (os dois com o botão de tela cheia)."""
+    return page.evaluate("""() => { const v = (q) => { const e = getComputedStyle(document.querySelector(q)); return e.opacity > 0.98 && e.pointerEvents === 'auto'; };
+        const some = (q) => { const e = getComputedStyle(document.querySelector(q)); return e.opacity < 0.02 && e.pointerEvents === 'none'; };
+        const icone = getComputedStyle(document.querySelector('#btn-play-video .ico-play')).display === 'none' ? 'pausa' : 'play';
+        if (v('#btn-play-video') && v('#btn-tela-cheia')) return icone;
+        return some('#btn-play-video') && some('#btn-tela-cheia') ? 'nada' : 'no meio da troca'; }""")
+
+
 resultados = []
 
 
@@ -278,20 +296,23 @@ def t_arrastar(page):
     page.evaluate("window.__ld.S.ajustes.inverterArraste = false")
 
 
-@caso('4. Toque curto pausa e toca; segurar o dedo no vídeo anda em 2× até soltar')
+@caso('4. Toque mostra os botões do vídeo, que pausam e tocam; segurar o dedo no vídeo anda em 2× até soltar')
 def t_toque(page):
     esperar(lambda: estado(page) == 1, msg='tocando antes do toque')
     tocar_rapido(page, '#camada-gestos')
-    esperar(lambda: estado(page) == 2, msg='pausou com toque')
-    # P12: o toque mostra o botão de tela cheia no canto inferior direito do vídeo
-    expect(page.locator('#btn-tela-cheia')).to_have_class(re.compile(r'\bvisivel\b'))
+    esperar(lambda: controles(page) == 'pausa', msg='o toque mostrou os botões')
+    assert estado(page) == 1, 'o toque no vídeo pausou'
+    page.click('#btn-play-video')
+    esperar(lambda: estado(page) == 2, msg='pausou pelo botão do meio')
+    esperar(lambda: controles(page) == 'play', msg='a pausa virou play')
+    # P12: botão de tela cheia no canto inferior direito do vídeo
     v, b = page.locator('#area-video').bounding_box(), page.locator('#btn-tela-cheia').bounding_box()
     assert b['x'] + b['width'] > v['x'] + v['width'] - 20 and b['x'] > v['x'] + v['width'] / 2, (b, v)
     assert b['y'] + b['height'] > v['y'] + v['height'] - 20, (b, v)
     page.screenshot(path=os.path.join(CAPTURAS, 'p12-tela-cheia-direita.png'))
-    tocar_rapido(page, '#camada-gestos')
-    esperar(lambda: estado(page) == 1, msg='voltou a tocar com toque')
-    time.sleep(1.0)
+    page.click('#btn-play-video')
+    esperar(lambda: estado(page) == 1, msg='voltou a tocar pelo botão do meio')
+    esperar(lambda: controles(page) == 'nada', msg='os botões sumiram')
     vel = lambda: page.evaluate('window.__ld.S.player.velocidade()')
     vel0 = vel()
     salva = page.evaluate('window.__ld.S.ajustes.velocidade')
@@ -310,8 +331,9 @@ def t_toque(page):
     assert page.evaluate('window.__ld.S.ajustes.velocidade') == salva  # o 2× não é salvo
     assert page.locator('#retorno-gesto').inner_text().strip() != '↻ Repetindo'  # segurar não repete mais
     # pausado: anda em 2× enquanto segura e pausa de novo ao soltar
-    tocar_rapido(page, '#camada-gestos')
+    page.click('#btn-play')
     esperar(lambda: estado(page) == 2, msg='pausou')
+    page.mouse.move(caixa['x'] + caixa['width'] / 2, caixa['y'] + caixa['height'] / 2)
     page.mouse.down()
     esperar(lambda: estado(page) == 1 and vel() == 2, msg='pausado + segurar: toca em 2×')
     page.mouse.up()
@@ -2901,7 +2923,7 @@ def t_curtir_video(browser, base, en, pt):
     ctx.close()
 
 
-@caso('24. Toque dos lados da legenda muda de fala; ícone de play/pausa no toque do vídeo (P33)')
+@caso('24. Toque dos lados da legenda muda de fala (P33); botões de pausa/play no toque do vídeo (P35)')
 def t_toque_dos_lados(browser, base, en, pt):
     os.makedirs(CAPTURAS, exist_ok=True)
     ctx = browser.new_context(locale='pt-BR', viewport={'width': 360, 'height': 640}, device_scale_factor=2)
@@ -2924,36 +2946,87 @@ def t_toque_dos_lados(browser, base, en, pt):
     caixa = page.locator('#caixa-legenda').bounding_box()
     esq, dir_ = caixa['x'] + 12, caixa['x'] + caixa['width'] - 12
     meio = caixa['y'] + caixa['height'] / 2
-    cartao, retorno, icone = page.locator('#cartao-palavra'), page.locator('#retorno-gesto'), page.locator('#icone-play')
-    visivel = re.compile(r'\bvisivel\b')
+    cartao, retorno = page.locator('#cartao-palavra'), page.locator('#retorno-gesto')
+    botao = page.locator('#btn-play-video')
+    fica = lambda v, seg: all((time.sleep(0.1), controles(page) == v)[1] for _ in range(int(seg * 10)))
 
     time.sleep(3)  # entrada suave
-    # Toque no vídeo: pausa no meio do vídeo, por 1 s e com movimento ao entrar; de novo: play
-    tocar_rapido(page, '#camada-gestos')
-    esperar(lambda: estado(page) == 2, msg='pausou')
+    # Tocando: o toque mostra pausa e tela cheia, aos poucos, sem parar o vídeo; somem sozinhos em 2 s
+    assert controles(page) == 'nada', controles(page)
+    page.evaluate("""() => { window.__op = []; const r = () => { window.__op.push(['#btn-play-video', '#btn-tela-cheia'].map((q) => Number(getComputedStyle(document.querySelector(q)).opacity)));
+        if (window.__op.length < 400) requestAnimationFrame(r); }; r(); }""")
     t0 = time.time()
-    expect(icone).to_have_class(visivel)
-    expect(page.locator('#icone-play .ico-pausa')).to_be_visible()
-    expect(page.locator('#icone-play .ico-play')).to_be_hidden()
-    movimento = "() => ['#icone-play', '#icone-play .ico-play', '#icone-play .ico-pausa path'].map((q) => getComputedStyle(document.querySelector(q)).animationName)"
-    assert page.evaluate(movimento) == ['icone-play-entra', 'icone-play-desliza', 'icone-pausa-junta'], page.evaluate(movimento)
-    time.sleep(0.4)
-    v, c = page.locator('#area-video').bounding_box(), icone.bounding_box()
+    tocar_fora(page)
+    esperar(lambda: controles(page) == 'pausa', msg='pausa e tela cheia à mostra')
+    v, c = page.locator('#area-video').bounding_box(), botao.bounding_box()
     assert abs((c['x'] + c['width'] / 2) - (v['x'] + v['width'] / 2)) < 1, (c, v)
     assert abs((c['y'] + c['height'] / 2) - (v['y'] + v['height'] / 2)) < 1, (c, v)
-    page.screenshot(path=os.path.join(CAPTURAS, 'p33-pausa-360.png'))
-    expect(icone).not_to_have_class(visivel, timeout=1500)
-    assert 0.8 < time.time() - t0 < 1.5, f'ícone ficou {time.time() - t0:.2f} s'
-    tocar_rapido(page, '#camada-gestos')
+    page.screenshot(path=os.path.join(CAPTURAS, 'p35-pausa-360.png'))
+    esperar(lambda: controles(page) == 'nada', msg='sumiram sozinhos')
+    assert 2.0 < time.time() - t0 < 2.9, f'ficaram {time.time() - t0:.2f} s'
+    for k in (0, 1):  # entraram e saíram aos poucos
+        op = [o[k] for o in page.evaluate('window.__op')]
+        auge = op.index(1)
+        assert any(0.02 < o < 0.98 for o in op[:auge]) and any(0.02 < o < 0.98 for o in op[auge:]), ('de uma vez', k, op)
+    assert estado(page) == 1, 'o toque no vídeo pausou'
+    # Segundo toque fora dos botões: somem antes dos 2 s, tocando
+    tocar_fora(page)
+    esperar(lambda: controles(page) == 'pausa', msg='à mostra')
+    t0 = time.time()
+    tocar_fora(page)
+    esperar(lambda: controles(page) == 'nada', msg='sumiram no toque')
+    assert time.time() - t0 < 1 and estado(page) == 1
+    # Pausa: vira play, com movimento, e fica até tocar no play
+    tocar_fora(page)
+    esperar(lambda: controles(page) == 'pausa', msg='à mostra')
+    botao.click()
+    assert controles(page) == 'play', 'o ícone não mudou na hora'
+    movimento = "() => ['#btn-play-video', '#btn-play-video .ico-play', '#btn-play-video .ico-pausa path'].map((q) => getComputedStyle(document.querySelector(q)).animationName)"
+    assert page.evaluate(movimento) == ['play-video-pulo', 'play-video-desliza', 'play-video-junta'], page.evaluate(movimento)
+    esperar(lambda: estado(page) == 2, msg='pausou')
+    expect(botao).to_have_attribute('aria-label', 'Tocar')
+    page.screenshot(path=os.path.join(CAPTURAS, 'p35-play-360.png'))
+    assert fica('play', 3), 'pausado, os botões sumiram sozinhos'
+    # Deslizar em cima do botão muda de fala, continua pausado e o botão volta depois do aviso
+    i = exibida(page)
+    arrastar(page, '#btn-play-video', -100)
+    esperar(lambda: exibida(page) == i + 1, msg='deslizar no botão avança')
+    assert controles(page) != 'play', 'o botão ficou por cima do aviso de Avançar'
+    esperar(lambda: controles(page) == 'play', msg='o botão voltou')
+    assert estado(page) == 2, 'deslizar no botão fez tocar'
+    # Pausado, toque fora: imagem limpa, sem tocar; outro toque traz de volta
+    tocar_fora(page)
+    esperar(lambda: controles(page) == 'nada', msg='pausado e limpo')
+    assert fica('nada', 1) and estado(page) == 2
+    page.screenshot(path=os.path.join(CAPTURAS, 'p35-limpo-360.png'))
+    tocar_fora(page)
+    esperar(lambda: controles(page) == 'play', msg='voltaram')
+    # Play: vira pausa e some em 2 s
+    botao.click()
+    assert controles(page) == 'pausa'
     esperar(lambda: estado(page) == 1, msg='tocou')
-    expect(page.locator('#icone-play .ico-play')).to_be_visible()
-    expect(page.locator('#icone-play .ico-pausa')).to_be_hidden()
-    assert page.evaluate(movimento) == ['icone-play-entra', 'icone-play-desliza', 'icone-pausa-junta'], page.evaluate(movimento)
-    time.sleep(0.3)
-    page.screenshot(path=os.path.join(CAPTURAS, 'p33-play-360.png'))
-    page.click('#btn-play')  # mudou por outro botão: o ícone velho some
-    expect(icone).not_to_have_class(visivel, timeout=500)
-    esperar(lambda: estado(page) == 2, msg='pausou pelo botão')
+    esperar(lambda: controles(page) == 'nada', limite=3, msg='sumiram depois do play')
+    # Botão amarelo de baixo: não mostra nada no vídeo; com os botões à mostra, o do meio acompanha
+    page.click('#btn-play')
+    esperar(lambda: estado(page) == 2, msg='pausou pelo botão amarelo')
+    assert fica('nada', 0.5)
+    tocar_fora(page)
+    esperar(lambda: controles(page) == 'play', msg='à mostra')
+    page.click('#btn-play')
+    esperar(lambda: controles(page) == 'pausa', msg='acompanhou o botão amarelo')
+    esperar(lambda: controles(page) == 'nada', msg='sumiram')
+    # Segurar (2×) com o vídeo pausado e os botões à mostra: somem enquanto segura e voltam ao soltar
+    tocar_fora(page)
+    esperar(lambda: controles(page) == 'pausa', msg='à mostra')
+    botao.click()
+    esperar(lambda: estado(page) == 2, msg='pausou')
+    page.mouse.move(v['x'] + 40, v['y'] + 60)
+    page.mouse.down()
+    esperar(lambda: estado(page) == 1 and controles(page) == 'nada', msg='2× sem botões')
+    page.mouse.up()
+    esperar(lambda: estado(page) == 2 and controles(page) == 'play', msg='pausado de novo, com os botões')
+    tocar_fora(page)
+    esperar(lambda: controles(page) == 'nada', msg='limpo')
 
     # Lados da legenda, nos dois modos; pausado continua pausado
     for _ in range(2):
@@ -3061,8 +3134,69 @@ def t_tela_cheia(browser, base, en, pt):
     formato(1.33, 'OUTROVIDEO0')
     d, b, _ = folgas(2)
     assert perto(d, 6) and perto(b, 6), (d, b)
-    tocar_rapido(page, '#camada-gestos')
+    # Tocando, girar (ou o botão de tela cheia) amplia sem nada por cima do vídeo, nem de relance
+    mostra = "['#barra-topo', '#faixa', '#barra-botoes', '#btn-tela-cheia', '#btn-play-video'].map((q) => Number(getComputedStyle(document.querySelector(q)).opacity))"
+    page.evaluate("""() => { window.__op = []; const r = () => { if (document.body.classList.contains('imersivo')) window.__op.push(%s); requestAnimationFrame(r); }; r(); }""" % mostra)
+    tocar_fora(page)
+    esperar(lambda: controles(page) == 'pausa', msg='botões à mostra em pé')
+    page.set_viewport_size(deitado)
+    esperar(lambda: page.evaluate('window.__op.length') > 20, msg='quadros em tela cheia')
+    assert page.evaluate('window.__op.flat().every((o) => o === 0)'), page.evaluate('window.__op.slice(0, 30)')
+    assert estado(page) == 1, 'ampliar pausou'
+    page.screenshot(path=os.path.join(CAPTURAS, 'p35-deitado-sem-nada.png'))
+    # Um toque traz os botões e as barras; em 2 s some tudo
+    tocar_fora(page)
+    esperar(lambda: page.evaluate(mostra) == [1, 1, 1, 1, 1], msg='botões e barras')
+    esperar(lambda: page.evaluate(mostra) == [0, 0, 0, 0, 0], limite=3, msg='sumiu tudo')
+    # Mudar de fala tocando, mesmo com o player avisando "pausado" por um instante, não traz nada; parar de fora, sim
+    page.evaluate("() => { const p = window.__ld.S.player; p.pausar(); setTimeout(() => p.tocar(), 150); }")
+    for _ in range(10):
+        time.sleep(0.1)
+        assert page.evaluate(mostra) == [0, 0, 0, 0, 0], page.evaluate(mostra)
+    page.evaluate('window.__ld.S.player.pausar()')
+    esperar(lambda: controles(page) == 'play', msg='parou de fora: botões à mostra')
+    page.click('#btn-play')
+    esperar(lambda: estado(page) == 1 and page.evaluate(mostra) == [0, 0, 0, 0, 0], msg='tocou e sumiu tudo')
+    # Pausado, toque fora deixa limpo; mudar de fala não suja a imagem
+    tocar_fora(page)
+    esperar(lambda: controles(page) == 'pausa', msg='à mostra')
+    page.click('#btn-play-video')
     esperar(lambda: estado(page) == 2, msg='pausou')
+    tocar_fora(page)
+    esperar(lambda: page.evaluate(mostra) == [0, 0, 0, 0, 0], msg='pausado e limpo')
+    arrastar(page, '#camada-gestos', -150)
+    time.sleep(0.8)
+    assert page.evaluate(mostra) == [0, 0, 0, 0, 0] and estado(page) == 2
+    page.set_viewport_size(pe)
+    expect(page.locator('body')).not_to_have_class(re.compile('imersivo'))
+    # Pelo botão: pausado, pausa/play e tela cheia ficam na tela ao entrar e ao sair; tocando, entra e sai sem nada
+    imersivo = lambda: page.evaluate("!!document.fullscreenElement && document.body.classList.contains('imersivo')")
+    tocar_fora(page)
+    esperar(lambda: controles(page) == 'play', msg='pausado com os botões')
+    for entrou in (True, False):
+        page.click('#btn-tela-cheia')
+        esperar(lambda: imersivo() == entrou, msg='trocou a tela cheia')
+        time.sleep(2.5)
+        assert controles(page) == 'play' and estado(page) == 2, ('pausado', entrou, controles(page))
+    page.click('#btn-play-video')
+    esperar(lambda: estado(page) == 1, msg='tocando')
+    for entrou in (True, False):
+        esperar(lambda: controles(page) == 'nada', msg='sem nada')
+        tocar_fora(page)
+        esperar(lambda: controles(page) == 'pausa', msg='à mostra')
+        page.evaluate('window.__op = []')
+        page.click('#btn-tela-cheia')
+        esperar(lambda: imersivo() == entrou, msg='trocou a tela cheia')
+        assert controles(page) == 'nada' and estado(page) == 1, ('tocando', entrou, controles(page))
+        if entrou:
+            time.sleep(0.4)
+            assert page.evaluate(mostra) == [0, 0, 0, 0, 0], page.evaluate(mostra)
+    page.click('#btn-play')
+    esperar(lambda: estado(page) == 2, msg='pausou')
+    page.evaluate('window.__ld.S.player.irPara(22.6)')
+    esperar(lambda: exibida(page) == 10, msg='fala 11')
+    tocar_fora(page)
+    esperar(lambda: controles(page) == 'play', msg='pausado com os botões')
     time.sleep(0.4)
     page.screenshot(path=os.path.join(CAPTURAS, 'p35-em-pe.png'))
     # Em pé o menu não tem a opção
@@ -3071,7 +3205,7 @@ def t_tela_cheia(browser, base, en, pt):
     expect(opcao).to_be_hidden()
     expect(page.locator('.menu-linha')).to_be_hidden()
 
-    # Deitado: o menu aberto fecha; botão na imagem, logo acima da barra do tempo; legenda acima do botão
+    # Deitado: o menu aberto fecha; pausado, os botões continuam; o de tela cheia na imagem, logo acima da barra do tempo
     page.set_viewport_size(deitado)
     expect(page.locator('body')).to_have_class(re.compile('imersivo'))
     expect(menu).to_be_hidden()
@@ -3080,9 +3214,29 @@ def t_tela_cheia(browser, base, en, pt):
         formato(prop)
         d, b, barra = folgas(prop)
         assert perto(d, 6) and b >= 6 and 0 <= barra <= 6, (prop, d, b, barra)
+    assert controles(page) == 'play', 'pausado, os botões sumiram ao ampliar'
+    # A legenda não fica debaixo de nenhum botão: curta, na linha do de tela cheia; larga ou alta, acima dele, e o do
+    # meio sobe o que faltar
+    falas = {'curta': ('Line 11 of the test, with words.', 'Linha 11 do teste, com ação.'),
+             'larga': ('One single line that is really wide enough to reach the button on the right', 'Uma linha só, larga o bastante para chegar até o botão do lado direito'),
+             'alta': ('A very long sentence that needs two whole lines on the screen of the phone, even when it is on its side and wide',
+                      'Uma frase bem comprida, que precisa de duas linhas inteiras na tela do celular, mesmo com ele deitado e bem largo')}
+    for prop in (2, 1.33):
+        formato(prop)
+        for nome, (l1, l2) in falas.items():
+            page.evaluate("""([a, b]) => { const f = document.querySelectorAll('#legenda-sobre > div'); f[0].textContent = a; f[1].textContent = b; }""", [l1, l2])
+            time.sleep(0.5)
+            r = page.evaluate("""() => { const c = (q) => { const r = document.querySelector(q).getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; };
+                return { l1: c('#legenda-sobre .l1'), l2: c('#legenda-sobre .l2'), play: c('#btn-play-video'), cheia: c('#btn-tela-cheia'), barra: c('#barra-progresso'), topo: c('.caixa-titulo') }; }""")
+            bate = lambda a, b: a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3]
+            page.screenshot(path=os.path.join(CAPTURAS, f'p35-deitado-{nome}-{prop}.png'))
+            for l in ('l1', 'l2'):
+                assert not any(bate(r[l], r[q]) for q in ('play', 'cheia', 'barra')), (prop, nome, l, r)
+            assert not bate(r['play'], r['topo']), (prop, nome, r)
+            if nome == 'curta':
+                assert abs((r['play'][1] + r['play'][3]) / 2 - deitado['height'] / 2) < 16, ('longe do meio', r)
+    page.evaluate("([a, b]) => { const f = document.querySelectorAll('#legenda-sobre > div'); f[0].textContent = a; f[1].textContent = b; }", list(falas['curta']))
     formato(2)
-    leg, bt = sobre.bounding_box(), page.locator('#btn-tela-cheia').bounding_box()
-    assert leg['y'] + leg['height'] <= bt['y'], (leg, bt)
     page.screenshot(path=os.path.join(CAPTURAS, 'p35-deitado.png'))
     page.click('#btn-traducao')
     expect(opcao).to_be_visible()

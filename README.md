@@ -24,7 +24,7 @@ De cima para baixo: o vídeo, a barra do tempo, a caixa da legenda e, embaixo de
 | Retroceder o vídeo (até a fala anterior) | Deslizar para a **direita**, ou tocar no **lado esquerdo** da legenda (fora das palavras) | Seta ← |
 | Acelerar para 2× enquanto segura (versão 14) | Segurar o dedo no vídeo: aparece o selo **2× ▶▶** no topo do vídeo; ao soltar, volta à velocidade dos Ajustes (pausado: anda em 2× e pausa de novo ao soltar) | — |
 | Repetir a fala | — | R ou ↓ |
-| Tocar / pausar | Toque no vídeo (o ícone de play ou de pausa aparece por 1 s), ou o botão amarelo | Espaço |
+| Tocar / pausar | Toque no vídeo e depois no botão do meio (⏸ ou ▶), ou o botão amarelo. Tocando, os botões do vídeo somem em 2 s ou com um toque fora deles; pausado, ficam na tela até o ▶ ou até um toque fora deles | Espaço |
 | Ir a qualquer ponto | Arrastar a barra do tempo | Igual |
 | Traduzir ou copiar uma palavra | Toque na palavra da linha de cima | Clique na palavra |
 | Repetir a fala atual sem parar | Botão **Loop** (seta com 1); toque de novo para desligar | L |
@@ -33,7 +33,7 @@ De cima para baixo: o vídeo, a barra do tempo, a caixa da legenda e, embaixo de
 | Tradução: mostrar sempre, só quando pausar ou desativar | Botão **文A** abre um menu pequeno | T (troca de modo) |
 | Tirar a legenda de cima do vídeo em tela cheia | Botão **文A** → **Desativar legenda** (só aparece em tela cheia ou com o celular deitado; em pé, a caixa de legenda sempre mostra as falas) | Igual |
 | Velocidade | ⚙ Ajustes → Velocidade (no app Android, versão 8: abaixo de 1×, de 0,05 em 0,05: 0,95×, 0,90×… até 0,60×; mais devagar que isso a fala fica distorcida) | [ e ] |
-| Tela cheia (gira para deitado) | Toque no vídeo: o botão ⛶ aparece no canto inferior direito da imagem | F |
+| Tela cheia (gira para deitado) | Toque no vídeo: o botão ⛶ aparece no canto inferior direito da imagem. Tocando, a tela cheia começa sem nenhum botão; um toque traz os botões e a barra do tempo | F |
 | Liberar o toque no vídeo por 10 s (para tocar em **Pular anúncio**) | Botão 👆 no topo (toque de novo para cancelar). No app Android novo não há 👆: aparece o botão **Pular anúncio** | Igual |
 
 Padrão de quem acabou de instalar: falas em **Lista** e tradução **Mostrar sempre**.

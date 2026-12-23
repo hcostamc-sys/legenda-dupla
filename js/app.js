@@ -134,7 +134,7 @@ const S = {
   velConfirmada: 1,
   velPedida: null,
   velArrastando: false, // dedo na barra de velocidade (versão 22)
-  rapido: null, // segurando o dedo no vídeo: { pausarAoSoltar } enquanto anda em 2×
+  rapido: null, // segurando o dedo no vídeo: { pausarAoSoltar, controles } enquanto anda em 2×
   velFina: false, // gancho v5 do app Android: velocidades de 0,05 em 0,05
   tocandoLogico: false, // 1, ou 3 (carregando) logo depois de 1
   ajustouVelInicio: false,
@@ -144,7 +144,6 @@ const S = {
   ultimoSalvamento: 0,
   arrastandoBarra: false,
   telaLigada: null,
-  timerFaixa: null,
   formatoVideo: 0, // P35: largura ÷ altura da imagem (gancho v8, app 42+); 0 = não se sabe, vale 16:9
   vindoDaBiblioteca: false,
   origem: 'youtube', // de onde o vídeo foi aberto: 'youtube' ou 'biblioteca' (app novo: para onde voltar)
@@ -249,7 +248,6 @@ let timerSelo = null;
 function selo(msg, ms = 1300, icone = '', desligado = false) {
   const el = $('#selo-controle');
   if (!el || $('#tela-assistir').hidden) { toast(msg, ms); return; }
-  esconderIconePlay();
   const caixa = el.querySelector('.selo-icone');
   caixa.textContent = '';
   if (icone.startsWith('<')) caixa.innerHTML = icone;
@@ -306,7 +304,6 @@ const SVG_AVANCAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18l
 
 /** Aviso rápido no meio do vídeo depois de um gesto. acao 'voltar' ou 'avancar' põe o ícone. */
 function mostrarRetorno(texto, acao = '') {
-  esconderIconePlay();
   const el = $('#retorno-gesto');
   el.textContent = '';
   const rotulo = document.createElement('span');
@@ -322,27 +319,6 @@ function mostrarRetorno(texto, acao = '') {
   el.classList.add('visivel');
   clearTimeout(timerRetorno);
   timerRetorno = setTimeout(() => el.classList.remove('visivel'), 500);
-}
-
-// P33: ícone no meio do vídeo a cada toque nele: play quando o toque fez tocar, pausa quando pausou.
-const ICONE_PLAY_MS = 1000;
-let timerIconePlay = null;
-
-function mostrarIconePlay(tocou) {
-  const el = $('#icone-play');
-  $('#retorno-gesto').classList.remove('visivel');
-  $('#selo-controle').classList.remove('visivel');
-  el.classList.remove('visivel');
-  el.classList.toggle('tocou', tocou);
-  void el.offsetWidth; // recomeça a animação em toques seguidos
-  el.classList.add('visivel');
-  clearTimeout(timerIconePlay);
-  timerIconePlay = setTimeout(esconderIconePlay, ICONE_PLAY_MS);
-}
-
-function esconderIconePlay() {
-  clearTimeout(timerIconePlay);
-  $('#icone-play').classList.remove('visivel');
 }
 
 function vibrar() {
@@ -1042,6 +1018,7 @@ async function abrirVideo(reg, inicio, origem = 'youtube') {
   S.pronto = false;
   S.primeiroPlay = false;
   S.tocandoLogico = false;
+  zerarControles();
   S.ajustouVelInicio = false;
   S.tituloConferido = false;
   S.gestosNestaAbertura = false;
@@ -2480,14 +2457,13 @@ function aoMudarEstado(st) {
   if (st === 1) { S.fundo.pausaSistema = false; avisarMidiaTocando(); }
   else if (st === 2 || st === 0) avisarMidia('pausado');
   atualizarBotaoPlay();
+  controlesAoMudarEstado();
   if (S.tocandoLogico !== antes) renderLegenda(false); // modo "só quando pausar"
   if (S.tocandoLogico) {
     pedirTelaLigada();
-    if (st === 1 && document.body.classList.contains('faixa-visivel')) mostrarFaixa(); // só reinicia os 3 s
   } else if (st !== 3) {
     soltarTelaLigada();
     if (st === 2 || st === 0) salvarPosicao();
-    if (document.body.classList.contains('imersivo')) mostrarFaixa();
   }
   if (!S.raf && !S.lacoFundo) iniciarLaco();
 }
@@ -2527,9 +2503,10 @@ function atualizarBotaoPlay() {
 function alternarPlay() {
   const p = S.player;
   if (!p) return;
-  esconderIconePlay(); // P33: o ícone do último toque no vídeo já não vale
   if (!S.primeiroPlay) { tocarPrimeiraVez(); return; }
-  if (p.estado() === 1) p.pausar(); else p.tocar();
+  pedirAoPlayer(p.estado() !== 1);
+  // Em pé, o botão amarelo não mostra nada por cima do vídeo; em tela cheia ele faz parte dos botões que aparecem.
+  if (document.body.classList.contains('imersivo')) mostrarControles(); else contarControles();
 }
 
 // ============================================================ como avançar e retroceder o vídeo (explicação) e entrada suave
@@ -4870,8 +4847,8 @@ function acelerarSegurando() {
   const st = p.estado();
   const pausado = st === 2;
   if (!pausado && st !== 1 && st !== 3) return;
-  esconderIconePlay();
-  S.rapido = { pausarAoSoltar: pausado };
+  S.rapido = { pausarAoSoltar: pausado, controles: controlesVisiveis() };
+  esconderControles();
   velocidadeMomentanea(VEL_RAPIDA);
   if (pausado) p.tocar();
   const selo = $('#selo-rapido');
@@ -4890,7 +4867,10 @@ function soltarAceleracao() {
   const p = S.player;
   if (!p) return;
   velocidadeMomentanea(velocidadeSalvaAlvo());
-  if (r.pausarAoSoltar && !S.anuncio.ativo) p.pausar();
+  if (r.pausarAoSoltar && !S.anuncio.ativo) {
+    pedirAoPlayer(false);
+    if (r.controles) mostrarControles(); // estava pausado com os botões na tela: eles voltam
+  }
 }
 
 /** Some com o selo do 2× (sem mexer no player). */
@@ -5542,17 +5522,9 @@ function ligarLinhaDoCanal() {
 
 // ============================================================ gestos
 
+/** Toque no vídeo, fora dos botões: só mostra ou esconde os botões. Quem toca e pausa é o botão do meio. */
 function toqueNoVideo() {
-  alternarBotaoTelaCheia();
-  if (document.body.classList.contains('imersivo') && !document.body.classList.contains('faixa-visivel')) {
-    mostrarFaixa();
-    return;
-  }
-  const tocou = S.player?.estado() !== 1; // o que o alternarPlay vai fazer (lido antes: o player demora a responder)
-  const mostrar = !!S.player && S.primeiroPlay;
-  alternarPlay();
-  if (mostrar) mostrarIconePlay(tocou); // P33
-  if (document.body.classList.contains('imersivo')) mostrarFaixa();
+  if (controlesVisiveis()) esconderControles(); else mostrarControles();
 }
 
 const PALAVRA_PERTO_PX = 10; // errar a palavra por até isso ainda é tocar nela (P33)
@@ -5633,6 +5605,121 @@ function liberarToque() {
   timerToqueLivre = setInterval(atualizar, 250);
 }
 
+// ============================================================ botões por cima do vídeo (como no app do YouTube)
+// Um toque no vídeo mostra o botão do meio (pausa ou play) e o de tela cheia; em tela cheia ou deitado, também as barras.
+// Tocando, somem em CONTROLES_MS ou no toque seguinte. Pausado, ficam até o play, ou até um toque fora deles, que deixa
+// a imagem limpa. Tudo aparece e some junto, pela classe faixa-visivel do body.
+
+const CONTROLES_MS = 2000;
+const RESPOSTA_PLAYER_MS = 3000; // sem resposta do player até aqui, o ícone volta ao estado de verdade
+const PARADA_MS = 400; // parada mais curta que isso (o player pode avisar "pausado" ao mudar de fala) não é pausa
+// tocando: o que o botão do meio mostra (muda no toque, antes de o player responder); pedido: timer que espera o player
+const CTRL = { tocando: false, pedido: 0, timer: 0 };
+
+function controlesVisiveis() {
+  return document.body.classList.contains('faixa-visivel');
+}
+
+function mostrarControles() {
+  document.body.classList.add('faixa-visivel');
+  contarControles();
+}
+
+function esconderControles() {
+  clearTimeout(CTRL.timer);
+  document.body.classList.remove('faixa-visivel');
+}
+
+/** (Re)começa a contagem para os botões sumirem. Pausado não conta: eles ficam. */
+function contarControles() {
+  clearTimeout(CTRL.timer);
+  if (!CTRL.tocando || !controlesVisiveis()) return;
+  CTRL.timer = setTimeout(() => {
+    // Arrastando a barra do tempo ou com o menu da tradução aberto: a pessoa ainda está usando.
+    if (S.arrastandoBarra || aberto($('#menu-traducao'))) contarControles(); else esconderControles();
+  }, CONTROLES_MS);
+}
+
+function mudarIconeDoVideo(tocando) {
+  CTRL.tocando = tocando;
+  const b = $('#btn-play-video');
+  b.classList.toggle('tocando', tocando);
+  b.setAttribute('aria-label', tocando ? 'Pausar' : 'Tocar');
+  b.classList.remove('mudou');
+  if (!controlesVisiveis()) return;
+  void b.offsetWidth; // recomeça a animação em toques seguidos
+  b.classList.add('mudou');
+}
+
+/** Toca ou pausa e já muda o ícone: o player demora um pouco a responder. */
+function pedirAoPlayer(tocar) {
+  mudarIconeDoVideo(tocar);
+  clearTimeout(CTRL.pedido);
+  CTRL.pedido = setTimeout(() => { CTRL.pedido = 0; controlesAoMudarEstado(true); }, RESPOSTA_PLAYER_MS);
+  if (tocar) S.player.tocar(); else S.player.pausar();
+}
+
+function tocarBotaoDoVideo() {
+  if (!S.player) return;
+  pedirAoPlayer(!CTRL.tocando);
+  contarControles();
+}
+
+/** O player mudou de estado (resposta ao toque, notificação, fim do vídeo...). certo: já esperou, vale o que está agora. */
+function controlesAoMudarEstado(certo = false) {
+  // Carregando (3) não muda o ícone: o vídeo segue no que já estava pedido.
+  const tocando = S.tocandoLogico || (CTRL.tocando && S.player?.estado() === 3);
+  if (tocando === CTRL.tocando) { clearTimeout(CTRL.pedido); CTRL.pedido = 0; return; }
+  if (CTRL.pedido) return; // ainda não respondeu ao toque
+  if (!tocando && !certo) {
+    CTRL.pedido = setTimeout(() => { CTRL.pedido = 0; controlesAoMudarEstado(true); }, PARADA_MS);
+    return;
+  }
+  mudarIconeDoVideo(tocando);
+  // Em tela cheia, parar sem ser pelos botões (notificação, fim do vídeo) traz os botões: não há outro na tela.
+  if (!tocando && document.body.classList.contains('imersivo')) mostrarControles(); else contarControles();
+}
+
+/** Vídeo novo: nada na tela. */
+function zerarControles() {
+  clearTimeout(CTRL.pedido);
+  CTRL.pedido = 0;
+  esconderControles();
+  mudarIconeDoVideo(false);
+}
+
+/** A próxima troca é na hora: ao ampliar, as barras não podem aparecer nem de relance. */
+function trocarControlesNaHora() {
+  document.body.classList.add('controles-na-hora');
+  requestAnimationFrame(() => requestAnimationFrame(() => document.body.classList.remove('controles-na-hora')));
+}
+
+/**
+ * Tela cheia ou deitado, com os botões na tela: a legenda por cima do vídeo fica logo acima da barra do tempo, ou acima do
+ * botão de tela cheia quando é larga e bateria nele; e o botão do meio sobe só o que faltar para não cobrir a legenda.
+ */
+function acomodarControles() {
+  const area = $('#area-video');
+  let sobe = 0;
+  if (document.body.classList.contains('imersivo')) {
+    const alt = area.clientHeight;
+    const cheia = $('#btn-tela-cheia');
+    const legenda = $('#legenda-sobre');
+    const altLegenda = legenda.offsetHeight;
+    const largLegenda = Math.max(...[...legenda.children].map((l) => l.offsetWidth));
+    let fundo = alt - $('#barra-progresso').getBoundingClientRect().top + 2;
+    const bate = (area.clientWidth + largLegenda) / 2 + 8 > cheia.offsetLeft
+      && alt - fundo - altLegenda < cheia.offsetTop + cheia.offsetHeight + 4 && alt - fundo > cheia.offsetTop - 4;
+    if (bate) fundo = alt - cheia.offsetTop + 4;
+    area.style.setProperty('--legenda-fundo', `${fundo}px`);
+    const raio = $('#btn-play-video').offsetHeight / 2;
+    const falta = alt / 2 + raio + 8 - (alt - fundo - altLegenda);
+    const espaco = alt / 2 - raio - $('.caixa-titulo').getBoundingClientRect().bottom - 4;
+    sobe = Math.max(0, Math.min(falta, espaco));
+  }
+  area.style.setProperty('--play-sobe', `${sobe}px`);
+}
+
 // ============================================================ tela cheia e modo deitado (8.3)
 
 const mqDeitado = window.matchMedia('(orientation: landscape) and (max-height: 600px) and (pointer: coarse)');
@@ -5641,10 +5728,16 @@ function atualizarImersivo() {
   const assistindo = !$('#tela-assistir').hidden;
   const im = assistindo && (!!document.fullscreenElement || mqDeitado.matches);
   const antes = document.body.classList.contains('imersivo');
+  if (im !== antes) trocarControlesNaHora();
   document.body.classList.toggle('imersivo', im);
-  if (!im) document.body.classList.remove('faixa-visivel');
-  if (im !== antes) fecharMenuTraducao(); // o botão mudou de lugar e o menu muda de itens (P35)
-  if (im && !antes) mostrarFaixa();
+  // Antes do primeiro play o toque no vídeo vai para o YouTube: em tela cheia, as barras precisam estar à mostra.
+  if (im && !S.primeiroPlay) mostrarControles();
+  // Tocando, a tela cheia começa (e termina) sem nada por cima do vídeo; pausado, os botões ficam como estavam.
+  else if (im !== antes && (CTRL.tocando || !S.primeiroPlay)) esconderControles();
+  if (im !== antes) {
+    fecharMenuTraducao(); // o botão mudou de lugar e o menu muda de itens (P35)
+    medirCantoDoVideo();
+  }
   if (!im && antes) requestAnimationFrame(ajustarEscala); // a caixa da legenda voltou a aparecer
 }
 
@@ -5661,25 +5754,7 @@ function medirCantoDoVideo() {
   if (!sobra) return; // tela de assistir escondida: mede quando ela aparecer
   area.style.setProperty('--canto-x', `${sobra.x}px`);
   area.style.setProperty('--canto-y', `${sobra.y}px`);
-}
-
-function mostrarFaixa() {
-  document.body.classList.add('faixa-visivel');
-  clearTimeout(S.timerFaixa);
-  if (S.tocandoLogico) {
-    S.timerFaixa = setTimeout(() => {
-      if (S.tocandoLogico) document.body.classList.remove('faixa-visivel');
-    }, 3000);
-  }
-}
-
-/** P02: botão de tela cheia no vídeo (em pé): um toque mostra, some sozinho em 3 s ou num segundo toque. */
-function alternarBotaoTelaCheia(mostrar) {
-  const b = $('#btn-tela-cheia');
-  const sim = mostrar ?? !b.classList.contains('visivel');
-  clearTimeout(S.timerBotaoTelaCheia);
-  b.classList.toggle('visivel', sim);
-  if (sim) S.timerBotaoTelaCheia = setTimeout(() => b.classList.remove('visivel'), 3000);
+  acomodarControles();
 }
 
 async function alternarTelaCheia() {
@@ -6428,10 +6503,7 @@ function ligarEventos() {
   // assistir
   $('#btn-voltar').addEventListener('click', voltarParaBiblioteca);
   $('#btn-tocar-grande').addEventListener('click', tocarPrimeiraVez);
-  $('#btn-play').addEventListener('click', () => {
-    alternarPlay();
-    if (document.body.classList.contains('imersivo')) mostrarFaixa();
-  });
+  $('#btn-play').addEventListener('click', alternarPlay);
   $('#btn-ab').addEventListener('click', tocarAB);
   $('#ab-cancelar').addEventListener('click', () => cancelarTelaAB());
   $('#bloqueio-voltar').addEventListener('click', sairDoBloqueio);
@@ -6486,11 +6558,22 @@ function ligarEventos() {
   }
   $('#op-legenda-tela-cheia').addEventListener('click', (ev) => { ev.stopPropagation(); alternarLegendaTelaCheia(); });
   new ResizeObserver(medirCantoDoVideo).observe($('#player-host')); // P35
+  const obsLegenda = new ResizeObserver(acomodarControles); // a legenda por cima do vídeo mudou de tamanho
+  for (const l of $('#legenda-sobre').children) obsLegenda.observe(l);
   $('#btn-tela-cheia').addEventListener('click', () => {
+    if (CTRL.tocando) { trocarControlesNaHora(); esconderControles(); } // tocando: amplia sem nada na tela
     alternarTelaCheia();
-    alternarBotaoTelaCheia(true); // reinicia os 3 s
-    if (document.body.classList.contains('imersivo')) mostrarFaixa();
   });
+  // Botão do meio do vídeo. Deslizar começando em cima dele muda de fala, como no resto do vídeo, e não conta como toque.
+  let deslizouNoBotao = false;
+  ligarGestos($('#btn-play-video'), {
+    arrastar: (dir) => {
+      deslizouNoBotao = true;
+      setTimeout(() => { deslizouNoBotao = false; }, 50);
+      navegarAcao(direcaoDoArraste(dir));
+    },
+  });
+  $('#btn-play-video').addEventListener('click', () => { if (!deslizouNoBotao) tocarBotaoDoVideo(); });
   $('#btn-liberar').addEventListener('click', liberarToque);
   $('#btn-ajustes').addEventListener('click', () => {
     // Abrir os Ajustes pausa o vídeo na hora (volta a tocar só pelo play).
@@ -6566,10 +6649,10 @@ function ligarEventos() {
     setTimeout(() => { if (S.player === p) avisarHistorico('progresso', true); }, 1500);
   });
 
-  // tela cheia ou deitado: tocar na faixa mantém ela visível por mais 3 s
+  // tela cheia ou deitado: tocar na faixa mantém ela visível por mais 2 s
   for (const sel of ['#faixa', '#barra-botoes', '#barra-topo']) {
     $(sel).addEventListener('pointerdown', () => {
-      if (document.body.classList.contains('imersivo')) mostrarFaixa();
+      if (document.body.classList.contains('imersivo')) mostrarControles();
     });
   }
 

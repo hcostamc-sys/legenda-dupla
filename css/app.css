@@ -459,7 +459,7 @@ body.android .tela-ab { padding-top: 0; }
 .btn-liberar { font-variant-numeric: tabular-nums; }
 
 /* P12: botão de tela cheia no canto inferior direito do vídeo (no P02 era à esquerda). Escondido (sem pegar toque) até tocar no
-   vídeo; some sozinho em ~3 s. P35: o canto é o da imagem, sem a faixa preta (--canto-x e --canto-y, medirCantoDoVideo em
+   vídeo; aparece e some junto com o botão do meio (.faixa-visivel). P35: o canto é o da imagem, sem a faixa preta (--canto-x e --canto-y, medirCantoDoVideo em
    app.js). Deitado ou em tela cheia a barra do tempo cobre o fundo do vídeo: o botão fica logo acima dela. */
 .btn-tela-cheia {
   position: absolute;
@@ -469,15 +469,13 @@ body.android .tela-ab { padding-top: 0; }
   background: rgba(0, 0, 0, 0.55);
   opacity: 0;
   pointer-events: none;
-  transition: opacity 0.2s;
+  transition: opacity 0.25s;
 }
-.btn-tela-cheia.visivel { opacity: 1; pointer-events: auto; }
+.faixa-visivel .btn-tela-cheia { opacity: 1; pointer-events: auto; }
 .imersivo .btn-tela-cheia {
   right: max(calc(var(--canto-x, 0px) + 6px), calc(8px + env(safe-area-inset-right)));
   bottom: calc(max(var(--canto-y, 0px), calc(88px + env(safe-area-inset-bottom))) + 6px);
 }
-.imersivo .btn-tela-cheia.visivel { opacity: 0; pointer-events: none; }
-.imersivo.faixa-visivel .btn-tela-cheia { opacity: 1; pointer-events: auto; }
 .toque-nativo .btn-tela-cheia { pointer-events: none !important; }
 
 /* Legendas sobre o vídeo: só deitado ou em tela cheia */
@@ -559,40 +557,50 @@ body.android .tela-ab { padding-top: 0; }
 .retorno-icone { display: inline-grid; place-items: center; }
 .retorno-icone svg { width: 26px; height: 26px; fill: var(--ambar); }
 
-/* P33: toque no vídeo = ícone de play ou de pausa no meio, por 1 s (não pega toque). No mesmo lugar do carregando e
-   do aviso de rede: com um deles na tela, o ícone não aparece (por isso as animações só mexem na posição e no tamanho,
-   nunca na opacidade). Entra com um pulinho, o play desliza e as barras da pausa se juntam; sai crescendo. */
-.icone-play {
+/* P35: botão de pausa ou play no meio do vídeo, como no app do YouTube. Aparece e some aos poucos junto com o de tela cheia
+   (.faixa-visivel no body, ver "botões por cima do vídeo" em app.js). Ao trocar de ícone: um pulinho, o play desliza e as
+   barras da pausa se juntam. --play-sobe: em tela cheia, sobe só o que faltar para não cobrir a legenda. */
+.btn-play-video {
   position: absolute;
-  z-index: 5;
+  z-index: 4;
   left: 50%;
-  top: 50%;
+  top: calc(50% - var(--play-sobe, 0px));
   width: 64px;
   height: 64px;
+  padding: 0;
+  border: 0;
   border-radius: 50%;
   display: grid;
   place-items: center;
   background: rgba(0, 0, 0, 0.55);
   box-shadow: 0 2px 14px rgba(0, 0, 0, 0.35);
-  transform: translate(-50%, -50%) scale(1.2);
+  transform: translate(-50%, -50%);
+  cursor: pointer;
+  touch-action: none;
   opacity: 0;
+  visibility: hidden;
   pointer-events: none;
-  transition: opacity 0.18s ease-out, transform 0.18s ease-out;
+  transition: opacity 0.25s, visibility 0.25s, top 0.25s;
 }
-.icone-play.visivel { opacity: 1; transform: translate(-50%, -50%) scale(1); animation: icone-play-entra 0.34s ease-out; }
-.icone-play.visivel .ico-play { animation: icone-play-desliza 0.34s ease-out; }
-.icone-play.visivel .ico-pausa path { --de: -3.5px; animation: icone-pausa-junta 0.34s ease-out; }
-.icone-play.visivel .ico-pausa path + path { --de: 3.5px; }
-@keyframes icone-play-entra {
-  from { transform: translate(-50%, -50%) scale(0.6); }
-  60% { transform: translate(-50%, -50%) scale(1.1); }
+.gestos-ativos.faixa-visivel .btn-play-video { opacity: 1; visibility: visible; pointer-events: auto; }
+.btn-play-video svg { width: 38px; height: 38px; fill: #fff; }
+.btn-play-video.tocando .ico-play, .btn-play-video:not(.tocando) .ico-pausa { display: none; }
+.btn-play-video.mudou { animation: play-video-pulo 0.34s ease-out; }
+.btn-play-video.mudou .ico-play { animation: play-video-desliza 0.34s ease-out; }
+.btn-play-video.mudou .ico-pausa path { --de: -3.5px; animation: play-video-junta 0.34s ease-out; }
+.btn-play-video.mudou .ico-pausa path + path { --de: 3.5px; }
+@keyframes play-video-pulo {
+  from { transform: translate(-50%, -50%) scale(0.8); }
+  60% { transform: translate(-50%, -50%) scale(1.08); }
 }
-@keyframes icone-play-desliza { from { transform: translateX(-12px); } 60% { transform: translateX(3px); } }
-@keyframes icone-pausa-junta { from { transform: translateX(var(--de)); } 60% { transform: translateX(calc(var(--de) * -0.2)); } }
-.icone-play svg { width: 38px; height: 38px; fill: #fff; }
-.icone-play.tocou .ico-pausa, .icone-play:not(.tocou) .ico-play { display: none; }
-.video-carregando:not([hidden]) ~ .icone-play, .aviso-rede:not([hidden]) ~ .icone-play { opacity: 0; }
-@media (prefers-reduced-motion: reduce) { .icone-play { transition: none; } .icone-play.visivel, .icone-play.visivel * { animation: none !important; } }
+@keyframes play-video-desliza { from { transform: translateX(-12px); } 60% { transform: translateX(3px); } }
+@keyframes play-video-junta { from { transform: translateX(var(--de)); } 60% { transform: translateX(calc(var(--de) * -0.2)); } }
+/* O meio do vídeo está ocupado por outro aviso: o botão espera ele sair */
+.video-carregando:not([hidden]) ~ .btn-play-video, .aviso-rede:not([hidden]) ~ .btn-play-video,
+.erro-player:not([hidden]) ~ .btn-play-video, .retorno-gesto.visivel ~ .btn-play-video,
+.selo-controle.visivel ~ .btn-play-video { opacity: 0; visibility: hidden; pointer-events: none; transition-duration: 0.1s; }
+.toque-livre .btn-play-video, .toque-nativo .btn-play-video { pointer-events: none !important; }
+@media (prefers-reduced-motion: reduce) { .btn-play-video, .btn-play-video * { animation: none !important; } }
 
 /* Segurando o dedo no vídeo: selo "2× ▶▶" no topo do vídeo (como no app do YouTube, no estilo dos selos do app) */
 .selo-rapido {
@@ -1268,9 +1276,10 @@ body.imersivo { overflow: hidden; }
   aspect-ratio: 16 / 9;
   height: auto;
 }
-.imersivo .legenda-sobre { display: flex; bottom: calc(14px + env(safe-area-inset-bottom)); transition: bottom 0.15s; }
-/* Com os controles à mostra, a legenda sobe para cima do botão de tela cheia (P35: 94 + 44 px, mais uma folga) */
-.imersivo.faixa-visivel .legenda-sobre { bottom: calc(142px + env(safe-area-inset-bottom)); }
+.imersivo .legenda-sobre { display: flex; bottom: calc(14px + env(safe-area-inset-bottom)); transition: bottom 0.25s; }
+/* Com os controles à mostra, a legenda sobe para cima da barra do tempo ou, se for larga, do botão de tela cheia (P35: 94 +
+   44 px, mais uma folga). Quem mede é acomodarControles, em app.js */
+.imersivo.faixa-visivel .legenda-sobre { bottom: var(--legenda-fundo, calc(142px + env(safe-area-inset-bottom))); }
 /* P35: "Desativar legenda" no menu da tradução */
 .imersivo .legenda-sobre.desligada { display: none; }
 
@@ -1281,8 +1290,10 @@ body.imersivo { overflow: hidden; }
   z-index: 10;
   padding-left: calc(8px + env(safe-area-inset-left));
   padding-right: calc(14px + env(safe-area-inset-right));
-  transition: opacity 0.2s;
+  transition: opacity 0.25s;
 }
+/* Entrando ou saindo da tela cheia: sem transição, para as barras não aparecerem de relance (trocarControlesNaHora) */
+.controles-na-hora :is(.barra-topo, .faixa, .barra-botoes, .btn-tela-cheia, .btn-play-video, .legenda-sobre) { transition: none !important; }
 .imersivo .barra-topo { top: 0; background: linear-gradient(rgba(0, 0, 0, 0.75), rgba(0, 0, 0, 0)); padding-top: env(safe-area-inset-top); }
 .imersivo .barra-botoes { bottom: 0; background: rgba(0, 0, 0, 0.85); padding-top: 2px; padding-bottom: calc(6px + env(safe-area-inset-bottom)); }
 /* Deitado: a barra do tempo fica logo acima dos botões */
