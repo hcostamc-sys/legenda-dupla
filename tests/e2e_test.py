@@ -3060,6 +3060,7 @@ def main():
         t_midia(browser, base, en, pt)
         t_canal(browser, base, en, pt)
         t_toque_dos_lados(browser, base, en, pt)
+        t_curtir_video(browser, base, en, pt)
         browser.close()
     srv.shutdown()
     shutil.rmtree(pasta, ignore_errors=True)

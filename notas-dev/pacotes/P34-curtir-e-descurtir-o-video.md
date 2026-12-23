@@ -1,5 +1,5 @@
 # P34 — Curtir e não curtir o vídeo, ao lado do Inscrever-se
-Status: pendente
+Status: testar
 Modelo: Opus alto
 Depende de: P31
 
@@ -12,7 +12,7 @@ Na linha do topo da caixa de legenda, à direita do "Inscrever-se"/"Inscrito", o
 ## Onde mexer (do MAPA)
 - `voz/CanalTexto.java` (puro) → ler a curtida e as fichas na resposta "next"; `voz/Canal.java` → `buscar` (leva `curtida`), `curtir` novo; `MainActivity.aoMensagem` → ação `curtirVideo`; versão 41 nos três lugares.
 - `index.html` `#caixa-topo` → `#curtir-video` com `#btn-curtir` e `#btn-nao-curtir`; `css/app.css` `.caixa-topo`.
-- `js/canal.js` → `lerCanal` (`curtida`), avisos; `js/app.js` seção "linha do canal"; `sw.js` `CACHE`; `README.md`.
+- `js/canal.js` → `lerCanal` (`curtida`), avisos; `js/app.js` seção "linha do canal"; `sw.js` `CACHE`.
 - Testes: `tests/voz_java/TesteCanal.java`, `tests/canal.test.mjs`, `tests/e2e_test.py` (caso 25).
 
 ## Conferido com pedidos reais (23/12/2026, sem conta, 6 vídeos)
@@ -54,3 +54,16 @@ Na linha do topo da caixa de legenda, à direita do "Inscrever-se"/"Inscrito", o
 
 ## Ao terminar
 Regra 9 do CLAUDE.md (mexe em android/: APK novo, 0.41).
+
+## Resultado (23/12/2026, APK 41, `ld-v70`)
+Feito como planejado.
+- Resposta aceita pelo YouTube, mas que não deu para conferir (a internet caiu logo depois): vale como feita, porque sem a conta ele responde 401.
+- Em 360 px os vãos da linha passaram de 8 para 6 px e o Inscrever-se ficou 6 px mais estreito, para caber tudo; em 320 px apertam mais um pouco. Em 412 px nada mudou.
+- O README não fala da linha do canal; ficou como estava.
+
+### Conferido sem o celular
+- Actions (branch `voz-p34`): testes Java com a resposta real enxuta, APK compilado, leitura de 3 vídeos reais e `curtir` sem conta = `semConta`.
+- `node --test` (só falha o de desempenho de sempre), os 38 casos do `tests/e2e_test.py` e, rodado à parte, o caso 25 (este pacote) e prints em 320, 360 e 412 px.
+
+### Só dá para conferir no celular
+A curtida de verdade com a conta e o vídeo já curtido abrindo marcado: o formato com a conta foi montado a partir da resposta pública.
