@@ -24,6 +24,7 @@ import { urlBusca, misturarFiltros, OPCOES_FILTROS } from './busca.js';
 import { ligarGestos, TOQUE_MAX_MS } from './gestos.js';
 import { criarVoz } from './voz.js';
 import { mudouMidia, lerComandoMidia, destinoMidia } from './midia.js';
+import { linkCompartilhar, textoCopiado, lerCanal, textoErroCanal } from './canal.js';
 import {
   abreviarNumero, textoEstadoComentarios, dataCurta, inicialAutor, corAutor,
   buscarSimples, trechoComDestaque, lotesBusca, juntarAchados, ordenarAchados,
@@ -1029,6 +1030,7 @@ async function abrirVideo(reg, inicio, origem = 'youtube') {
   atualizarBotaoTraducao();
   atualizarBotaoModoLegenda();
   iniciarComentarios(reg.id); // P18: número do balão
+  iniciarCanal(reg.id); // P31: linha do canal na caixa de legenda
   if (S.modelo) S.modelo.ctrl.abort(); // o modelo trabalhava para o vídeo anterior
   reprocessar();
   pontuarAoFundo(); // vídeo salvo antes do pacote: ganha a pontuação melhorada agora
@@ -1154,6 +1156,7 @@ function fecharVideo() {
   try { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); } catch { /* nada */ }
   S.registro = null;
   S.unidades = [];
+  iniciarCanal('');
   zerarRepeticao();
   fecharMenuTraducao();
   fecharCartao();
@@ -2802,6 +2805,7 @@ function aoMudarRede(online) {
   r.cutucadas = 0;
   // Um instante para a conexão firmar antes de pedir o vídeo de novo.
   setTimeout(recuperarRede, 800);
+  setTimeout(() => { if (CANAL.estado === 'erro') pedirCanal(); }, 1500); // P31
 }
 
 window.addEventListener('online', () => aoMudarRede(true));
@@ -4349,7 +4353,10 @@ function ajustarEscala() {
     if (lista) return Math.max(40, meio.clientHeight * 0.62);
     const est = getComputedStyle(caixa);
     const dica = $('#dica-ab');
-    return caixa.clientHeight - parseFloat(est.paddingTop) - parseFloat(est.paddingBottom) - (dica.hidden ? 0 : dica.offsetHeight + 6);
+    const topo = $('#caixa-topo'); // P31: linha do canal, com a margem que ela tem
+    const estTopo = getComputedStyle(topo);
+    const linha = topo.offsetHeight + parseFloat(estTopo.marginTop) + parseFloat(estTopo.marginBottom);
+    return caixa.clientHeight - parseFloat(est.paddingTop) - parseFloat(est.paddingBottom) - linha - (dica.hidden ? 0 : dica.offsetHeight + 6);
   };
   const ocupado = () => (lista ? atual.offsetHeight : meio.scrollHeight);
   let escala = 1;
@@ -4359,6 +4366,13 @@ function ajustarEscala() {
     if (o <= d + 1 || escala <= 0.7) break;
     // a altura cresce mais ou menos com o quadrado do tamanho da letra (mais linhas e linhas mais altas)
     escala = Math.max(0.7, Math.floor(escala * Math.sqrt(d / o) * 100) / 100);
+    caixa.style.setProperty('--escala', String(escala));
+  }
+  // P31: em caixa muito baixa (celular de 320 px), a linha do canal tira o espaço que a fala longa usava. Só nesse
+  // caso as letras descem mais um pouco, para a fala não ser cortada nem criar rolagem.
+  const inteira = () => (lista ? meio.clientHeight + parseFloat(getComputedStyle(meio).marginTop) : disponivel());
+  while (escala <= 0.7 && escala > 0.6 && ocupado() > inteira() + 1) {
+    escala = Math.round((escala - 0.02) * 100) / 100;
     caixa.style.setProperty('--escala', String(escala));
   }
 }
@@ -5223,6 +5237,214 @@ async function copiar(texto) {
   } catch {
     toast('Não consegui copiar.');
   }
+}
+
+// ============================================================ linha do canal na caixa de legenda (P31, app 40+)
+// Foto do canal (abre a página dele no YouTube do app), Inscrever-se, compartilhar e copiar. Quem fala com o
+// YouTube e com o Android é o app (P30); o formato das respostas está no arquivo do pacote P30.
+const APK_CANAL = 40;
+const CANAL_DEMORA_MS = 45000; // sem resposta do app depois disso: conta como erro
+const CANAL_REPETIR_MS = 3000; // falha passageira: tenta de novo uma vez (lição 4)
+
+// estado: '' (sem vídeo ou sem app 40+), 'carregando', 'ok' ou 'erro'. dados: o que lerCanal devolveu (null = ainda não).
+// inscrevendo: o pedido em andamento { alvo, antes, timer }.
+let CANAL = novoCanal('');
+
+function novoCanal(video) {
+  return { video, estado: '', dados: null, inscrevendo: null, tentou: false, timer: 0 };
+}
+
+function podeCanal() {
+  return ANDROID && APK >= APK_CANAL && !!window.LDNativo;
+}
+
+/** Vídeo novo (ou '' ao fechar): limpa a linha e pede o canal ao app. */
+function iniciarCanal(video) {
+  clearTimeout(CANAL.timer);
+  clearTimeout(CANAL.inscrevendo?.timer);
+  CANAL = novoCanal(video);
+  if (video && podeCanal()) pedirCanal();
+  else desenharCanal();
+}
+
+/** novo: ignora o que o app guardou (a inscrição pode ter mudado na página do canal). */
+function pedirCanal(novo = false) {
+  const c = CANAL;
+  if (!c.video || !podeCanal()) return;
+  c.estado = 'carregando';
+  clearTimeout(c.timer);
+  c.timer = setTimeout(() => { if (CANAL === c) falhouCanal(); }, CANAL_DEMORA_MS);
+  mandarAoApp({ acao: 'canal', video: c.video, novo });
+  desenharCanal();
+}
+
+function falhouCanal() {
+  const c = CANAL;
+  clearTimeout(c.timer);
+  c.estado = 'erro';
+  desenharCanal();
+  if (c.tentou || navigator.onLine === false) return; // sem internet: pede de novo quando ela voltar (aoMudarRede)
+  c.tentou = true;
+  c.timer = setTimeout(() => { if (CANAL === c && c.estado === 'erro') pedirCanal(); }, CANAL_REPETIR_MS);
+}
+
+window.ldCanal = (json) => {
+  const r = lerCanal(json, CANAL.video);
+  if (!r) return; // de um vídeo anterior
+  if (r.estado !== 'ok') { falhouCanal(); return; }
+  clearTimeout(CANAL.timer);
+  CANAL.estado = 'ok';
+  CANAL.tentou = false;
+  if (CANAL.inscrevendo) r.inscrito = CANAL.inscrevendo.alvo; // o toque ainda sem resposta vale mais que a leitura
+  CANAL.dados = r;
+  desenharCanal();
+};
+
+function desenharCanal() {
+  const d = CANAL.dados;
+  const antigo = ANDROID && !podeCanal();
+  // Fora do app não há como abrir o canal nem se inscrever: os dois não aparecem (lição 7).
+  $('#btn-canal').hidden = !ANDROID;
+  $('#btn-inscrever').hidden = !ANDROID;
+  for (const id of ['#btn-canal', '#btn-compartilhar', '#btn-copiar-fala']) $(id).classList.toggle('apagado', antigo);
+
+  const foto = $('#canal-foto');
+  const nome = d?.nome || S.player?.canal?.() || '';
+  if (foto.dataset.foto !== `${nome}|${d?.foto || ''}`) { // não recarrega a mesma foto (evita piscar)
+    foto.dataset.foto = `${nome}|${d?.foto || ''}`;
+    foto.textContent = nome ? inicialAutor(nome) : '';
+    foto.style.background = nome ? corAutor(nome) : 'var(--borda)';
+    if (d?.foto) {
+      const img = document.createElement('img');
+      img.alt = '';
+      img.referrerPolicy = 'no-referrer';
+      img.addEventListener('error', () => img.remove()); // fica a inicial
+      img.src = d.foto;
+      foto.append(img);
+    }
+  }
+
+  const b = $('#btn-inscrever');
+  const inscrito = d?.inscrito === true;
+  b.textContent = inscrito ? 'Inscrito' : 'Inscrever-se';
+  b.classList.toggle('inscrito', inscrito);
+  b.classList.toggle('apagado', !d); // ainda sem os dados do canal (ou app antigo)
+  b.setAttribute('aria-pressed', String(inscrito));
+}
+
+/** Antes de usar os dados do canal: app antigo, canal ainda carregando ou que não veio = só o aviso. */
+function conferirCanal() {
+  if (!podeCanal()) { toast(textoErroCanal('appAntigo'), 3200); return false; }
+  if (CANAL.dados) return true;
+  if (CANAL.estado === 'carregando') { toast(textoErroCanal('carregando'), 1500); return false; }
+  toast(textoErroCanal('erro', navigator.onLine), 3200);
+  pedirCanal();
+  return false;
+}
+
+function tocarFotoDoCanal() {
+  if (!conferirCanal()) return;
+  if (!CANAL.dados.url) { toast('Este vídeo não informa a página do canal.', 3200); return; }
+  S.fundo.pausaSistema = false; // pausou de propósito: o fim de uma ligação não volta a tocar
+  S.player?.pausar();
+  mandarAoApp({ acao: 'abrirCanal', url: CANAL.dados.url });
+}
+
+/** A pessoa voltou da página do canal: a inscrição pode ter mudado lá. */
+window.ldCanalPagina = (json) => {
+  const r = lerRespostaDoApp(json);
+  if (r?.estado === 'recusado') toast('Não consegui abrir a página do canal.', 3200);
+  if (r?.estado === 'fechado') pedirCanal(true);
+};
+
+async function tocarInscrever() {
+  if (!conferirCanal()) return;
+  const c = CANAL;
+  if (c.inscrevendo) { toast(textoErroCanal('aguarde'), 1800); return; }
+  if (c.dados.conta === 'nao') { toast(textoErroCanal('semConta'), 4500); return; }
+  if (!c.dados.id) { toast(textoErroCanal('erro'), 3200); return; }
+  const alvo = c.dados.inscrito !== true;
+  if (!alvo) {
+    const r = await dialogo({ texto: `Cancelar inscrição em ${c.dados.nome || 'este canal'}?`, ok: 'Cancelar inscrição', cancelar: 'Voltar' });
+    if (!r.ok || CANAL !== c || c.inscrevendo) return;
+  }
+  // Muda na hora; a resposta do app confirma ou desfaz (ldInscricao).
+  c.inscrevendo = { alvo, antes: c.dados.inscrito, timer: setTimeout(() => { if (CANAL === c) respostaInscricao({ estado: 'erro' }); }, CANAL_DEMORA_MS) };
+  c.dados.inscrito = alvo;
+  desenharCanal();
+  vibrar();
+  mandarAoApp({ acao: 'inscrever', canal: c.dados.id, inscrever: alvo });
+}
+
+function respostaInscricao(r) {
+  const c = CANAL;
+  const pedido = c.inscrevendo;
+  if (!pedido) return;
+  clearTimeout(pedido.timer);
+  c.inscrevendo = null;
+  const sabe = typeof r.inscrito === 'boolean';
+  if (r.estado === 'ok') {
+    c.dados.inscrito = sabe ? r.inscrito : pedido.alvo;
+  } else {
+    c.dados.inscrito = sabe ? r.inscrito : pedido.antes;
+    if (r.estado === 'semConta') c.dados.conta = 'nao';
+    toast(textoErroCanal(r.estado, navigator.onLine), r.estado === 'semConta' ? 4500 : 3200);
+    if (!sabe && r.estado !== 'semConta') pedirCanal(true); // não se sabe como ficou: lê de novo
+  }
+  desenharCanal();
+}
+
+window.ldInscricao = (json) => {
+  const r = lerRespostaDoApp(json);
+  if (r && r.canal === CANAL.dados?.id) respostaInscricao(r);
+};
+
+function lerRespostaDoApp(json) {
+  try { return typeof json === 'string' ? JSON.parse(json) : json; } catch { return null; }
+}
+
+/** Link do vídeo no segundo atual (num anúncio, o do vídeo; antes do primeiro play, o ponto salvo). */
+async function compartilharVideo() {
+  if (!S.registro) return;
+  if (ANDROID && !podeCanal()) { toast(textoErroCanal('appAntigo'), 3200); return; }
+  const link = linkCompartilhar(S.registro.id, S.primeiroPlay ? posicaoMidia().pos : S.inicio);
+  const titulo = tituloAtual();
+  if (podeCanal()) { mandarAoApp({ acao: 'compartilhar', texto: link, titulo }); return; }
+  if (navigator.share) {
+    try { await navigator.share({ title: titulo, url: link }); return; } catch (e) {
+      if (e?.name === 'AbortError') return; // a pessoa fechou a janela
+    }
+  }
+  copiar(link);
+}
+
+window.ldCompartilhado = (json) => {
+  if (lerRespostaDoApp(json)?.ok === false) toast('Não consegui abrir a janela de compartilhar.', 3200);
+};
+
+/** Copia a fala da tela (original e, se estiver aparecendo, a tradução). */
+function copiarFala() {
+  if (ANDROID && !podeCanal()) { toast(textoErroCanal('appAntigo'), 3200); return; }
+  const texto = textoCopiado($('#caixa-l1').textContent, $('#caixa-l2').textContent);
+  if (!texto) { toast('Nenhuma legenda na tela para copiar.', 2200); return; }
+  if (podeCanal()) mandarAoApp({ acao: 'copiarTexto', texto }); // o WebView pode recusar a área de transferência (lição 3)
+  else copiar(texto);
+}
+
+window.ldCopiado = (json) => {
+  const r = lerRespostaDoApp(json);
+  if (!r) return;
+  if (!r.ok) toast('Não consegui copiar.');
+  else if (!r.avisoDoSistema) toast('Copiado.', 1200); // o Android 13+ já mostra o aviso dele
+};
+
+function ligarLinhaDoCanal() {
+  // O toque nos botões não chega à caixa: não abre o cartão da palavra, não arrasta nem segura a fala.
+  $('#caixa-topo').addEventListener('pointerdown', (ev) => { if (ev.target.closest('button')) ev.stopPropagation(); });
+  $('#btn-canal').addEventListener('click', tocarFotoDoCanal);
+  $('#btn-inscrever').addEventListener('click', tocarInscrever);
+  $('#btn-compartilhar').addEventListener('click', compartilharVideo);
+  $('#btn-copiar-fala').addEventListener('click', copiarFala);
 }
 
 // ============================================================ gestos
@@ -6228,6 +6450,7 @@ function ligarEventos() {
     segurar: () => acelerarSegurando(),
     soltar: () => soltarAceleracao(),
   });
+  ligarLinhaDoCanal(); // P31
   ligarGestos($('#caixa-legenda'), {
     arrastar: (dir) => navegarAcao(direcaoDoArraste(dir)),
     toque: (alvo) => toqueNaCaixa(alvo),

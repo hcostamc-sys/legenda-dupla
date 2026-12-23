@@ -1,5 +1,5 @@
 # P31 — Canal, Inscrever-se, compartilhar e copiar — parte B, linha no topo da caixa de legenda
-Status: pendente
+Status: testar
 Modelo: Opus médio
 Depende de: P30, P26
 
@@ -57,3 +57,21 @@ No topo da caixa de legenda, uma linha com: à esquerda, a foto do canal num cí
 
 ## Ao terminar
 Regra 9 do CLAUDE.md (só página: "só fechar e abrir o app").
+
+## Resultado (23/12/2026)
+Feito como planejado; o contrato usado foi o "Formato exato para o P31" do arquivo do P30.
+
+### Decisões (sem o Heric, que pediu para não esperar)
+- A fala atual não saiu do lugar: continua no meio da caixa nos dois modos. No modo lista, só a fala anterior perde altura (em 360×640 a 1ª linha dela fica meio apagada embaixo dos botões; em 412×915 cabe inteira).
+- Fala muito longa: em 360×640, no modo uma fala, as letras ficam um pouco menores (92%) para caber embaixo da linha. Em celular de 320 px podem ir até 60% (antes, 70%) para nada ser cortado.
+- Enquanto o canal não chega, "Inscrever-se" fica apagado e o toque mostra "Carregando o canal…". Se a leitura falhar, repete sozinha uma vez; depois, o toque num dos dois botões da esquerda pede de novo.
+- Fora do app (navegador), a foto e "Inscrever-se" não aparecem, porque não teriam função (lição 7).
+- Pergunta ao cancelar: botões "Cancelar inscrição" e "Voltar" (dois "Cancelar" lado a lado confundiriam).
+- Ao voltar da página do canal, o vídeo fica pausado no mesmo ponto e a inscrição é lida de novo.
+- No começo do vídeo (antes de 1 s), o link vai sem o tempo.
+
+### Conferido sem o celular
+- `tests/canal.test.mjs` (4 testes) e caso 23 do `tests/e2e_test.py` (medidas em 360 e 412 px nos dois modos, foto e inicial, inscrever, erro, cancelar, sem conta, app antigo, abrir o canal, compartilhar, copiar, gestos da caixa, selo A–B, tela cheia deitada, nova tentativa).
+
+### Só dá para conferir no celular
+Inscrição de verdade com a conta, página do canal e volta ao vídeo, janela de compartilhar e copiar pelo Android.

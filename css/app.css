@@ -753,6 +753,79 @@ body.android .tela-ab { padding-top: 0; }
   max-width: 100%;
 }
 .legenda-meio { margin: auto 0; display: flex; flex-direction: column; gap: 10px; }
+
+/* P31: linha do canal no topo da caixa. Os quatro itens têm --topo-item de altura. A fala continua no meio da
+   caixa: no modo uma fala, um vão igual embaixo (::after) compensa a linha e some se faltar espaço; no modo lista,
+   as falas passam por trás da linha e só a fala anterior perde altura (--topo). */
+.caixa-legenda { --topo-item: 32px; --topo: 36px; }
+.caixa-topo {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: var(--topo-item);
+  margin: -4px -6px calc(var(--topo) - var(--topo-item));
+}
+.modo-lista .caixa-topo { margin-top: 0; }
+.caixa-topo-vao { flex: 1; }
+.caixa-topo button {
+  position: relative;
+  flex: none;
+  height: var(--topo-item);
+  padding: 0;
+  border: 1px solid var(--borda);
+  border-radius: 999px;
+  background: var(--fundo-3);
+  color: var(--texto);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+}
+/* área de toque maior que o desenho */
+.caixa-topo button::before { content: ""; position: absolute; inset: -8px -4px; }
+.caixa-topo button:active { filter: brightness(1.4); }
+.caixa-topo button:focus-visible { outline: 2px solid var(--ambar); outline-offset: 2px; }
+.caixa-topo .btn-canal, .caixa-topo .btn-topo-caixa { width: var(--topo-item); }
+.caixa-topo .btn-canal { border: 0; }
+.caixa-topo svg { width: 18px; height: 18px; fill: currentColor; }
+.canal-foto {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1;
+}
+.canal-foto img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.caixa-topo .btn-inscrever {
+  flex: 0 1 auto;
+  min-width: 0;
+  padding: 0 14px;
+  border-color: #fff;
+  background: #fff;
+  color: #0f0f0f;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+}
+.caixa-topo .btn-inscrever:active { filter: brightness(0.85); }
+.caixa-topo .btn-inscrever.inscrito { border-color: var(--borda); background: var(--fundo-3); color: var(--texto); }
+.caixa-topo .btn-inscrever.inscrito:active { filter: brightness(1.4); }
+.caixa-topo button.apagado { opacity: 0.4; }
+.caixa-legenda:not(.modo-lista)::after { content: ""; flex: 0 1 var(--topo-item); }
 .fala { display: flex; flex-direction: column; gap: 8px; }
 .caixa-legenda .linha { overflow-wrap: anywhere; line-height: 1.35; text-wrap: balance; }
 /* --escala: diminui as letras quando a fala não cabe na caixa (ajustarEscala em app.js) */
@@ -769,9 +842,12 @@ body.android .tela-ab { padding-top: 0; }
   min-height: 0;
   margin: 0;
   display: grid;
-  grid-template-rows: minmax(0, 1fr) auto minmax(0, 1fr);
+  grid-template-rows: minmax(calc(var(--topo) - 14px), 1fr) auto minmax(0, 1fr); /* P31: a atual nunca sobe até a linha do canal */
   gap: 14px;
+  margin-top: calc(-1 * var(--topo)); /* P31: a lista ocupa a caixa inteira, por trás da linha do canal */
 }
+/* com o selo do trecho A–B embaixo da linha do canal (selo de até 32 px + 6 px) */
+.modo-lista .dica-ab:not([hidden]) + .legenda-meio { --topo: 74px; }
 .modo-lista .fala.atual { grid-row: 2; }
 .modo-lista .fala.vizinha {
   min-height: 0;
@@ -784,6 +860,7 @@ body.android .tela-ab { padding-top: 0; }
 /* a anterior encosta na atual por cima; se não couber, some aos poucos na borda de cima */
 .modo-lista .fala.anterior {
   grid-row: 1;
+  margin-top: var(--topo);
   justify-content: flex-end;
   -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 28px);
   mask-image: linear-gradient(to bottom, transparent 0, #000 28px);

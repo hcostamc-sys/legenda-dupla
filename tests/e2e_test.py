@@ -1638,7 +1638,8 @@ def t_interface_idioma(browser, base):
     page.click('#idioma-ok')
     esperar(lambda: page.evaluate('window.__ld.S.registro?.estudo?.falas?.length || 0') == 40, msg='legenda aplicada')
     expect(page.locator('#caixa-l1')).to_contain_text('from YouTube', timeout=4000)
-    assert 'EN:' not in page.locator('#caixa-legenda').inner_text()
+    assert 'EN:' not in page.locator('#caixa-legenda .legenda-meio').inner_text()  # as falas nunca
+    expect(page.locator('#btn-inscrever')).to_have_text('EN: Inscrever-se')  # P31: os botões da caixa, sim
     assert page.evaluate('window.__ld.S.ajustes.destino') == 'en'  # tradução no idioma do celular
     # da segunda vez, sem internet: a tradução guardada aparece na hora
     page.unroute('https://translate.googleapis.com/**')
@@ -2510,6 +2511,237 @@ def t_midia(browser, base, en, pt):
     ctx.close()
 
 
+@caso('23. Linha do canal na caixa de legenda: foto, inscrever-se, compartilhar e copiar (P31)')
+def t_canal(browser, base, en, pt):
+    os.makedirs(CAPTURAS, exist_ok=True)
+    ctx = browser.new_context(locale='pt-BR', viewport={'width': 360, 'height': 640}, device_scale_factor=2)
+    ctx.add_init_script("window.__msgs = []; window.LDNativo = { postMessage: (m) => window.__msgs.push(JSON.parse(m)) };")
+    page = ctx.new_page()
+    erros = []
+    page.on('pageerror', lambda e: erros.append(str(e)))
+    foto_svg = ("<svg xmlns='http://www.w3.org/2000/svg' width='176' height='176'><rect width='176' height='176' fill='#c4302b'/>"
+                "<circle cx='88' cy='88' r='48' fill='#fff'/></svg>")
+    page.route('https://yt3.ggpht.com/ok*', lambda r: r.fulfill(content_type='image/svg+xml', body=foto_svg))
+    page.route('https://yt3.ggpht.com/ruim*', lambda r: r.abort())
+    page.goto(base + '?mock=1')
+    page.fill('#campo-link', f'https://youtu.be/{ID}')
+    page.set_input_files('#arq-estudo', [en, pt])
+    page.click('#btn-abrir')
+    expect(page.locator('#tela-assistir')).to_be_visible()
+    # Fora do app: só compartilhar e copiar (o navegador não abre o canal nem inscreve)
+    expect(page.locator('#btn-canal')).to_be_hidden()
+    expect(page.locator('#btn-inscrever')).to_be_hidden()
+    expect(page.locator('#btn-compartilhar')).to_be_visible()
+    expect(page.locator('#btn-copiar-fala')).to_be_visible()
+    time.sleep(0.5)
+
+    msgs = lambda acao: [m for m in page.evaluate('window.__msgs') if m.get('acao') == acao]
+    chamar = lambda fn, d: page.evaluate('([f, j]) => window[f](j)', [fn, json.dumps(d)])
+    inscrever = page.locator('#btn-inscrever')
+    toast = page.locator('#toast')
+
+    def canal(**k):
+        d = dict(video=ID, estado='ok', nome='Canal de teste', foto='https://yt3.ggpht.com/ok=s176', id='UCabc',
+                 url='https://www.youtube.com/channel/UCabc', inscritos=1000, inscrito=False, conta='sim', detalhe='')
+        d.update(k)
+        chamar('ldCanal', d)
+
+    def resposta(**k):
+        d = dict(canal='UCabc', estado='ok', pedido=True, inscrito=None, detalhe='')
+        d.update(k)
+        chamar('ldInscricao', d)
+
+    def abrir(apk):
+        page.goto(base + f'?mock=1&app=android&apk={apk}')
+        page.evaluate(f"window.ldAbrirDoYoutube('https://m.youtube.com/watch?v={ID}')")
+        expect(page.locator('#tela-assistir')).to_be_visible()
+        esperar(lambda: estado(page) == 1, msg='vídeo tocando')
+
+    # App antigo: os quatro apagados e só com o aviso; nada vai ao app
+    abrir(39)
+    assert not msgs('canal')
+    for sel in ('#btn-canal', '#btn-inscrever', '#btn-compartilhar', '#btn-copiar-fala'):
+        expect(page.locator(sel)).to_have_class(re.compile(r'\bapagado\b'))
+        page.click(sel)
+        expect(toast).to_have_text('Atualize o app para usar este botão.')
+        page.evaluate("document.querySelector('#toast').hidden = true")
+    assert not (msgs('abrirCanal') or msgs('inscrever') or msgs('compartilhar') or msgs('copiarTexto'))
+
+    # App 40: pede o canal ao abrir; enquanto não chega, Inscrever-se apagado e só avisa
+    abrir(40)
+    assert msgs('canal') == [{'acao': 'canal', 'video': ID, 'novo': False}], msgs('canal')
+    expect(inscrever).to_have_class(re.compile(r'\bapagado\b'))
+    inscrever.click()
+    expect(toast).to_have_text('Carregando o canal…')
+    assert not msgs('inscrever')
+    canal(video='outroVideo1', nome='Outro')  # resposta de um vídeo anterior: ignora
+    expect(inscrever).to_have_class(re.compile(r'\bapagado\b'))
+    # Foto que não abre: fica a inicial do canal; depois, a foto
+    canal(foto='https://yt3.ggpht.com/ruim')
+    expect(page.locator('#canal-foto img')).to_have_count(0)
+    expect(page.locator('#canal-foto')).to_have_text('C')
+    canal()
+    expect(page.locator('#canal-foto img')).to_have_count(1)
+    expect(inscrever).to_have_text('Inscrever-se')
+    expect(inscrever).not_to_have_class(re.compile(r'apagado'))
+
+    # Tamanhos: os quatro com 32 px, o meio na mesma linha, na ordem pedida e dentro da caixa; a fala segue no meio
+    medir = """() => {
+      const r = (s) => { const b = document.querySelector(s).getBoundingClientRect(); return { x: b.left, d: b.right, h: b.height, w: b.width, m: b.top + b.height / 2, b: b.bottom, t: b.top }; };
+      return { itens: ['#btn-canal', '#btn-inscrever', '#btn-compartilhar', '#btn-copiar-fala'].map(r), caixa: r('#caixa-legenda'), atual: r('#fala-atual') };
+    }"""
+
+    def conferir_medidas():
+        time.sleep(0.4)
+        m = page.evaluate(medir)
+        it, cx = m['itens'], m['caixa']
+        assert all(abs(i['h'] - 32) < 0.2 and abs(i['m'] - it[0]['m']) < 0.2 for i in it), it
+        assert all(abs(it[k]['w'] - 32) < 0.2 for k in (0, 2, 3)), it
+        assert abs((it[0]['x'] - cx['x']) - (cx['d'] - it[3]['d'])) < 0.6, m  # mesma margem dos dois lados
+        assert all(it[k]['d'] < it[k + 1]['x'] for k in range(3)), it
+        assert it[0]['t'] > cx['t'] and m['atual']['t'] >= it[0]['b'], m
+        assert m['atual']['b'] <= cx['b'], m
+        return m
+
+    for larg, alt in ((360, 640), (412, 915)):
+        page.set_viewport_size({'width': larg, 'height': alt})
+        m = conferir_medidas()
+        assert abs(m['atual']['m'] - m['caixa']['m']) < 2, m
+        page.keyboard.press('v')
+        m = conferir_medidas()
+        assert abs(m['atual']['m'] - m['caixa']['m']) < 2, m
+        page.keyboard.press('v')
+        page.screenshot(path=os.path.join(CAPTURAS, f'p31-inscrever-{larg}.png'))
+    page.set_viewport_size({'width': 360, 'height': 640})
+
+    # Inscrever: muda na hora, manda ao app e fica
+    inscrever.click()
+    expect(inscrever).to_have_text('Inscrito')
+    assert msgs('inscrever') == [{'acao': 'inscrever', 'canal': 'UCabc', 'inscrever': True}], msgs('inscrever')
+    inscrever.click()  # ainda sem resposta: só o aviso
+    expect(toast).to_have_text('Aguarde a resposta do YouTube.')
+    assert len(msgs('inscrever')) == 1
+    resposta(canal='UCoutro', estado='erro')  # de outro canal: ignora
+    expect(inscrever).to_have_text('Inscrito')
+    resposta(inscrito=True)
+    expect(inscrever).to_have_text('Inscrito')
+    expect(inscrever).to_have_class(re.compile(r'\binscrito\b'))
+    page.screenshot(path=os.path.join(CAPTURAS, 'p31-inscrito-360.png'))
+    # Cancelar: pergunta; "Voltar" não muda nada; confirmado, muda na hora
+    inscrever.click()
+    expect(page.locator('#dialogo-texto')).to_have_text('Cancelar inscrição em Canal de teste?')
+    page.screenshot(path=os.path.join(CAPTURAS, 'p31-cancelar-360.png'))
+    page.click('#dialogo-cancelar')
+    expect(inscrever).to_have_text('Inscrito')
+    assert len(msgs('inscrever')) == 1
+    inscrever.click()
+    page.click('#dialogo-ok')
+    expect(inscrever).to_have_text('Inscrever-se')
+    assert msgs('inscrever')[-1] == {'acao': 'inscrever', 'canal': 'UCabc', 'inscrever': False}
+    resposta(pedido=False, inscrito=False)
+    expect(inscrever).to_have_text('Inscrever-se')
+    # Erro: volta ao que era, avisa e lê o canal de novo (não se sabe como ficou)
+    n = len(msgs('canal'))
+    inscrever.click()
+    expect(inscrever).to_have_text('Inscrito')
+    resposta(estado='recusado')
+    expect(inscrever).to_have_text('Inscrever-se')
+    expect(toast).to_have_text('O YouTube não aceitou. Tente de novo mais tarde.')
+    assert len(msgs('canal')) == n + 1 and msgs('canal')[-1]['novo'] is True
+    canal()
+    # Erro em que o app sabe como ficou: vale o que ele diz
+    inscrever.click()
+    resposta(estado='erro', inscrito=True)
+    expect(inscrever).to_have_text('Inscrito')
+    # Sem conta: só o aviso
+    canal(inscrito=None, conta='nao')
+    n = len(msgs('inscrever'))
+    inscrever.click()
+    expect(toast).to_have_text(re.compile('entre na sua conta do YouTube pelo botão Entrar'))
+    expect(inscrever).to_have_text('Inscrever-se')
+    assert len(msgs('inscrever')) == n
+    canal()
+
+    # Foto: pausa e abre o canal; ao voltar, continua no mesmo ponto e a inscrição é lida de novo
+    page.evaluate('window.__ld.S.player.irPara(12)')
+    if estado(page) != 1:
+        page.click('#btn-play')
+    esperar(lambda: estado(page) == 1 and exibida(page) >= 5, msg='tocando na fala 6')
+    page.click('#btn-canal')
+    esperar(lambda: estado(page) == 2, msg='pausou')
+    assert msgs('abrirCanal') == [{'acao': 'abrirCanal', 'url': 'https://www.youtube.com/channel/UCabc'}]
+    antes, n = tempo(page), len(msgs('canal'))
+    chamar('ldCanalPagina', {'estado': 'aberto', 'detalhe': ''})
+    assert len(msgs('canal')) == n
+    chamar('ldCanalPagina', {'estado': 'fechado', 'detalhe': ''})
+    assert len(msgs('canal')) == n + 1 and msgs('canal')[-1]['novo'] is True
+    canal(inscrito=True)
+    expect(inscrever).to_have_text('Inscrito')
+    assert abs(tempo(page) - antes) < 0.1 and estado(page) == 2
+
+    # Compartilhar: link no segundo atual e título; copiar: a fala da tela com a tradução
+    page.evaluate('window.__ld.S.player.irPara(12.9)')
+    esperar(lambda: exibida(page) == 5, msg='fala 6')
+    page.click('#btn-compartilhar')
+    assert msgs('compartilhar')[-1] == {'acao': 'compartilhar', 'texto': f'https://youtu.be/{ID}?t=12', 'titulo': 'Vídeo de teste'}, msgs('compartilhar')
+    page.click('#btn-copiar-fala')
+    assert msgs('copiarTexto')[-1]['texto'] == 'Line 6 of the test, with words.\nLinha 6 do teste, com ação.', msgs('copiarTexto')
+    page.evaluate("document.querySelector('#toast').hidden = true")
+    chamar('ldCopiado', {'ok': True, 'detalhe': '', 'avisoDoSistema': True})  # Android 13+: já avisou
+    expect(toast).to_be_hidden()
+    chamar('ldCopiado', {'ok': True, 'detalhe': '', 'avisoDoSistema': False})
+    expect(toast).to_have_text('Copiado.')
+    chamar('ldCopiado', {'ok': False, 'detalhe': 'x', 'avisoDoSistema': False})
+    expect(toast).to_have_text('Não consegui copiar.')
+
+    # Gestos da caixa: segurar ou arrastar a partir de um botão não mexe na fala; na fala, tudo como antes
+    i = exibida(page)
+    for sel in ('#btn-compartilhar', '#btn-canal'):
+        cx = page.locator(sel).bounding_box()
+        page.mouse.move(cx['x'] + 16, cx['y'] + 16)
+        page.mouse.down()
+        page.mouse.move(cx['x'] + 170, cx['y'] + 18, steps=5)
+        page.mouse.up()
+    expect(page.locator('#cartao-palavra')).to_be_hidden()
+    assert exibida(page) == i, 'arrastar a partir do botão mudou a fala'
+    arrastar(page, '#caixa-legenda', -150)
+    esperar(lambda: exibida(page) == i + 1, msg='arrastar a caixa segue valendo')
+    tocar_rapido(page, '#caixa-l1 .palavra:first-child')
+    expect(page.locator('#cartao-palavra')).to_be_visible()
+    page.click('#cp-fechar')
+
+    # Trecho A–B: o selo fica embaixo da linha, sem encostar nela nem na fala
+    page.evaluate('window.__ld.S.ab = { a: window.__ld.S.exibida, b: window.__ld.S.exibida + 1 }')
+    page.click('#btn-modo-legenda')
+    page.click('#btn-modo-legenda')
+    page.evaluate("""() => { const d = document.querySelector('#dica-ab'); d.hidden = false; d.classList.add('ativo');
+        d.textContent = '⟲ Repetindo A–B · 0:13 → 0:17 · 2 falas'; }""")
+    time.sleep(0.4)
+    m = page.evaluate("""() => { const r = (s) => document.querySelector(s).getBoundingClientRect();
+        return { linha: r('#caixa-topo').bottom, selo: [r('#dica-ab').top, r('#dica-ab').bottom], ant: r('#fala-ant').top, atual: r('#fala-atual').top }; }""")
+    assert m['linha'] <= m['selo'][0] and m['selo'][1] <= m['ant'] + 0.5 and m['selo'][1] <= m['atual'], m
+    page.screenshot(path=os.path.join(CAPTURAS, 'p31-ab-360.png'))
+
+    # Deitado em tela cheia: a linha some junto com a caixa
+    page.evaluate("document.body.classList.add('imersivo')")
+    expect(page.locator('#caixa-topo')).to_be_hidden()
+    page.evaluate("document.body.classList.remove('imersivo')")
+
+    # Falha ao ler o canal: tenta de novo uma vez; sem os dados, o toque avisa e pede outra vez
+    abrir(40)
+    canal(estado='erro', nome='', foto='', url='', id='', inscrito=None, conta='')
+    n = len(msgs('canal'))
+    esperar(lambda: len(msgs('canal')) == n + 1, msg='nova tentativa')
+    canal(estado='erro', nome='', foto='', url='', id='', inscrito=None, conta='')
+    time.sleep(3.6)
+    assert len(msgs('canal')) == n + 1, 'tentou mais de uma vez sozinho'
+    page.click('#btn-canal')
+    expect(toast).to_have_text(re.compile('Não foi possível falar com o YouTube'))
+    assert len(msgs('canal')) == n + 2 and not msgs('abrirCanal')
+    assert not erros, erros
+    ctx.close()
+
+
 def main():
     srv, porta = subir_servidor()
     base = f'http://localhost:{porta}/'
@@ -2564,6 +2796,7 @@ def main():
         t_voz(browser, base, en, pt)
         t_p10_janela_audio(browser, base)
         t_midia(browser, base, en, pt)
+        t_canal(browser, base, en, pt)
         browser.close()
     srv.shutdown()
     shutil.rmtree(pasta, ignore_errors=True)
