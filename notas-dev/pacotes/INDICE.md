@@ -39,6 +39,9 @@
 | P35 | Botão de tela cheia no canto da imagem e "Desativar legenda" na tela cheia (APK + página) | 1, 2 (2º pedido de 23/12, tarde) | 3 | Opus alto | P12 | testar |
 | P36 | Voltar do vídeo sempre leva ao YouTube, também vindo de Meus vídeos | pedido de 23/12 (depois do P35) | 1 | Sonnet médio | nada | testar |
 | P37 | Shorts no app, quase iguais ao YouTube oficial (APK + página) | pedido de 23/12 (depois do P36) | 4 | Opus alto | nada | testar |
+| P38 | "Carregando" dos comentários no meio, modo lista fora da tela cheia, legenda sem toque dos lados | 1 (parte), 2, 3 (pedido de 23/12, depois do P37) | 3 | Sonnet médio | nada | pendente |
+| P39 | Comentários completos nos Shorts (APK + página) | 1 (pedido de 23/12, depois do P37) | 4 | Opus alto | P38 | pendente |
+
 ## Lista normalizada (log de 28/11/2026)
 1. Folga: opções 0,18 / 0,3 / 0,45, padrão 0,3 → P01
 2. a) renomear o recurso "Modelo de separação de voz" (decisão: só renomear) → P01 (página) e P05 (textos nativos); b) download lento → P05
@@ -117,3 +120,9 @@ Ordem: o P27 entra antes do P23 (rápido e corrige falha do P20). Versões do AP
 
 ## Pedido de 23/12/2026 (depois do P36, com três prints)
 - Shorts de volta (início, busca, histórico), sem aviso e sem legenda, com a tela quase igual à do YouTube oficial: lateral sem Remixes; em cima só som, lupa e 3 pontinhos com as funções do print; sem aba Shorts → P37. Suposições no arquivo do pacote.
+
+## Lista normalizada (pedido de 23/12/2026, depois do P37)
+1. a) comentários do Short iguais aos do vídeo longo, com todas as funções → P39 (o painel de hoje é o do site do YouTube; suposição: usar a mesma janela, com o Short tocando em cima); b) roda de carregar da pesquisa colada no canto; no meio, com o título "Carregando" e luz passando → P38.
+2. Tela cheia sem o botão lista/uma fala → P38.
+3. Legenda sem o toque dos lados, só deslizar (desfaz o item 2 do P33) → P38. Suposição: tocar na palavra segue abrindo o significado.
+Dividido em dois blocos porque o P39 mexe no APK e é bem maior.
