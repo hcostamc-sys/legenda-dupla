@@ -38,6 +38,7 @@
 | P34 | Curtir e não curtir o vídeo, ao lado do Inscrever-se (APK + página) | pedido de 23/12 (tarde) | 4 | Opus alto | P31 | testar |
 | P35 | Botão de tela cheia no canto da imagem e "Desativar legenda" na tela cheia (APK + página) | 1, 2 (2º pedido de 23/12, tarde) | 3 | Opus alto | P12 | testar |
 | P36 | Voltar do vídeo sempre leva ao YouTube, também vindo de Meus vídeos | pedido de 23/12 (depois do P35) | 1 | Sonnet médio | nada | testar |
+| P37 | Shorts no app, quase iguais ao YouTube oficial (APK + página) | pedido de 23/12 (depois do P36) | 4 | Opus alto | nada | em andamento |
 ## Lista normalizada (log de 28/11/2026)
 1. Folga: opções 0,18 / 0,3 / 0,45, padrão 0,3 → P01
 2. a) renomear o recurso "Modelo de separação de voz" (decisão: só renomear) → P01 (página) e P05 (textos nativos); b) download lento → P05
@@ -113,3 +114,6 @@ Ordem: o P27 entra antes do P23 (rápido e corrige falha do P20). Versões do AP
 
 ## Pedido de 23/12/2026 (depois do P35)
 - Voltar na tela do vídeo (fora da tela cheia) leva à tela do YouTube, não a Meus vídeos, mesmo com o vídeo aberto por lá → P36. Suposição: a tela do YouTube como ela ficou, sem recarregar a página inicial.
+
+## Pedido de 23/12/2026 (depois do P36, com três prints)
+- Shorts de volta (início, busca, histórico), sem aviso e sem legenda, com a tela quase igual à do YouTube oficial: lateral sem Remixes; em cima só som, lupa e 3 pontinhos com as funções do print; sem aba Shorts → P37. Suposições no arquivo do pacote.
