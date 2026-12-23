@@ -3731,6 +3731,7 @@ function desenharEstadoComentarios() {
   const A = COM.abas[COM.aba];
   const pedindo = A.pedindo !== null;
   $('#comentarios-carregando').hidden = !pedindo;
+  $('#comentarios-carregando').classList.toggle('inteiro', !listaComentarios(COM.aba).childElementCount); // 1ª página: no meio da área (P38)
   let aviso = '';
   let tentar = false;
   if (A.estado === 'appAntigo') {
@@ -3984,9 +3985,13 @@ function desenharBuscaComentarios() {
   } else if (L.estado === 'ok') {
     estado = n ? resultados : 'Nenhum comentário encontrado.';
   }
-  $('#comentarios-busca-estado-texto').textContent = estado;
-  $('#comentarios-busca-roda').hidden = !roda;
-  $('#comentarios-busca-estado').hidden = !estado;
+  // P38: carregando = bloco no meio (compacto quando já há resultados na tela); parado = linha de estado.
+  const carregando = $('#comentarios-busca-carregando');
+  carregando.hidden = !roda;
+  carregando.classList.toggle('inteiro', !n || L.estado !== 'ok');
+  $('#comentarios-busca-detalhe').textContent = roda ? estado : '';
+  $('#comentarios-busca-estado').textContent = roda ? '' : estado;
+  $('#comentarios-busca-estado').hidden = roda || !estado;
   const [aviso, botao, acao] = avisoBuscaComentarios();
   $('#comentarios-busca-aviso').hidden = !aviso;
   $('#comentarios-busca-aviso-texto').textContent = aviso;
@@ -5534,7 +5539,7 @@ function toqueNoVideo() {
 }
 
 const PALAVRA_PERTO_PX = 10; // errar a palavra por até isso ainda é tocar nela (P33)
-let toqueFechouCartao = false; // este toque fechou o cartão da palavra: não muda de fala
+let toqueFechouCartao = false; // este toque fechou o cartão da palavra: não abre outro
 
 /** Palavra da fala atual mais perto do ponto, até PALAVRA_PERTO_PX; senão, null. */
 function palavraPerto(x, y) {
@@ -5549,16 +5554,13 @@ function palavraPerto(x, y) {
   return perto;
 }
 
-/** Toque na legenda: palavra = significado; no resto (P33), lado esquerdo volta uma fala e lado direito avança. */
+/** Toque na legenda: só a palavra faz algo (significado). Mudar de fala é só deslizando (P38). */
 function toqueNaCaixa(alvo, ev) {
   if (!(alvo instanceof Element)) return;
   if (alvo.classList.contains('palavra') && alvo.closest('#caixa-l1')) { escolherPalavra(alvo); return; }
   if (toqueFechouCartao || $('#btn-traducao').getAttribute('aria-expanded') === 'true') return; // o toque só fecha o que estava aberto
   const perto = palavraPerto(ev.clientX, ev.clientY);
-  if (perto) { escolherPalavra(perto); return; }
-  if (S.anuncio.ativo) return;
-  const r = $('#caixa-legenda').getBoundingClientRect();
-  navegarAcao(ev.clientX < r.left + r.width / 2 ? 'voltar' : 'avancar');
+  if (perto) escolherPalavra(perto);
 }
 
 // P07: segurar o dedo na legenda volta ao início da fala atual (mesmo destino do "repetir", com a folga antes

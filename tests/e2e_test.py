@@ -737,11 +737,11 @@ def t_lista(page):
     esperar(lambda: estado(page) == 2, msg='pausado')
     page.click('#btn-traducao')
     page.click('#menu-traducao [data-modo="sempre"]')
-    # toque na próxima fala (P33: metade direita da caixa): vai até ela
+    # toque na próxima fala (P38): não muda de fala
     i = exibida(page)
     tocar_rapido(page, '#fala-prox')
-    esperar(lambda: exibida(page) == i + 1, msg='foi para a próxima')
     time.sleep(0.6)
+    assert exibida(page) == i, 'tocar na vizinha mudou de fala'
     assert estado(page) == 2, 'tocar na vizinha com o vídeo pausado fez tocar'
     # A–B no modo lista: a vizinha fora do trecho fica mais apagada
     page.evaluate('window.__ld.S.ab = { a: window.__ld.S.exibida, b: window.__ld.S.exibida + 1 }')
@@ -3039,7 +3039,7 @@ def t_curtir_video(browser, base, en, pt):
     ctx.close()
 
 
-@caso('24. Toque dos lados da legenda muda de fala (P33); botões de pausa/play no toque do vídeo (P35)')
+@caso('24. Toque dos lados da legenda não muda de fala, só deslizar (P38); botões de pausa/play no toque do vídeo (P35)')
 def t_toque_dos_lados(browser, base, en, pt):
     os.makedirs(CAPTURAS, exist_ok=True)
     ctx = browser.new_context(locale='pt-BR', viewport={'width': 360, 'height': 640}, device_scale_factor=2)
@@ -3144,60 +3144,46 @@ def t_toque_dos_lados(browser, base, en, pt):
     tocar_fora(page)
     esperar(lambda: controles(page) == 'nada', msg='limpo')
 
-    # Lados da legenda, nos dois modos; pausado continua pausado
-    for _ in range(2):
-        page.evaluate('window.__ld.S.player.irPara(12)')
-        esperar(lambda: exibida(page) == 5, msg='fala 6')
-        time.sleep(1.6)  # fora da janela de toques seguidos
-        tocar(dir_, meio)
-        esperar(lambda: exibida(page) == 6, msg='direita avança')
-        expect(retorno).to_have_text('Avançar')
-        tocar(esq, meio)
-        esperar(lambda: exibida(page) == 5, msg='esquerda volta')
-        expect(retorno).to_have_text('Retroceder')
-        tocar(esq, caixa['y'] + caixa['height'] - 12)  # embaixo, à esquerda: em cima da próxima no modo lista
-        esperar(lambda: exibida(page) == 4, msg='o lado manda também em cima da vizinha')
-        assert estado(page) == 2, 'o toque do lado fez tocar'
-        expect(cartao).to_be_hidden()
-        page.keyboard.press('v')
-
-    # Dois toques seguidos: duas falas
+    # P38: o toque dos lados não muda de fala, nos dois modos nem em toques seguidos; deslizar muda
     page.evaluate('window.__ld.S.player.irPara(12)')
     esperar(lambda: exibida(page) == 5, msg='fala 6')
-    time.sleep(1.6)
-    tocar(dir_, meio)
-    tocar(dir_, meio)
-    esperar(lambda: exibida(page) == 7, msg='dois toques avançam duas falas')
+    for _ in range(2):
+        time.sleep(0.5)
+        for x, y in ((dir_, meio), (dir_, meio), (esq, meio), (esq, caixa['y'] + caixa['height'] - 12)):
+            tocar(x, y)
+            time.sleep(0.25)
+            assert exibida(page) == 5, 'o toque do lado mudou de fala'
+        assert estado(page) == 2, 'o toque do lado fez tocar'
+        expect(cartao).to_be_hidden()
+        arrastar(page, '#caixa-legenda', -100)
+        esperar(lambda: exibida(page) == 6, msg='deslizar avança')
+        expect(retorno).to_have_text('Avançar')
+        arrastar(page, '#caixa-legenda', 100)
+        esperar(lambda: exibida(page) == 5, msg='deslizar volta')
+        page.keyboard.press('v')
 
     # Palavra (ou bem perto dela): significado, sem mudar de fala; tocar fora com o cartão aberto só fecha
     for desvio in (0, 6):
         p = page.locator('#caixa-l1 .palavra').first.bounding_box()
         tocar(p['x'] + 2 - desvio, p['y'] + p['height'] / 2)
         expect(cartao).to_be_visible()
-        assert exibida(page) == 7
+        assert exibida(page) == 5
         tocar(dir_, meio)
         expect(cartao).to_be_hidden()
         time.sleep(0.3)
-        assert exibida(page) == 7, 'fechar o cartão mudou de fala'
+        assert exibida(page) == 5, 'fechar o cartão mudou de fala'
     # Menu da tradução aberto: o toque na legenda só fecha o menu
     page.click('#btn-traducao')
     expect(page.locator('#menu-traducao')).to_be_visible()
     tocar(esq, meio)
     expect(page.locator('#menu-traducao')).to_be_hidden()
-    assert exibida(page) == 7, 'fechar o menu mudou de fala'
-    # Anúncio: o toque do lado não vale
-    page.evaluate('window.__ld.S.anuncio.ativo = true')
-    tocar(esq, meio)
-    time.sleep(0.3)
-    assert exibida(page) == 7, 'mudou de fala no anúncio'
-    page.evaluate('window.__ld.S.anuncio.ativo = false')
-
-    # Textos que explicam o toque
+    assert exibida(page) == 5, 'fechar o menu mudou de fala'
+    # Textos que explicam os gestos
     page.click('#btn-ajustes')
     page.click('#btn-ver-gestos')
-    expect(page.locator('#tela-gestos .dica-pequena')).to_contain_text('à esquerda volta, à direita avança')
+    expect(page.locator('#tela-gestos .dica-pequena')).to_have_text('Cada deslize pula uma fala.')
     time.sleep(0.5)
-    page.screenshot(path=os.path.join(CAPTURAS, 'p33-gestos-360.png'))
+    page.screenshot(path=os.path.join(CAPTURAS, 'p38-gestos-360.png'))
     assert not erros, erros
     ctx.close()
 
@@ -3407,6 +3393,109 @@ def t_tela_cheia(browser, base, en, pt):
     ctx.close()
 
 
+@caso('27. "Carregando" dos comentários no meio, na lista e na pesquisa; tela cheia sem o botão da lista (P38)')
+def t_carregando_comentarios(browser, base, en, pt):
+    os.makedirs(CAPTURAS, exist_ok=True)
+    ctx = browser.new_context(locale='pt-BR', viewport={'width': 360, 'height': 640}, device_scale_factor=2, has_touch=True, is_mobile=True)
+    ctx.add_init_script("window.__msgs = []; window.LDNativo = { postMessage: (m) => window.__msgs.push(JSON.parse(m)) };")
+    page = ctx.new_page()
+    erros = []
+    page.on('pageerror', lambda e: erros.append(str(e)))
+    page.goto(base + '?mock=1')  # o vídeo já fica com legenda: no app, abre direto
+    page.fill('#campo-link', f'https://youtu.be/{ID}')
+    page.set_input_files('#arq-estudo', [en, pt])
+    page.click('#btn-abrir')
+    expect(page.locator('#tela-assistir')).to_be_visible()
+    time.sleep(0.5)
+    page.goto(base + '?mock=1&app=android&apk=43')
+    page.evaluate(f"window.ldAbrirDoYoutube('https://m.youtube.com/watch?v={ID}')")
+    expect(page.locator('#tela-assistir')).to_be_visible()
+    esperar(lambda: estado(page) == 1, msg='vídeo tocando')
+    chamar = lambda fn, d: page.evaluate('([f, j]) => window[f](j)', [fn, json.dumps(d)])
+    com = lambda i: dict(id=f'c{i}', autor=f'@pessoa{i}', texto=f'Comentário número {i} sobre gatos', curtidas=i)
+
+    def foto(nome):
+        page.wait_for_timeout(700)  # fim da entrada da folha e meio da passada da luz
+        page.screenshot(path=os.path.join(CAPTURAS, f'p38-{nome}-360.png'))
+
+    def no_meio(bloco, area=None):
+        """Roda e título centralizados na largura; com area, o bloco também no meio da altura livre."""
+        m = page.evaluate("""([b, a]) => {
+          const r = (e) => { const q = e.getBoundingClientRect(); return { x: q.left + q.width / 2, t: q.top, b: q.bottom }; };
+          const B = document.querySelector(b);
+          return { roda: r(B.querySelector('.roda')), titulo: r(B.querySelector('.com-carregando-titulo')), ultimo: r([...B.children].filter((e) => e.offsetHeight).pop()),
+            rol: r(document.querySelector('#comentarios-rolagem')), area: a && r(document.querySelector(a)), anim: getComputedStyle(B.querySelector('.com-carregando-titulo')).animationName };
+        }""", [bloco, area])
+        assert abs(m['roda']['x'] - m['rol']['x']) < 2 and abs(m['titulo']['x'] - m['rol']['x']) < 2, m
+        assert m['roda']['b'] < m['titulo']['t'] + 6 and m['anim'] == 'com-luz', m
+        if area:
+            assert abs((m['roda']['t'] + m['ultimo']['b']) / 2 - (m['area']['t'] + m['area']['b']) / 2) < 12, m
+
+    lista, busca = page.locator('#comentarios-carregando'), page.locator('#comentarios-busca-carregando')
+    linha = page.locator('#comentarios-busca-estado')
+    # Lista: 1ª página no meio da área; próxima página no fim da lista
+    page.click('#btn-comentarios')
+    expect(lista).to_be_visible()
+    foto('lista')
+    no_meio('#comentarios-carregando', '#comentarios-rolagem')
+    chamar('ldComentarios', dict(id=ID, pagina='', estado='ok', total=40, proxima='P2', comentarios=[com(i) for i in range(12)]))
+    ao_fim = "() => { const r = document.querySelector('#comentarios-rolagem'); r.scrollTop = r.scrollHeight; }"
+    page.evaluate(ao_fim)
+    expect(lista).to_be_visible()
+    page.evaluate(ao_fim)
+    foto('fim-da-lista')
+    no_meio('#comentarios-carregando')
+    chamar('ldComentarios', dict(id=ID, pagina='P2', estado='ok', total=40, proxima='', comentarios=[com(i) for i in range(12, 20)]))
+    expect(lista).to_be_hidden()
+    # Pesquisa: lendo o lote, no meio, com o andamento embaixo
+    page.click('#comentarios-lupa')
+    expect(busca).to_be_visible()
+    chamar('ldComentariosTodos', dict(id=ID, progresso=1240))
+    expect(busca).to_contain_text('Carregando')
+    expect(page.locator('#comentarios-busca-detalhe')).to_have_text('Lendo comentários… 1.240')
+    expect(linha).to_be_hidden()
+    foto('pesquisa')
+    no_meio('#comentarios-busca-carregando', '#comentarios-rolagem')
+    # Chegou: some, e a linha de estado volta
+    chamar('ldComentariosTodos', dict(id=ID, estado='ok', total=20, limite=5000, completo=True, comentarios=[com(i) for i in range(20)]))
+    expect(busca).to_be_hidden()
+    expect(linha).to_have_text('Pesquise uma palavra, frase ou assunto.')
+    # IA procurando: com resultados na tela, acima deles; sem nenhum, no meio
+    page.evaluate("localStorage.setItem('ld.chaveGemini', JSON.stringify({ chave: 'AIzaTeste', ok: true, testadaEm: 1 }))")
+    page.route('https://generativelanguage.googleapis.com/**', lambda r: None)  # a IA não responde
+    page.fill('#comentarios-busca-campo', 'gatos')
+    page.press('#comentarios-busca-campo', 'Enter')
+    expect(page.locator('#comentarios-busca-detalhe')).to_have_text('20 resultados · procurando com a IA…')
+    foto('ia-com-resultados')
+    no_meio('#comentarios-busca-carregando')
+    assert busca.bounding_box()['height'] < 130, 'o carregando empurrou os resultados'
+    page.fill('#comentarios-busca-campo', 'foguete')
+    page.press('#comentarios-busca-campo', 'Enter')
+    expect(page.locator('#comentarios-busca-detalhe')).to_have_text('Procurando com a IA…')
+    foto('ia-sem-resultados')
+    no_meio('#comentarios-busca-carregando', '#comentarios-rolagem')
+    page.evaluate("() => { window.ldVoltar(); window.ldVoltar(); }")
+    expect(page.locator('#tela-comentarios')).to_be_hidden()
+    # Tela cheia (e deitado): sem o botão da lista; ao sair, ele volta, com a mesma escolha
+    modo = page.locator('#btn-modo-legenda')
+    expect(modo).to_be_visible()
+    antes = modo.get_attribute('aria-pressed')
+    page.set_viewport_size({'width': 800, 'height': 360})
+    esperar(lambda: page.evaluate("document.body.classList.contains('imersivo')"), msg='tela cheia')
+    page.wait_for_timeout(300)
+    if controles(page) == 'nada':
+        tocar_fora(page)
+    esperar(lambda: controles(page) != 'nada', msg='botões da tela cheia à mostra')
+    expect(page.locator('#btn-traducao')).to_be_visible()
+    expect(modo).to_be_hidden()
+    foto('tela-cheia')
+    page.set_viewport_size({'width': 360, 'height': 640})
+    expect(modo).to_be_visible()
+    assert modo.get_attribute('aria-pressed') == antes
+    assert not erros, erros
+    ctx.close()
+
+
 def main():
     srv, porta = subir_servidor()
     base = f'http://localhost:{porta}/'
@@ -3465,6 +3554,7 @@ def main():
         t_toque_dos_lados(browser, base, en, pt)
         t_curtir_video(browser, base, en, pt)
         t_tela_cheia(browser, base, en, pt)
+        t_carregando_comentarios(browser, base, en, pt)
         browser.close()
     srv.shutdown()
     shutil.rmtree(pasta, ignore_errors=True)

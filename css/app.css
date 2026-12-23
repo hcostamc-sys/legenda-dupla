@@ -1303,6 +1303,8 @@ body.imersivo:not(.faixa-visivel) .barra-topo,
 body.imersivo:not(.faixa-visivel) .faixa,
 body.imersivo:not(.faixa-visivel) .barra-botoes { opacity: 0; pointer-events: none; }
 .imersivo .caixa-legenda, .imersivo .rodape-legenda { display: none; }
+/* P38: lista ou uma fala só muda a caixa de legenda, que aqui não aparece */
+.imersivo #btn-modo-legenda { display: none; }
 
 /* ============================== AJUSTES, AJUDA, DIÁLOGO ============================== */
 
@@ -2307,7 +2309,6 @@ html[data-troca="volta"]::view-transition-old(root) { animation-name: vt-recua-d
 .comentario-ver-respostas .comentario-ico svg { width: 20px; height: 20px; }
 .comentario-ver-respostas:disabled { color: var(--yt-texto-2); cursor: default; }
 .comentarios-aviso { text-align: center; margin: 18px 16px; color: var(--yt-texto-2); }
-.comentarios-roda { margin: 14px auto; }
 #comentarios-tentar { display: flex; margin: 0 auto 12px; }
 /* rodapé fixo: foto da conta + "Adicione um comentário…", que vira o campo de escrever (P26) */
 .comentarios-rodape { flex: none; padding: 8px 12px 10px; border-top: 1px solid var(--yt-cinza-1); }
@@ -2333,9 +2334,30 @@ html[data-troca="volta"]::view-transition-old(root) { animation-name: vt-recua-d
 #tela-comentarios { z-index: 39; }
 .comentarios-rolagem.buscando > :not(#comentarios-busca-area) { display: none !important; }
 /* .caixa-comentarios na frente: vence o ".dialogo-caixa p" (margem 0 0 12px) */
-.caixa-comentarios .comentarios-busca-estado { display: flex; align-items: center; gap: 8px; margin: 12px 16px 0; font-size: 13px; line-height: 18px; color: var(--yt-texto-2); }
+.caixa-comentarios .comentarios-busca-estado { margin: 12px 16px 0; font-size: 13px; line-height: 18px; color: var(--yt-texto-2); }
 .comentarios-busca-estado[hidden], .comentarios-busca-aviso[hidden], .comentarios-busca-aviso-botao[hidden] { display: none; }
-.comentarios-busca-estado .roda-mini { width: 16px; height: 16px; border-width: 2px; }
+/* P38: carregando dos comentários (lista e pesquisa): roda, título com a luz passando da esquerda para a direita e detalhe.
+   .inteiro = ainda não há nada na tela: fica no meio da área; senão, compacto, acima dos resultados ou no fim da lista */
+.com-carregando { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 20px 16px; text-align: center; }
+.com-carregando[hidden] { display: none; }
+.com-carregando.inteiro { box-sizing: border-box; min-height: 100%; }
+.com-carregando .roda { width: 32px; height: 32px; margin: 0 0 12px; border-width: 3px; }
+.com-carregando-titulo {
+  font-size: 16px;
+  line-height: 22px;
+  font-weight: 500;
+  color: transparent;
+  background: linear-gradient(100deg, #7a7a7a 38%, #fff 50%, #7a7a7a 62%) 100% 0 / 300% 100% no-repeat;
+  -webkit-background-clip: text;
+  background-clip: text;
+  animation: com-luz 1.6s ease-in-out infinite;
+}
+@keyframes com-luz { from { background-position: 100% 0; } to { background-position: 0% 0; } }
+@media (prefers-reduced-motion: reduce) { .com-carregando-titulo { animation-duration: 3.2s; } }
+.com-carregando-detalhe { margin-top: 4px; font-size: 13px; line-height: 18px; color: var(--yt-texto-2); font-variant-numeric: tabular-nums; }
+.com-carregando-detalhe:empty { display: none; }
+.comentarios-busca-area:not([hidden]) { display: flex; flex-direction: column; min-height: 100%; }
+.comentarios-busca-area > .com-carregando.inteiro { flex: 1; min-height: 0; }
 .comentarios-busca-aviso { margin: 12px 12px 0; padding: 10px 12px 4px; border-radius: 12px; background: var(--yt-cinza-1); }
 .comentarios-busca-aviso p { margin: 0; font-size: 13px; line-height: 18px; color: var(--yt-texto); }
 .comentarios-busca-aviso-botao {

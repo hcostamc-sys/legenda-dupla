@@ -458,7 +458,6 @@
       <h3>Dicas</h3>
       <ul class="lista-gestos">
         <li>Deslizar para a <b>esquerda</b> no vídeo ou na legenda: <b>avança</b> o vídeo (até a próxima fala). Para a <b>direita</b>: <b>retrocede</b> o vídeo (até a fala anterior).</li>
-        <li><b>Tocar</b> na legenda, fora das palavras: no <b>lado esquerdo</b>, volta uma fala; no <b>lado direito</b>, avança para a próxima.</li>
       </ul>
       <button id="btn-ver-gestos" type="button" class="btn">Ver como avançar e retroceder o vídeo</button>
       <ul class="lista-gestos">
@@ -469,7 +468,7 @@
         <li><b>Loop</b> (setas com 1): repete a fala atual até você desligar.</li>
         <li><b>A–B</b> (setas com A-B): abre a lista das falas na tela inteira. Toque na fala onde o trecho começa (A) e numa fala depois dela, onde termina (B): o trecho tem no mínimo 2 falas e fica repetindo. Toque no botão de novo para parar.</li>
         <li><b>文A</b>: mostrar a tradução sempre, só quando pausar, ou desativar. Em tela cheia, também desativa a legenda por cima do vídeo.</li>
-        <li><b>Lista</b> (três barras): mostra a fala anterior, a atual no meio e a próxima.</li>
+        <li><b>Lista</b> (três barras): mostra a fala anterior, a atual no meio e a próxima. Em tela cheia, o botão não aparece.</li>
         <li>Ao abrir um vídeo, a legenda já vem escolhida pelo <b>idioma do áudio original</b> e a tradução no <b>idioma do seu celular</b>. Dá para trocar nas listas antes de tocar em Começar, ou depois em <b>Idioma do vídeo</b> (aqui nos Ajustes).</li>
         <li>A tradução pode ser para qualquer idioma do tradutor do Google: escolha em <b>Tradução automática</b>, acima. Se o vídeo já estiver no idioma da tradução, a segunda linha não aparece.</li>
       </ul>
@@ -644,7 +643,7 @@
       <li><b>Da esquerda para a direita</b>: <span id="gestos-acao-direita">retrocede o vídeo</span>.</li>
       <li><b>Da direita para a esquerda</b>: <span id="gestos-acao-esquerda">avança o vídeo</span>.</li>
     </ul>
-    <p class="dica dica-pequena">Cada deslize pula uma fala. Tocar na legenda também: à esquerda volta, à direita avança.</p>
+    <p class="dica dica-pequena">Cada deslize pula uma fala.</p>
     <label class="ajuste ajuste-check"><input id="gestos-nao-mostrar" type="checkbox"> Não mostrar mais esta explicação</label>
     <div class="dialogo-botoes">
       <button id="gestos-ok" type="button" class="btn btn-principal">Concluir</button>
@@ -762,14 +761,23 @@
           <p id="comentarios-busca-aviso-texto"></p>
           <button id="comentarios-busca-aviso-botao" type="button" class="comentarios-busca-aviso-botao"></button>
         </div>
-        <p id="comentarios-busca-estado" class="comentarios-busca-estado" aria-live="polite"><span id="comentarios-busca-roda" class="roda roda-mini" hidden aria-hidden="true"></span><span id="comentarios-busca-estado-texto"></span></p>
+        <p id="comentarios-busca-estado" class="comentarios-busca-estado" aria-live="polite"></p>
+        <!-- P38: carregando (o mesmo bloco da lista): roda no meio, título com a luz passando e o detalhe -->
+        <div id="comentarios-busca-carregando" class="com-carregando" role="status" hidden>
+          <span class="roda" aria-hidden="true"></span>
+          <span class="com-carregando-titulo">Carregando</span>
+          <span id="comentarios-busca-detalhe" class="com-carregando-detalhe"></span>
+        </div>
         <ul id="comentarios-resultados" class="comentarios-lista comentarios-resultados"></ul>
       </div>
       <p id="comentarios-ordem-aviso" class="dica comentarios-aviso" hidden></p>
       <ul id="comentarios-lista" class="comentarios-lista" data-aba="principais"></ul>
       <ul id="comentarios-lista-recentes" class="comentarios-lista" data-aba="recentes" hidden></ul>
       <p id="comentarios-aviso" class="dica comentarios-aviso" hidden></p>
-      <div id="comentarios-carregando" class="roda roda-mini comentarios-roda" hidden aria-label="Carregando"></div>
+      <div id="comentarios-carregando" class="com-carregando" role="status" hidden>
+        <span class="roda" aria-hidden="true"></span>
+        <span class="com-carregando-titulo">Carregando</span>
+      </div>
       <button id="comentarios-tentar" type="button" class="btn" hidden>Tentar de novo</button>
     </div>
     <!-- P26: lista escurecida enquanto o campo de escrever está aberto (tocar nela fecha o campo) -->

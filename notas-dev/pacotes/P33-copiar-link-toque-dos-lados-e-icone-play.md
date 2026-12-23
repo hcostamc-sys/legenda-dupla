@@ -36,7 +36,7 @@ Três ajustes na tela do vídeo, só na página (sem APK novo).
 
 ## Critérios de aceitação
 - [ ] Copiar → colar no WhatsApp mostra o link do vídeo.
-- [ ] Toque à esquerda da legenda (fora das palavras) → fala anterior; à direita → próxima; pausado continua pausado.
+- [x] Toque à esquerda da legenda (fora das palavras) → fala anterior; à direita → próxima. (Tirado no P38 a pedido do Heric: só deslizar.)
 - [ ] Toque numa palavra → significado; com o cartão aberto, tocar fora só fecha.
 - [ ] Toque no vídeo → ícone de pausa ou play no meio, some em 2 s.
 

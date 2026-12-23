@@ -1,5 +1,5 @@
 # P38 — "Carregando" dos comentários no lugar certo, modo lista fora da tela cheia e legenda sem toque dos lados
-Status: pendente
+Status: testar
 Modelo: Sonnet médio
 Depende de: nada
 
@@ -49,3 +49,8 @@ Três ajustes na tela do vídeo longo, só na página (sem APK novo). É o 1º b
 
 ## Ao terminar
 Regra 9 do CLAUDE.md (só página: "só fechar e abrir o app").
+
+## Resultado (23/12/2026)
+Feito como planejado (`ld-v77`).
+- Conferido: `node --test` (só falha o teste de desempenho de sempre), os 41 casos do `tests/e2e_test.py` (caso 27 = este pacote) e prints em 360 px da lista, da pesquisa e da tela cheia.
+- Só dá para conferir no celular: a luz do título no aparelho e o deslizar com o dedo.

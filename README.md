@@ -20,8 +20,8 @@ De cima para baixo: o vídeo, a barra do tempo, a caixa da legenda e, embaixo de
 
 | Ação | Celular | Notebook |
 |---|---|---|
-| Avançar o vídeo (até a próxima fala) | Deslizar o dedo para a **esquerda** sobre o vídeo ou sobre a legenda (como virar página), ou tocar no **lado direito** da legenda (fora das palavras) | Seta → |
-| Retroceder o vídeo (até a fala anterior) | Deslizar para a **direita**, ou tocar no **lado esquerdo** da legenda (fora das palavras) | Seta ← |
+| Avançar o vídeo (até a próxima fala) | Deslizar o dedo para a **esquerda** sobre o vídeo ou sobre a legenda (como virar página) | Seta → |
+| Retroceder o vídeo (até a fala anterior) | Deslizar para a **direita** | Seta ← |
 | Acelerar para 2× enquanto segura (versão 14) | Segurar o dedo no vídeo: aparece o selo **2× ▶▶** no topo do vídeo; ao soltar, volta à velocidade dos Ajustes (pausado: anda em 2× e pausa de novo ao soltar) | — |
 | Repetir a fala | — | R ou ↓ |
 | Tocar / pausar | Toque no vídeo e depois no botão do meio (⏸ ou ▶), ou o botão amarelo. Tocando, os botões do vídeo somem em 2 s ou com um toque fora deles; pausado, ficam na tela até o ▶ ou até um toque fora deles | Espaço |
@@ -29,7 +29,7 @@ De cima para baixo: o vídeo, a barra do tempo, a caixa da legenda e, embaixo de
 | Traduzir ou copiar uma palavra | Toque na palavra da linha de cima | Clique na palavra |
 | Repetir a fala atual sem parar | Botão **Loop** (seta com 1); toque de novo para desligar | L |
 | Repetir um trecho | Toque em **A–B**: o vídeo pausa e as falas aparecem numa lista na tela inteira, com a fala atual no meio (selo “agora”). Role e toque na fala onde o trecho começa (A) e depois na fala onde termina (B). O trecho tem no mínimo 2 falas: tocar no B a mesma fala do A, ou uma fala antes dele, mostra um aviso e deixa escolher de novo (as falas antes do A ficam apagadas). A tela volta para o vídeo, que repete o trecho; a legenda fica com borda âmbar cheia e o selo “Repetindo A–B”. **✕** ou o voltar do celular cancelam. Toque em **A–B** de novo para parar | B (abre a lista) |
-| Ver a fala anterior, a atual e a próxima | Botão **Lista** (três barras, ao lado do 文A). A atual fica no meio; a anterior e a próxima, mais apagadas. Toque de novo no botão para voltar a uma fala por vez | V |
+| Ver a fala anterior, a atual e a próxima | Botão **Lista** (três barras, ao lado do 文A). A atual fica no meio; a anterior e a próxima, mais apagadas. Toque de novo no botão para voltar a uma fala por vez. Em tela cheia o botão não aparece | V |
 | Tradução: mostrar sempre, só quando pausar ou desativar | Botão **文A** abre um menu pequeno | T (troca de modo) |
 | Tirar a legenda de cima do vídeo em tela cheia | Botão **文A** → **Desativar legenda** (só aparece em tela cheia ou com o celular deitado; em pé, a caixa de legenda sempre mostra as falas) | Igual |
 | Velocidade | ⚙ Ajustes → Velocidade (no app Android, versão 8: abaixo de 1×, de 0,05 em 0,05: 0,95×, 0,90×… até 0,60×; mais devagar que isso a fala fica distorcida) | [ e ] |

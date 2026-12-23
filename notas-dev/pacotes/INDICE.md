@@ -39,7 +39,7 @@
 | P35 | Botão de tela cheia no canto da imagem e "Desativar legenda" na tela cheia (APK + página) | 1, 2 (2º pedido de 23/12, tarde) | 3 | Opus alto | P12 | testar |
 | P36 | Voltar do vídeo sempre leva ao YouTube, também vindo de Meus vídeos | pedido de 23/12 (depois do P35) | 1 | Sonnet médio | nada | testar |
 | P37 | Shorts no app, quase iguais ao YouTube oficial (APK + página) | pedido de 23/12 (depois do P36) | 4 | Opus alto | nada | testar |
-| P38 | "Carregando" dos comentários no meio, modo lista fora da tela cheia, legenda sem toque dos lados | 1 (parte), 2, 3 (pedido de 23/12, depois do P37) | 3 | Sonnet médio | nada | pendente |
+| P38 | "Carregando" dos comentários no meio, modo lista fora da tela cheia, legenda sem toque dos lados | 1 (parte), 2, 3 (pedido de 23/12, depois do P37) | 3 | Sonnet médio | nada | testar |
 | P39 | Comentários completos nos Shorts (APK + página) | 1 (pedido de 23/12, depois do P37) | 4 | Opus alto | P38 | pendente |
 
 ## Lista normalizada (log de 28/11/2026)
