@@ -882,7 +882,7 @@ def t_ao_vivo_shorts(browser, base):
     ctx.close()
 
 
-@caso('15. YouTube do app: Shorts aparecem (menos a aba); tela de Shorts com som, Salvar, menu do app oficial e rolagem automática')
+@caso('15. YouTube do app: Shorts aparecem (menos a aba); tela de Shorts com som, Salvar, menu do app oficial e rolagem automática; Compartilhar nos 3 pontinhos de toda lista')
 def t_youtube_shorts(browser, base):
     script = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'android', 'app', 'src', 'main', 'assets', 'youtube.js')
     ctx = browser.new_context(locale='pt-BR', viewport={'width': 412, 'height': 915})
@@ -949,6 +949,72 @@ def t_youtube_shorts(browser, base):
         assert page.evaluate("getComputedStyle(document.querySelector('bottom-sheet-container')).opacity") == '1'
     assert page.evaluate('[window.__msgs.length, window.__fechou]') == [2, 2]
     page.evaluate("document.querySelector('bottom-sheet-container').remove()")
+
+    # P41: menu dos 3 pontinhos sem Compartilhar (busca, canal) ganha um; com Compartilhar, playlist e Mix ficam como estão.
+    # Como na página real: primeiro só o texto, depois os dados e os ícones (em qualquer ordem).
+    page.evaluate("""() => {
+      window.__msgs.length = 0;
+      const cartao = (id, href, tag = 'ytm-video-with-context-renderer') => `<${tag} id="${id}" style="display:block">
+        <a href="https://m.youtube.com${href}"><h3>Título de ${id}</h3></a><a href="https://m.youtube.com/@canal">Canal</a>
+        <button class="mais">⋮</button></${tag}>`;
+      const caixa = document.createElement('div');
+      caixa.id = 'p41';
+      caixa.innerHTML = cartao('v1', '/watch?v=ccccccccccc&pp=x') + cartao('s1', '/shorts/ddddddddddd', 'ytm-shorts-lockup-view-model')
+        + cartao('pl', '/watch?v=ccccccccccc&list=PLx', 'ytm-compact-playlist-renderer') + cartao('mix', '/watch?v=ccccccccccc&list=RDx&start_radio=1')
+        + '<bottom-sheet-container hidden></bottom-sheet-container>';
+      document.body.appendChild(caixa);
+      const folha = caixa.querySelector('bottom-sheet-container');
+      window.__menu = (itens, dadosDepois, soNoCartao) => {
+        folha.innerHTML = '<button class="ytWebScrimHiddenButton">Fechar</button><div class="lista">' + itens.map(([nome]) =>
+          `<ytm-menu-navigation-item-renderer style="display:block"><button><c3-icon></c3-icon><span class="ytAttributedStringHost">${nome}</span></button></ytm-menu-navigation-item-renderer>`).join('') + '</div>';
+        folha.querySelector('button').onclick = () => { folha.hidden = true; folha.innerHTML = ''; };
+        folha.hidden = false;
+        const els = [...folha.querySelectorAll('ytm-menu-navigation-item-renderer')];
+        const svg = () => els.forEach((e) => { e.querySelector('c3-icon').innerHTML = '<svg width="24" height="24"></svg>'; });
+        if (dadosDepois) svg();
+        setTimeout(() => { els.forEach((e, i) => { if (!soNoCartao) e.data = { icon: { iconType: itens[i][1] } }; }); svg(); }, 50);
+      };
+      // soNoCartao: a folha não traz os nomes dos ícones, só os dados do cartão (menu novo do site, visto em 24/12/2026)
+      window.__abrir = (id, itens, dadosDepois, soNoCartao) => {
+        const b = document.querySelector('#' + id + ' .mais');
+        document.getElementById(id).data = soNoCartao ? { menuOnTap: { listItems: itens.map(([nome, icone]) =>
+          ({ listItemViewModel: { title: { content: nome }, leadingImage: { sources: [{ clientResource: { imageName: icone } }] } } })) } } : {};
+        b.onclick = () => window.__menu(itens, dadosDepois, soNoCartao);
+        b.click();
+      };
+    }""")
+    SALVAR = [['Salvar em "Assistir mais tarde"', 'ADD_TO_WATCH_LATER'], ['Salvar na playlist', 'BOOKMARK_BORDER']]
+    nomes = lambda: page.evaluate("[...document.querySelectorAll('#p41 .lista > *')].map((e) => e.innerText.trim())")
+    fechar = lambda: page.evaluate("document.querySelector('#p41 .ytWebScrimHiddenButton').click()")
+    for cartao, itens, esperado in (
+            ('v1', SALVAR, ['Salvar em "Assistir mais tarde"', 'Salvar na playlist', 'Compartilhar']),
+            ('v1', SALVAR + [['Remover do histórico', 'DELETE']],
+             ['Salvar em "Assistir mais tarde"', 'Salvar na playlist', 'Compartilhar', 'Remover do histórico']),
+            ('s1', [['Enviar feedback', 'FEEDBACK']], ['Compartilhar', 'Enviar feedback']),
+            ('v1', SALVAR + [['Compartilhar', 'SHARE'], ['Não tenho interesse', 'NOT_INTERESTED']],
+             ['Salvar em "Assistir mais tarde"', 'Salvar na playlist', 'Compartilhar', 'Não tenho interesse']),
+            ('v1', SALVAR + [['Enviar para alguém', 'SHARE']],  # outro nome, mesmo ícone: não duplica
+             ['Salvar em "Assistir mais tarde"', 'Salvar na playlist', 'Enviar para alguém']),
+            ('pl', [['Salvar', 'PLAYLISTS']], ['Salvar']), ('mix', [['Salvar', 'PLAYLISTS']], ['Salvar'])):
+        for modo in ((False, False), (True, False), (False, True), (True, True)):
+            page.evaluate('([a, b, c, d]) => window.__abrir(a, b, c, d)', [cartao, itens, *modo])
+            page.wait_for_timeout(120)
+            assert nomes() == esperado, (cartao, modo, nomes())
+            fechar()
+    # o toque manda o link do vídeo do cartão e fecha o menu
+    for cartao, link in (('v1', 'https://youtu.be/ccccccccccc'), ('s1', 'https://youtube.com/shorts/ddddddddddd')):
+        page.evaluate('([a, b]) => window.__abrir(a, b)', [cartao, SALVAR])
+        page.wait_for_timeout(120)
+        page.click('.ld-compartilhar button')
+        assert json.loads(page.evaluate('window.__msgs')[-1]) == {
+            'acao': 'compartilharLink', 'link': link, 'titulo': f'Título de {cartao}'}
+        expect(page.locator('#p41 bottom-sheet-container')).to_be_hidden()
+    # a folha das playlists, que entra na mesma caixa, não ganha o item
+    page.evaluate('([a, b]) => window.__abrir(a, b)', ['v1', SALVAR])
+    page.evaluate("window.__menu([['Minha playlist', 'PLAYLISTS']])")
+    page.wait_for_timeout(120)
+    assert nomes() == ['Minha playlist'], nomes()
+    page.evaluate("document.getElementById('p41').remove()")
 
     # tela de Shorts, com as peças que a página real tem (conferidas em 23/12/2026)
     page.evaluate("""() => {

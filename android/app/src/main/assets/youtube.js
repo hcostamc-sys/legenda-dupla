@@ -21,6 +21,7 @@
 //    exatamente como estava (sem ir e voltar, sem recarregar). Sem LDYoutube, o YouTube segue normal e o
 //    app pega a troca de endereço.
 // 4) Compartilhar (P40): no lugar da lista de texto do site, a janela do app, igual à do app oficial.
+// 5) Menu dos 3 pontinhos (P41): na busca, nos canais e em outras listas o site não manda o Compartilhar; o app põe.
 // Os nomes dos elementos são do site do YouTube e podem mudar: aí o botão volta a aparecer, mas nada quebra
 // (o conteúdo nunca fica escondido).
 (function () {
@@ -169,6 +170,148 @@
   }
   new MutationObserver(pegarCompartilhar).observe(document, { childList: true, subtree: true });
 
+  // ------------------------------------------------------------------ menu dos 3 pontinhos completo (P41)
+  // Quem monta o menu é o site, e ele muda conforme a lista: na página inicial vem com Compartilhar; na busca e nos
+  // canais, só com os dois "Salvar" (página real, dezembro de 2026). Para não depender da lista (o histórico só
+  // aparece com conta), vale o menu que abriu: sem Compartilhar, entra um, copiado de um item do próprio menu.
+  // "Não tenho interesse" e "Não recomendar o canal" não dá para pôr: usam um código que o YouTube só manda na
+  // recomendação. Nome que mudar no site = fica o menu dele, inteiro.
+  var ITEM_DE_MENU = 'ytm-menu-navigation-item-renderer, ytm-menu-service-item-renderer,' +
+    ' ytm-toggle-menu-service-item-renderer, yt-list-item-view-model';
+  var MENU_MS = 4000; // o menu pode vir da internet
+  var obsMenu = null;
+  var tMenu = 0;
+
+  /** Vídeo ou Short de um link: { id, curto }; null se não for (Mix e playlist não são um vídeo). */
+  function videoDoLink(a) {
+    var u;
+    try { u = new URL(a.getAttribute('href'), location.href); } catch (e) { return null; }
+    if (!/(^|\.)youtube\.com$/.test(u.hostname) || u.searchParams.get('start_radio')) return null;
+    var m = /^\/(shorts|live)\/([\w-]{11})$/.exec(u.pathname);
+    var id = m ? m[2] : (u.pathname === '/watch' && u.searchParams.get('v')) || '';
+    return /^[\w-]{11}$/.test(id) ? { id: id, curto: !!m && m[1] === 'shorts' } : null;
+  }
+  /** O cartão do botão: subindo a partir dele, o primeiro elemento com link de vídeo, desde que seja de um só. */
+  function cartaoDoBotao(botao) {
+    for (var e = botao.parentElement, n = 0; e && e !== document.body && n < 12; e = e.parentElement, n++) {
+      var achado = null;
+      var links = e.querySelectorAll('a[href*="/watch?"], a[href*="/shorts/"], a[href*="/live/"]');
+      for (var i = 0; i < links.length; i++) {
+        var v = videoDoLink(links[i]);
+        if (!v || (achado && achado.id !== v.id)) return null;
+        achado = v;
+      }
+      if (!achado) continue;
+      for (var c = e; c && c !== document.body; c = c.parentElement) {
+        if (/playlist-renderer|radio|collection/i.test(c.tagName)) return null;
+        var tipo = c.data && c.data.contentType;
+        if (typeof tipo === 'string' && !/VIDEO|SHORT/.test(tipo)) return null;
+      }
+      var t = e.querySelector('h3, h4, .media-item-headline');
+      achado.titulo = t ? t.textContent.trim().slice(0, 200) : '';
+      return achado;
+    }
+    return null;
+  }
+  /** Ícone de cada item do menu, pelo texto dele, tirado dos dados do cartão (os itens da folha nem sempre os trazem). */
+  function iconesDoCartao(botao) {
+    var icones = {};
+    function andar(o, n) {
+      if (!o || typeof o !== 'object' || n > 25) return;
+      var nome = '';
+      var rotulo = '';
+      try { nome = o.icon ? o.icon.iconType : o.leadingImage.sources[0].clientResource.imageName; } catch (e) { /* não é item */ }
+      if (nome) {
+        var x = o.text || o.title || o.defaultText || {};
+        rotulo = x.content || x.simpleText || (x.runs || []).map(function (r) { return r.text; }).join('');
+        if (rotulo) icones[String(rotulo).trim()] = String(nome);
+      }
+      Object.keys(o).forEach(function (k) { andar(o[k], n + 1); });
+    }
+    for (var e = botao; e && e !== document.body; e = e.parentElement) {
+      if (!e.data) continue;
+      andar(e.data, 0);
+      if (Object.keys(icones).length) break;
+    }
+    return icones;
+  }
+  function iconeDoItem(item, icones) {
+    var n = icones[item.textContent.trim()] || nomeDoItem(item);
+    try { return n || String(item.data.icon.iconType || ''); } catch (e) { return n; }
+  }
+  function largarMenu() {
+    clearTimeout(tMenu);
+    if (obsMenu) { obsMenu.disconnect(); obsMenu = null; }
+  }
+  /**
+   * O site põe os itens só com o texto e, uns 50 ms depois, os ícones. O novo entra já na primeira vez, antes de o site
+   * medir a altura da folha. Item desconhecido: o novo fica no fim, até o nome do ícone chegar nos dados da folha.
+   */
+  function completarMenu(m) {
+    if (m.itens && !m.itens[0].isConnected) { largarMenu(); return; } // outra folha na mesma caixa (as playlists)
+    if (!m.itens) {
+      var folhas = document.querySelectorAll('bottom-sheet-container:not([hidden])');
+      for (var i = 0; i < folhas.length && !m.itens; i++) {
+        var achados = folhas[i].querySelectorAll(ITEM_DE_MENU);
+        if (achados.length) m.itens = Array.prototype.slice.call(achados);
+      }
+      if (!m.itens) return; // ainda não abriu
+    }
+    var depois = null;
+    var completo = true;
+    for (var j = 0; j < m.itens.length; j++) {
+      var n = iconeDoItem(m.itens[j], m.icones);
+      if (!n) completo = false;
+      if (/SHARE/.test(n) || m.itens[j].textContent.trim() === texto('compartilhar')) {
+        if (m.novo) m.novo.remove();
+        largarMenu();
+        return;
+      }
+      if (/WATCH_LATER|BOOKMARK|PLAYLIST_ADD|^SAVE/.test(n)) depois = m.itens[j];
+    }
+    if (!m.novo) {
+      m.novo = itemCompartilhar(m.itens[0], m.video);
+      if (!m.novo) { largarMenu(); return; }
+      m.itens[m.itens.length - 1].after(m.novo);
+    }
+    if (depois) { if (depois.nextSibling !== m.novo) depois.after(m.novo); }
+    else if (completo) m.itens[0].before(m.novo);
+    if (completo) largarMenu();
+  }
+  function itemCompartilhar(modelo, video) {
+    var novo = modelo.cloneNode(true);
+    var lugar = novo.querySelector('c3-icon');
+    var nome = novo.querySelector('.ytAttributedStringHost');
+    if (!lugar || !nome) return null;
+    lugar.replaceChildren(icone('compartilhar'));
+    nome.textContent = texto('compartilhar');
+    novo.classList.add('ld-compartilhar');
+    novo.addEventListener('click', function (ev) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      var link = video.curto ? 'https://youtube.com/shorts/' + video.id : 'https://youtu.be/' + video.id;
+      try {
+        window.LDYoutube.postMessage(JSON.stringify({ acao: 'compartilharLink', link: link, titulo: video.titulo }));
+      } catch (e) { return; }
+      fecharMenu();
+    });
+    return novo;
+  }
+  window.addEventListener('click', function (ev) {
+    var ponte = window.LDYoutube;
+    if (SH.aberto || !ponte || typeof ponte.postMessage !== 'function' || !ev.target || !ev.target.closest) return;
+    var botao = ev.target.closest('button, [role="button"]');
+    if (!botao || botao.closest('bottom-sheet-container')) return;
+    largarMenu();
+    var video = cartaoDoBotao(botao);
+    if (!video) return;
+    var m = { video: video, icones: iconesDoCartao(botao), itens: null, novo: null };
+    // o observador roda antes de a tela ser desenhada: o menu já aparece completo
+    obsMenu = new MutationObserver(function () { completarMenu(m); });
+    obsMenu.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden'] });
+    tMenu = setTimeout(largarMenu, MENU_MS);
+  }, true);
+
   // ------------------------------------------------------------------ tela de Shorts (P37)
   // O Short abre no próprio YouTube (m.youtube.com/shorts/ID): deslizar, curtir, conta e histórico são
   // dele; os comentários abrem na janela do app (P39). Aqui entra só o que o site não tem e o app oficial tem: botão de som em cima, Salvar na lateral,
@@ -179,13 +322,13 @@
   // nome do ícone nos dados deles (não depende do idioma). Nome que mudar = fica o menu do YouTube, inteiro.
   var TEXTOS = {
     pt: { som: 'Ativar o som', mudo: 'Desativar o som', salvar: 'Salvar', ocultar: 'Ocultar interface',
-      rolagem: 'Rolagem automática', qualidade: 'Qualidade', auto: 'Automático' },
+      rolagem: 'Rolagem automática', qualidade: 'Qualidade', auto: 'Automático', compartilhar: 'Compartilhar' },
     en: { som: 'Unmute', mudo: 'Mute', salvar: 'Save', ocultar: 'Clear screen',
-      rolagem: 'Auto scroll', qualidade: 'Quality', auto: 'Auto' },
+      rolagem: 'Auto scroll', qualidade: 'Quality', auto: 'Auto', compartilhar: 'Share' },
     es: { som: 'Activar sonido', mudo: 'Silenciar', salvar: 'Guardar', ocultar: 'Ocultar interfaz',
-      rolagem: 'Desplazamiento automático', qualidade: 'Calidad', auto: 'Automática' },
+      rolagem: 'Desplazamiento automático', qualidade: 'Calidad', auto: 'Automática', compartilhar: 'Compartir' },
     fr: { som: 'Activer le son', mudo: 'Couper le son', salvar: 'Enregistrer', ocultar: "Masquer l'interface",
-      rolagem: 'Défilement automatique', qualidade: 'Qualité', auto: 'Automatique' },
+      rolagem: 'Défilement automatique', qualidade: 'Qualité', auto: 'Automatique', compartilhar: 'Partager' },
   };
   function texto(k) {
     var l = ((document.documentElement && document.documentElement.lang) || navigator.language || 'pt').slice(0, 2);
@@ -201,6 +344,7 @@
     rolagem: 'M20.5 3.5V9H15 M20 8.5A9 9 0 1 0 21 13 M10 9l5 3-5 3V9Z',
     qualidade: 'M10.3 3.5h3.4l.6 2.3 1.9 1.1 2.3-.7 1.7 3-1.7 1.7v2.2l1.7 1.7-1.7 3-2.3-.7-1.9 1.1-.6 2.3h-3.4' +
       'l-.6-2.3-1.9-1.1-2.3.7-1.7-3 1.7-1.7v-2.2L3.8 9.2l1.7-3 2.3.7 1.9-1.1.6-2.3Z M12 9.4a2.6 2.6 0 1 0 0 5.2 2.6 2.6 0 0 0 0-5.2Z',
+    compartilhar: 'M13.5 3.6 21.8 11.7 13.5 19.8V15.4C8.5 15.4 5 16.6 2.2 20.2 3 13.6 7 9 13.5 8V3.6Z',
     seta: 'M9 5l7 7-7 7',
     certo: 'M5 12.5l4.5 4.5L19 7.5',
   };
