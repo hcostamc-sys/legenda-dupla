@@ -37,6 +37,7 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
+import android.widget.Toast;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
@@ -151,7 +152,7 @@ public class MainActivity extends Activity {
 
     private static final String ORIGEM_APP = "https://hcostamc-sys.github.io";
     private static final String PAGINA = ORIGEM_APP + "/legenda-dupla/";
-    private static final int VERSAO_APK = 44; // a página usa para saber o que o app sabe fazer
+    private static final int VERSAO_APK = 45; // a página usa para saber o que o app sabe fazer
     private static final int PEDIDO_NOTIFICACAO = 7;
     private static final String INICIO_YOUTUBE = "https://m.youtube.com/";
 
@@ -1041,14 +1042,24 @@ public class MainActivity extends Activity {
 
     /**
      * Pedidos do youtube.js na tela de Shorts: {"acao":"compartilhar","id":"...","titulo":"..."} (P37) e
-     * {"acao":"comentarios","id":"..."} (P39).
+     * {"acao":"comentarios","id":"..."} (P39); em qualquer tela do YouTube, {"acao":"compartilharLink","link":"...",
+     * "titulo":"..."} (P40: o link pronto que o Compartilhar do site gera).
      */
     private void aoMensagemDoYoutube(String dados) {
         try {
             JSONObject o = new JSONObject(dados);
-            String id = o.optString("id", "");
-            if (!id.matches("[\\w-]{6,20}") || !youtubeNaTela()) return;
+            if (!youtubeNaTela()) return;
             String acao = o.optString("acao");
+            if ("compartilharLink".equals(acao)) {
+                String link = o.optString("link", "");
+                Uri u = Uri.parse(link);
+                String host = u.getHost() == null ? "" : u.getHost();
+                boolean doYoutube = host.equals("youtu.be") || host.equals("youtube.com") || host.endsWith(".youtube.com");
+                if ("https".equals(u.getScheme()) && doYoutube) compartilhar(link, o.optString("titulo", ""));
+                return;
+            }
+            String id = o.optString("id", "");
+            if (!id.matches("[\\w-]{6,20}")) return;
             if ("compartilhar".equals(acao)) compartilhar("https://youtube.com/shorts/" + id, o.optString("titulo", ""));
             else if ("comentarios".equals(acao)) abrirComentariosDoShort(id);
         } catch (Exception e) {
@@ -1922,18 +1933,40 @@ public class MainActivity extends Activity {
         }
     }
 
-    /** P30: janela de compartilhar do Android, sem o próprio Legenda Dupla na lista. Devolve o motivo se não abriu. */
+    /**
+     * Todo botão de compartilhar passa por aqui (3 pontinhos do YouTube, Shorts e linha do canal): abre a janela igual à
+     * do app oficial (P40). Se ela não puder abrir, fica a do Android. Devolve o motivo se não deu ("" = abriu).
+     */
     private String compartilhar(String texto, String titulo) {
         if (texto.isEmpty()) return "texto vazio";
+        final Intent enviar = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, texto);
+        if (!titulo.isEmpty()) enviar.putExtra(Intent.EXTRA_SUBJECT, titulo).putExtra(Intent.EXTRA_TITLE, titulo);
+        JanelaCompartilhar.abrir(this, enviar, new JanelaCompartilhar.Acoes() {
+            @Override
+            public void copiar() {
+                boolean copiou = copiarTexto(texto).isEmpty();
+                // o Android 13+ já mostra o próprio aviso de texto copiado
+                if (copiou && Build.VERSION.SDK_INT >= 33) return;
+                Toast.makeText(MainActivity.this, copiou ? R.string.compartilhar_copiado : R.string.compartilhar_nao_copiou,
+                        Toast.LENGTH_SHORT).show();
+            }
+
+            @Override
+            public void peloAndroid() {
+                compartilharPeloAndroid(enviar);
+            }
+        });
+        return "";
+    }
+
+    /** P30: janela de compartilhar do Android, sem o próprio Legenda Dupla na lista (P40: botão "Mais"). */
+    private void compartilharPeloAndroid(Intent enviar) {
         try {
-            Intent enviar = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, texto);
-            if (!titulo.isEmpty()) enviar.putExtra(Intent.EXTRA_SUBJECT, titulo).putExtra(Intent.EXTRA_TITLE, titulo);
             Intent janela = Intent.createChooser(enviar, null);
             janela.putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS, new ComponentName[]{new ComponentName(this, MainActivity.class)});
             startActivity(janela);
-            return "";
         } catch (Exception e) {
-            return String.valueOf(e);
+            Toast.makeText(this, R.string.compartilhar_falhou, Toast.LENGTH_SHORT).show();
         }
     }
 

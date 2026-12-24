@@ -47,4 +47,10 @@
     <string name="tocando_pausar">Pausar</string>
     <string name="tocando_voltar">Voltar 10 segundos</string>
     <string name="tocando_avancar">Avançar 10 segundos</string>
+    <!-- P40: janela de compartilhar -->
+    <string name="compartilhar_copiar">Copiar link</string>
+    <string name="compartilhar_mais">Mais</string>
+    <string name="compartilhar_copiado">Link copiado</string>
+    <string name="compartilhar_nao_copiou">Não deu para copiar o link</string>
+    <string name="compartilhar_falhou">Não deu para abrir a janela de compartilhar</string>
 </resources>

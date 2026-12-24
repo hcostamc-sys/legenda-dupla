@@ -15,4 +15,10 @@
     <string name="modelos_pronto_texto">انقر لفتح التطبيق وإكمال التثبيت.</string>
     <string name="modelos_falhou">فشل التنزيل</string>
     <string name="modelos_falhou_texto">انقر لفتح التطبيق والمحاولة مرة أخرى.</string>
+    <!-- P40: janela de compartilhar -->
+    <string name="compartilhar_copiar">نسخ الرابط</string>
+    <string name="compartilhar_mais">المزيد</string>
+    <string name="compartilhar_copiado">تم نسخ الرابط</string>
+    <string name="compartilhar_nao_copiou">تعذّر نسخ الرابط</string>
+    <string name="compartilhar_falhou">تعذّر فتح نافذة المشاركة</string>
 </resources>

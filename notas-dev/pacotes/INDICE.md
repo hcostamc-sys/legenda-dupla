@@ -41,7 +41,7 @@
 | P37 | Shorts no app, quase iguais ao YouTube oficial (APK + página) | pedido de 23/12 (depois do P36) | 4 | Opus alto | nada | concluído |
 | P38 | "Carregando" dos comentários no meio, modo lista fora da tela cheia, legenda sem toque dos lados | 1 (parte), 2, 3 (pedido de 23/12, depois do P37) | 3 | Sonnet médio | nada | concluído |
 | P39 | Comentários completos nos Shorts (APK + página) | 1 (pedido de 23/12, depois do P37) | 4 | Opus alto | P38 | testar |
-| P40 | Compartilhar com a janela do app oficial (APK) | 1 (pedido de 24/12) | 3 | Opus alto | P37, P30 | em andamento |
+| P40 | Compartilhar com a janela do app oficial (APK) | 1 (pedido de 24/12) | 3 | Opus alto | P37, P30 | testar |
 
 ## Lista normalizada (log de 28/11/2026)
 1. Folga: opções 0,18 / 0,3 / 0,45, padrão 0,3 → P01

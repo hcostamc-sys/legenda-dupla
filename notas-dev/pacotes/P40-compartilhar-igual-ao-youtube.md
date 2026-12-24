@@ -1,5 +1,5 @@
 # P40 — Compartilhar com a janela do app oficial (APK)
-Status: em andamento
+Status: testar (24/12/2026; APK 45)
 Modelo: Opus alto
 Depende de: P37, P30
 
@@ -55,3 +55,10 @@ A janela "Share" é do site do YouTube (m.youtube.com). Conferido na página rea
 
 ## Ao terminar
 Regra 9 do CLAUDE.md (APK novo: 45).
+
+## Resultado (24/12/2026)
+Feito como planejado (APK 45; a página não mudou).
+- Página real do YouTube (Pixel 7): 3 pontinhos na busca e no canal, botão da página de vídeo e playlist → link e título certos, nenhum quadro com a lista antiga, segunda vez funciona, a lista não sai do lugar. Sem conta, o site não manda "Compartilhar" nos 3 pontinhos: no teste, o item foi acrescentado com o comando real do site.
+- Android 14 simulado (Actions): janela, voltar, arrastar, toque fora, copiar, tocar num app, "Mais", letra grande, gestos, três botões e deitado, sem travamento.
+- "Copiar para a área de transferência" do Google Drive fica fora da fileira (repetia o Copiar link).
+- Só no celular do Heric: 3 pontinhos com a conta conectada, WhatsApp/Telegram/Instagram na fileira e o Quick Share da Samsung.

@@ -15,4 +15,10 @@
     <string name="modelos_pronto_texto">ऐप खोलकर इंस्टॉलेशन पूरा करने के लिए टैप करें।</string>
     <string name="modelos_falhou">डाउनलोड विफल रहा</string>
     <string name="modelos_falhou_texto">ऐप खोलने और फिर से कोशिश करने के लिए टैप करें।</string>
+    <!-- P40: janela de compartilhar -->
+    <string name="compartilhar_copiar">लिंक कॉपी करें</string>
+    <string name="compartilhar_mais">ज़्यादा</string>
+    <string name="compartilhar_copiado">लिंक कॉपी किया गया</string>
+    <string name="compartilhar_nao_copiou">लिंक कॉपी नहीं हो सका</string>
+    <string name="compartilhar_falhou">शेयर विंडो नहीं खुल सकी</string>
 </resources>

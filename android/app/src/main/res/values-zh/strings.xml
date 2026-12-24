@@ -15,4 +15,10 @@
     <string name="modelos_pronto_texto">点按打开应用并完成安装。</string>
     <string name="modelos_falhou">下载失败</string>
     <string name="modelos_falhou_texto">点按以打开应用并重试。</string>
+    <!-- P40: janela de compartilhar -->
+    <string name="compartilhar_copiar">复制链接</string>
+    <string name="compartilhar_mais">更多</string>
+    <string name="compartilhar_copiado">链接已复制</string>
+    <string name="compartilhar_nao_copiou">无法复制链接</string>
+    <string name="compartilhar_falhou">无法打开分享窗口</string>
 </resources>

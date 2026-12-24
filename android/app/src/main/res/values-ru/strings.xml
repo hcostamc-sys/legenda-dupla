@@ -15,4 +15,10 @@
     <string name="modelos_pronto_texto">Нажмите, чтобы открыть приложение и завершить установку.</string>
     <string name="modelos_falhou">Ошибка загрузки</string>
     <string name="modelos_falhou_texto">Нажмите, чтобы открыть приложение и повторить попытку.</string>
+    <!-- P40: janela de compartilhar -->
+    <string name="compartilhar_copiar">Копировать ссылку</string>
+    <string name="compartilhar_mais">Ещё</string>
+    <string name="compartilhar_copiado">Ссылка скопирована</string>
+    <string name="compartilhar_nao_copiou">Не удалось скопировать ссылку</string>
+    <string name="compartilhar_falhou">Не удалось открыть окно «Поделиться»</string>
 </resources>

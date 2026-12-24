@@ -20,6 +20,7 @@
 // 3) Toque num vídeo: avisa o app (LDYoutube) antes de o YouTube abrir a página do vídeo. A lista fica
 //    exatamente como estava (sem ir e voltar, sem recarregar). Sem LDYoutube, o YouTube segue normal e o
 //    app pega a troca de endereço.
+// 4) Compartilhar (P40): no lugar da lista de texto do site, a janela do app, igual à do app oficial.
 // Os nomes dos elementos são do site do YouTube e podem mudar: aí o botão volta a aparecer, mas nada quebra
 // (o conteúdo nunca fica escondido).
 (function () {
@@ -134,6 +135,39 @@
     ev.stopImmediatePropagation();
     try { ponte.postMessage(url); } catch (e) { /* nada: o YouTube não abre o vídeo, o toque se perde */ }
   }, true);
+
+  // ------------------------------------------------------------------ compartilhar (P40)
+  // O Compartilhar do site (3 pontinhos de um vídeo, canal, playlist) abre uma folha "Share" com os destinos em
+  // texto. O link pronto fica num campo dela: o app o recebe e abre a janela dele, igual à do app oficial, e a
+  // folha do site é fechada antes de ser desenhada (o observador roda antes de a tela ser pintada). Sem a ponte
+  // do app, ou se o site mudar, a folha do site aparece como antes.
+  var camposDeLink = document.getElementsByClassName('unified-share-url-input'); // lista viva: conferir é barato
+  function tituloDaFolha(folha) {
+    var a = folha.querySelector('a[href*="intent/tweet"]'); // o destino "X" leva o título do vídeo
+    try { return (a && new URL(a.href).searchParams.get('text')) || ''; } catch (e) { return ''; }
+  }
+  function pegarCompartilhar() {
+    var campo = camposDeLink[0];
+    var ponte = window.LDYoutube;
+    if (!campo || campo.__ldVisto || !ponte || typeof ponte.postMessage !== 'function') return;
+    var folha = campo.closest('bottom-sheet-container');
+    var fechar = folha && folha.querySelector('.ytWebScrimHiddenButton');
+    var link = campo.value || campo.getAttribute('value') || '';
+    if (!fechar || !/^https:\/\/([\w-]+\.)*(youtube\.com|youtu\.be)\//.test(link)) return;
+    campo.__ldVisto = true;
+    try {
+      ponte.postMessage(JSON.stringify({ acao: 'compartilharLink', link: link, titulo: tituloDaFolha(folha).slice(0, 200) }));
+    } catch (e) { return; }
+    folha.style.setProperty('opacity', '0', 'important');
+    fechar.click();
+    // a mesma folha serve ao menu e ao Salvar: volta a aparecer quando este conteúdo sair dela
+    var espera = setInterval(function () {
+      if (campo.isConnected && !folha.hidden) return;
+      clearInterval(espera);
+      folha.style.removeProperty('opacity');
+    }, 50);
+  }
+  new MutationObserver(pegarCompartilhar).observe(document, { childList: true, subtree: true });
 
   // ------------------------------------------------------------------ tela de Shorts (P37)
   // O Short abre no próprio YouTube (m.youtube.com/shorts/ID): deslizar, curtir, conta e histórico são

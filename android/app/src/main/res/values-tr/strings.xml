@@ -15,4 +15,10 @@
     <string name="modelos_pronto_texto">Uygulamayı açıp kurulumu bitirmek için dokunun.</string>
     <string name="modelos_falhou">İndirme başarısız</string>
     <string name="modelos_falhou_texto">Uygulamayı açıp tekrar denemek için dokunun.</string>
+    <!-- P40: janela de compartilhar -->
+    <string name="compartilhar_copiar">Bağlantıyı kopyala</string>
+    <string name="compartilhar_mais">Diğer</string>
+    <string name="compartilhar_copiado">Bağlantı kopyalandı</string>
+    <string name="compartilhar_nao_copiou">Bağlantı kopyalanamadı</string>
+    <string name="compartilhar_falhou">Paylaşma penceresi açılamadı</string>
 </resources>

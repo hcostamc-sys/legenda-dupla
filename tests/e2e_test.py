@@ -916,6 +916,40 @@ def t_youtube_shorts(browser, base):
     assert page.evaluate('window.__abriu') == 1 and page.evaluate('window.__msgs')[0].endswith('/watch?v=aaaaaaaaaaa')
     expect(page.locator('#ld-som')).to_have_count(0)
 
+    # P40: a folha "Share" do site vira a janela do app: manda o link, fecha sem aparecer e a folha volta a servir ao menu
+    page.evaluate("""() => {
+      window.__msgs.length = 0;
+      window.__fechou = 0;
+      const folha = document.createElement('bottom-sheet-container');
+      folha.hidden = true;
+      document.body.appendChild(folha);
+      window.__folha = (campo) => {
+        folha.innerHTML = '<button class="ytWebScrimHiddenButton">Fechar</button>' + campo;
+        folha.querySelector('button').onclick = () => { window.__fechou++; setTimeout(() => { folha.hidden = true; folha.innerHTML = ''; }, 30); };
+        folha.hidden = false;
+      };
+      window.__share = (link) => window.__folha(`<input class="unified-share-url-input" readonly value="${link}">
+        <a href="https://twitter.com/intent/tweet?url=x&amp;text=Um%20v%C3%ADdeo%20%26%20tal&amp;via=YouTube">X</a>`);
+    }""")
+    folha = page.locator('bottom-sheet-container')
+    for vez in (1, 2):
+        op = page.evaluate("""async () => { window.__share('https://youtu.be/aaaaaaaaaaa?si=abc'); await null; await null;
+          return getComputedStyle(document.querySelector('bottom-sheet-container')).opacity; }""")
+        assert op == '0', op
+        expect(folha).to_be_hidden()
+        assert [json.loads(m) for m in page.evaluate('window.__msgs')] == [
+            {'acao': 'compartilharLink', 'link': 'https://youtu.be/aaaaaaaaaaa?si=abc', 'titulo': 'Um vídeo & tal'}] * vez
+        assert page.evaluate('window.__fechou') == vez
+    esperar(lambda: page.evaluate("document.querySelector('bottom-sheet-container').style.opacity") == '', msg='folha de volta')
+    # o menu dos 3 pontinhos e um link que não é do YouTube ficam com o site
+    for conteudo in ("window.__folha('<div>Salvar na playlist</div>')", "window.__share('https://exemplo.com/x')"):
+        page.evaluate(conteudo)
+        page.wait_for_timeout(100)
+        expect(folha).to_be_visible()
+        assert page.evaluate("getComputedStyle(document.querySelector('bottom-sheet-container')).opacity") == '1'
+    assert page.evaluate('[window.__msgs.length, window.__fechou]') == [2, 2]
+    page.evaluate("document.querySelector('bottom-sheet-container').remove()")
+
     # tela de Shorts, com as peças que a página real tem (conferidas em 23/12/2026)
     page.evaluate("""() => {
       window.__msgs.length = 0;

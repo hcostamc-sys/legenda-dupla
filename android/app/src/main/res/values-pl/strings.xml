@@ -15,4 +15,10 @@
     <string name="modelos_pronto_texto">Dotknij, aby otworzyć aplikację i dokończyć instalację.</string>
     <string name="modelos_falhou">Pobieranie nie powiodło się</string>
     <string name="modelos_falhou_texto">Dotknij, aby otworzyć aplikację i spróbować ponownie.</string>
+    <!-- P40: janela de compartilhar -->
+    <string name="compartilhar_copiar">Kopiuj link</string>
+    <string name="compartilhar_mais">Więcej</string>
+    <string name="compartilhar_copiado">Link skopiowany</string>
+    <string name="compartilhar_nao_copiou">Nie udało się skopiować linku</string>
+    <string name="compartilhar_falhou">Nie udało się otworzyć okna udostępniania</string>
 </resources>

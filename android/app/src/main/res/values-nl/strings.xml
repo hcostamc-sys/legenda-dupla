@@ -15,4 +15,10 @@
     <string name="modelos_pronto_texto">Tik om de app te openen en de installatie af te ronden.</string>
     <string name="modelos_falhou">Download mislukt</string>
     <string name="modelos_falhou_texto">Tik om de app te openen en het opnieuw te proberen.</string>
+    <!-- P40: janela de compartilhar -->
+    <string name="compartilhar_copiar">Link kopiëren</string>
+    <string name="compartilhar_mais">Meer</string>
+    <string name="compartilhar_copiado">Link gekopieerd</string>
+    <string name="compartilhar_nao_copiou">Kan de link niet kopiëren</string>
+    <string name="compartilhar_falhou">Kan het deelvenster niet openen</string>
 </resources>

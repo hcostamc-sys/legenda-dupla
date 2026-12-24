@@ -15,4 +15,10 @@
     <string name="modelos_pronto_texto">Tocca per aprire l\'app e completare l\'installazione.</string>
     <string name="modelos_falhou">Download non riuscito</string>
     <string name="modelos_falhou_texto">Tocca per aprire l\'app e riprovare.</string>
+    <!-- P40: janela de compartilhar -->
+    <string name="compartilhar_copiar">Copia link</string>
+    <string name="compartilhar_mais">Altro</string>
+    <string name="compartilhar_copiado">Link copiato</string>
+    <string name="compartilhar_nao_copiou">Impossibile copiare il link</string>
+    <string name="compartilhar_falhou">Impossibile aprire la finestra di condivisione</string>
 </resources>

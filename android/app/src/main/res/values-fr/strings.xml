@@ -47,4 +47,10 @@
     <string name="tocando_pausar">Pause</string>
     <string name="tocando_voltar">Reculer de 10 secondes</string>
     <string name="tocando_avancar">Avancer de 10 secondes</string>
+    <!-- P40: janela de compartilhar -->
+    <string name="compartilhar_copiar">Copier le lien</string>
+    <string name="compartilhar_mais">Plus</string>
+    <string name="compartilhar_copiado">Lien copié</string>
+    <string name="compartilhar_nao_copiou">Impossible de copier le lien</string>
+    <string name="compartilhar_falhou">Impossible d’ouvrir la fenêtre de partage</string>
 </resources>

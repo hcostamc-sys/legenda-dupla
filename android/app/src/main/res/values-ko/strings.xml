@@ -15,4 +15,10 @@
     <string name="modelos_pronto_texto">탭하여 앱을 열고 설치를 마치세요.</string>
     <string name="modelos_falhou">다운로드 실패</string>
     <string name="modelos_falhou_texto">탭하여 앱을 열고 다시 시도하세요.</string>
+    <!-- P40: janela de compartilhar -->
+    <string name="compartilhar_copiar">링크 복사</string>
+    <string name="compartilhar_mais">더보기</string>
+    <string name="compartilhar_copiado">링크가 복사됨</string>
+    <string name="compartilhar_nao_copiou">링크를 복사할 수 없습니다</string>
+    <string name="compartilhar_falhou">공유 창을 열 수 없습니다</string>
 </resources>
