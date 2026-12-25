@@ -1379,6 +1379,14 @@ body.imersivo:not(.faixa-visivel) .barra-botoes { opacity: 0; pointer-events: no
 .linha-chips .chip { min-height: 40px; min-width: 52px; padding: 0 12px; }
 .linha-chips .chip.confirmada { background: var(--ambar); color: #111; border-color: var(--ambar); }
 
+/* P43: qualidade da imagem. Colunas iguais, para as resoluções ficarem alinhadas; Automático ocupa duas. */
+.grade-qualidade { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 4px; }
+.grade-qualidade[hidden] { display: none; }
+.grade-qualidade .chip { min-height: 40px; min-width: 0; padding: 0 2px; }
+.grade-qualidade .chip:first-child { grid-column: span 2; }
+.grade-qualidade.nomes-longos { grid-template-columns: repeat(3, 1fr); }
+.grade-qualidade.nomes-longos .chip { font-size: 12px; }
+
 /* Barra de velocidade (versão 22; fina na 22.1) */
 .caixa-vel {
   background: var(--fundo-2); border: 1px solid var(--borda); border-radius: 10px;

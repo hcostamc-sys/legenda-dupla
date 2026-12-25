@@ -26,6 +26,7 @@ import { criarVoz } from './voz.js';
 import { mudouMidia, lerComandoMidia, destinoMidia } from './midia.js';
 import { linkCompartilhar, lerCanal, lerCurtida, textoErroCanal } from './canal.js';
 import { lerFormato, sobraDoVideo } from './tela-cheia.js';
+import { lerQualidades, opcaoQueVale, rotuloAutomatico } from './qualidade.js';
 import {
   abreviarNumero, textoEstadoComentarios, dataCurta, inicialAutor, corAutor,
   buscarSimples, trechoComDestaque, lotesBusca, juntarAchados, ordenarAchados,
@@ -145,6 +146,9 @@ const S = {
   arrastandoBarra: false,
   telaLigada: null,
   formatoVideo: 0, // P35: largura ÷ altura da imagem (gancho v8, app 42+); 0 = não se sabe, vale 16:9
+  // P43: qualidade da imagem. escolha: 'melhor' (todo vídeo começa assim), 'auto' ou o id de uma opção, e vale só para
+  // o vídeo aberto (`video`); lista e atual (a do momento) vêm do gancho v9.
+  qualidade: { video: '', escolha: 'melhor', lista: [], atual: '' },
   vindoDaBiblioteca: false,
   // tradução automática
   trad: { estado: 'ocioso', feitos: 0, total: 0, controle: null },
@@ -1027,6 +1031,8 @@ async function abrirVideo(reg, inicio) {
   S.histVideo = null;
   S.formatoVideo = 0;
   medirCantoDoVideo();
+  // P43: vídeo aberto pela pessoa começa na melhor qualidade; o mesmo, refeito por queda da internet, mantém a escolha.
+  if (S.qualidade.video !== reg.id) S.qualidade = { video: reg.id, escolha: 'melhor', lista: [], atual: '' };
   // O app já busca no YouTube o que precisa para pôr o vídeo no histórico: quando o vídeo começar, o
   // registro sai na hora (antes, essa busca só começava com o vídeo tocando e atrasava tudo).
   if (ANDROID && APK >= 11) mandarAoApp({ acao: 'historico', evento: 'preparar', video: reg.id, tempo: 0 });
@@ -1161,6 +1167,7 @@ function fecharVideo() {
   cancelarTraducaoAuto();
   try { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); } catch { /* nada */ }
   S.registro = null;
+  S.qualidade.video = '';
   S.unidades = [];
   iniciarCanal('');
   zerarRepeticao();
@@ -5094,6 +5101,72 @@ function aoReceberVelocidade(ev) {
   S.player?.receberVelocidade?.(d.v);
 }
 
+// ============================================================ qualidade da imagem (P43, no painel de ajustes)
+
+const APK_QUALIDADE = 48; // gancho v9: só ele troca (a API do iframe não troca)
+
+function podeQualidade() {
+  return ANDROID && APK >= APK_QUALIDADE && !!S.registro && typeof S.player?.pedirQualidade === 'function';
+}
+
+function aoReceberQualidade(ev) {
+  if (!ANDROID) return;
+  const d = lerQualidades(ev.data);
+  if (!d || !podeQualidade() || !deQuadroDoPlayer(ev)) return;
+  const q = S.qualidade;
+  // Player recriado (queda da internet): o gancho novo começa na melhor; aqui ele recebe a escolha que valia.
+  if (d.pedida !== q.escolha) S.player.pedirQualidade(q.escolha);
+  if (d.video !== q.video || !d.lista.length) return; // anúncio, ou o player ainda não tem a lista
+  q.lista = d.lista;
+  q.atual = d.atual;
+  if (!$('#painel-ajustes').hidden) montarQualidade();
+}
+
+function escolherQualidade(id) {
+  if (!podeQualidade() || id === opcaoQueVale(S.qualidade.lista, S.qualidade.escolha)) return;
+  S.qualidade.escolha = id;
+  S.saltoEm = performance.now(); // o player baixa o trecho de novo: não é internet fraca (conferirRede)
+  S.player.pedirQualidade(id);
+  montarQualidade();
+}
+
+/** As opções só são refeitas quando mudam: refazer no meio de um toque perderia o toque. */
+function montarQualidade() {
+  const grupo = $('#grupo-qualidade');
+  grupo.hidden = !podeQualidade();
+  if (grupo.hidden) return;
+  const { lista, escolha, atual } = S.qualidade;
+  const linha = $('#linha-qualidade');
+  linha.hidden = !lista.length;
+  $('#dica-qualidade').hidden = !lista.length;
+  $('#espera-qualidade').hidden = !!lista.length;
+  const assinatura = lista.map((o) => `${o.id} ${o.nome}`).join('|');
+  if (linha.dataset.opcoes !== assinatura) {
+    linha.dataset.opcoes = assinatura;
+    linha.textContent = '';
+    linha.classList.toggle('nomes-longos', lista.some((o) => o.nome.length > 7)); // "2160p60 HDR", "1080p Premium"
+    for (const o of [{ id: 'auto' }, ...lista]) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'chip';
+      b.dataset.qualidade = o.id;
+      if (o.nome) {
+        b.textContent = o.nome;
+        b.setAttribute('translate', 'no');
+      }
+      b.addEventListener('click', () => escolherQualidade(o.id));
+      linha.appendChild(b);
+    }
+  }
+  const vale = opcaoQueVale(lista, escolha);
+  for (const b of linha.children) {
+    const id = b.dataset.qualidade;
+    b.setAttribute('aria-pressed', String(id === vale));
+    const texto = t(rotuloAutomatico(escolha, atual));
+    if (id === 'auto' && b.textContent !== texto) b.textContent = texto;
+  }
+}
+
 // ============================================================ cartão da palavra (9.3)
 
 let palavraAtual = '';
@@ -5848,6 +5921,7 @@ function sincronizarPainel() {
     else el.value = String(v);
     mostrarValor(k);
   }
+  montarQualidade();
   montarVelocidades();
   montarFolgas();
   const reg = S.registro;
@@ -6655,6 +6729,7 @@ function ligarEventos() {
   window.addEventListener('message', aoReceberAnuncio);
   window.addEventListener('message', aoReceberDoGancho);
   window.addEventListener('message', aoReceberVelocidade);
+  window.addEventListener('message', aoReceberQualidade);
   // Voz mais clara: relógio exato do vídeo, mandado pelo gancho (v6) de dentro do player
   window.addEventListener('message', (ev) => {
     if (ANDROID && ev.data && ev.data.ldTempo === true && deQuadroDoPlayer(ev)) voz.aoRelogio(ev.data);

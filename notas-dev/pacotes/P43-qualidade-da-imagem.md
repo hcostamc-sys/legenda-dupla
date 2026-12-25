@@ -1,5 +1,5 @@
 # P43 — Qualidade da imagem nos Ajustes (APK + página)
-Status: em andamento (25/12/2026)
+Status: testar (25/12/2026; APK 48 e página `ld-v80`)
 Modelo: Opus alto
 Depende de: P13 (quadros dos Ajustes), P35 (gancho v8)
 
@@ -55,3 +55,8 @@ Todo vídeo abre na melhor qualidade que o YouTube tem para ele, e o Heric troca
 
 ## Ao terminar
 Regra 9 do CLAUDE.md (APK novo: 48).
+
+## Resultado (25/12/2026)
+Feito como planejado, mais um ponto achado no teste: o YouTube guarda a última resolução, e o vídeo seguinte nascia nela (4 s em 360p depois de reduzir). O gancho apaga essa lembrança ao nascer.
+- Página do app com o player real (Pixel 7 simulado, sem conta): vídeo 4K abre em 2160p logo no começo ou, no pior caso, depois de ~4 s em 720p; 720p, 360p, 480p e Automático trocam em menos de 1 s, tocando ou pausado, no mesmo ponto e sem aviso de internet; outro vídeo volta à melhor; player recriado mantém a escolha.
+- Só no celular do Heric: quais resoluções o aparelho aceita, HDR, conta Premium e se 4K toca sem travar.

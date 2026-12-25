@@ -21,10 +21,13 @@
 //    código do YouTube. A página e o app decidem se o vídeo segue tocando.
 // 10) Formato da imagem (v8, P35): largura ÷ altura do vídeo, no aviso das faixas. Vídeo mais largo (ou mais
 //    estreito) que o quadro tem faixa preta; a página usa o formato para pôr o botão no canto da imagem.
+// 11) Qualidade da imagem (v9, P43): todo vídeo começa na melhor que o YouTube tem para ele, e a página pode pedir
+//     outra (ou o automático). A API do iframe não troca a qualidade; aqui dentro, a do próprio player troca. No
+//     automático o YouTube escolhe pelo tamanho do quadro: 480p no celular, mesmo em vídeo 4K.
 (function () {
   if (window.__ldGancho) return;
   window.__ldGancho = true;
-  var VERSAO = 8; // 3: ao vivo; 4: idioma do áudio original e player sem os enfeites do YouTube; 5: velocidade exata; 6: relógio; 7: segundo plano; 8: formato da imagem
+  var VERSAO = 9; // 3: ao vivo; 4: idioma do áudio original e player sem os enfeites do YouTube; 5: velocidade exata; 6: relógio; 7: segundo plano; 8: formato da imagem; 9: qualidade da imagem
   var noPlayer = window.top !== window && /^\/embed\//.test(location.pathname);
   var contagemLegendas = 0; // legendas vistas (para saber se o player já baixou)
 
@@ -447,6 +450,110 @@
     document.addEventListener(nome, function () { setTimeout(aplicarVelocidade, 50); }, true);
   });
 
+  // ---------------------------------------------------------------- qualidade da imagem (v9, P43)
+
+  // Da melhor para a pior, com o nome para quando o player não der o dele ("1080p60", "2160p60 HDR").
+  var QUALIDADES = ['highres', 'hd2880', 'hd2160', 'hd1440', 'hd1080', 'hd720', 'large', 'medium', 'small', 'tiny'];
+  var NOMES_QUALIDADE = { highres: '4320p', hd2880: '2880p', hd2160: '2160p', hd1440: '1440p', hd1080: '1080p',
+    hd720: '720p', large: '480p', medium: '360p', small: '240p', tiny: '144p' };
+  var QUAL_JANELA_MS = 10000;
+  var QUAL_LIMITE = 5;
+  var qualPedida = 'melhor'; // 'melhor', 'auto' ou o id de uma opção da lista
+  var qualPosta = ''; // vídeo + opção já postos no player
+  var qualVezes = [];
+
+  // O YouTube guarda a última resolução escolhida, e o vídeo seguinte nascia nela (uns 4 s em 360p depois de reduzir).
+  try { localStorage.removeItem('yt-player-quality'); } catch (e) { /* nada */ }
+
+  /** O que dá para tocar neste vídeo, da melhor para a pior: [{ id, q, formato, nome }]. */
+  function listaQualidades(p) {
+    var lista = [];
+    try {
+      p.getAvailableQualityData().forEach(function (d) {
+        // isPlayable false: a conta não pode usar (1080p Premium sem assinatura)
+        if (!d || !NOMES_QUALIDADE[d.quality] || d.isPlayable === false) return;
+        var formato = d.formatId ? String(d.formatId) : '';
+        lista.push({ id: d.quality + (formato ? ':' + formato : ''), q: d.quality, formato: formato,
+          nome: String(d.qualityLabel || NOMES_QUALIDADE[d.quality]) });
+      });
+    } catch (e) { lista = []; }
+    if (!lista.length) {
+      try {
+        lista = p.getAvailableQualityLevels().filter(function (q) { return NOMES_QUALIDADE[q]; })
+          .map(function (q) { return { id: q, q: q, formato: '', nome: NOMES_QUALIDADE[q] }; });
+      } catch (e) { lista = []; }
+    }
+    return lista.sort(function (a, b) { return QUALIDADES.indexOf(a.q) - QUALIDADES.indexOf(b.q); });
+  }
+
+  /** A opção da lista que atende ao pedido; sem ela neste vídeo, a melhor abaixo. (Mesma regra de js/qualidade.js.) */
+  function opcaoPedida(lista) {
+    if (qualPedida === 'auto') return { id: 'auto', q: 'auto', formato: '' };
+    if (qualPedida === 'melhor') return lista[0];
+    var i;
+    for (i = 0; i < lista.length; i++) if (lista[i].id === qualPedida) return lista[i];
+    var ordem = QUALIDADES.indexOf(qualPedida.split(':')[0]);
+    for (i = 0; i < lista.length; i++) if (QUALIDADES.indexOf(lista[i].q) >= ordem) return lista[i];
+    return lista[lista.length - 1];
+  }
+
+  function videoNoPlayer(p) {
+    try { return String(p.getVideoData().video_id || ''); } catch (e) { return ''; }
+  }
+
+  /** Põe no player a qualidade pedida: uma vez por vídeo e de novo se o YouTube a trocar. Nunca no anúncio. */
+  function aplicarQualidade() {
+    var p = obterPlayer();
+    if (!p || typeof p.setPlaybackQualityRange !== 'function' || emAnuncio()) return;
+    var lista = listaQualidades(p);
+    if (!lista.length) return;
+    var alvo = opcaoPedida(lista);
+    var chave = videoNoPlayer(p) + ' ' + alvo.id;
+    var preferida = '';
+    try { preferida = p.getPreferredQuality() || ''; } catch (e) { /* nada */ }
+    if (chave === qualPosta && (!preferida || preferida === alvo.q)) return;
+    // Limite: se o YouTube insistir em outra, desiste por uns segundos em vez de recarregar o trecho sem parar.
+    var agora = Date.now();
+    qualVezes = qualVezes.filter(function (t) { return agora - t < QUAL_JANELA_MS; });
+    if (qualVezes.length >= QUAL_LIMITE) return;
+    qualVezes.push(agora);
+    qualPosta = chave;
+    try {
+      if (alvo.formato) p.setPlaybackQualityRange(alvo.q, alvo.q, alvo.formato);
+      else p.setPlaybackQualityRange(alvo.q, alvo.q);
+    } catch (e) { /* fica a do YouTube */ }
+  }
+
+  var ultimaQual = '';
+  function avisarQualidade(forcar) {
+    var p = obterPlayer();
+    if (p && emAnuncio() && !forcar) return; // a lista do anúncio não é a do vídeo
+    var lista = p && !emAnuncio() ? listaQualidades(p) : [];
+    var atual = '';
+    try { atual = p.getPlaybackQualityLabel() || ''; } catch (e) { /* nada */ }
+    if (!atual) { try { atual = NOMES_QUALIDADE[p.getPlaybackQuality()] || ''; } catch (e) { /* nada */ } }
+    var msg = {
+      ldQualidade: true, video: p ? videoNoPlayer(p) : '', pedida: qualPedida, atual: String(atual),
+      lista: lista.map(function (o) { return { id: o.id, nome: o.nome }; }),
+    };
+    var chave = JSON.stringify(msg);
+    if (!forcar && chave === ultimaQual) return;
+    ultimaQual = chave;
+    enviar(msg);
+  }
+
+  // Na abertura, de 50 em 50 ms: posta antes de o player baixar os primeiros trechos, a imagem já nasce boa.
+  var aberturaQual = setInterval(function () {
+    aplicarQualidade();
+    if (qualPosta || performance.now() > 20000) clearInterval(aberturaQual);
+  }, 50);
+  // Depois de um anúncio (ou de outro vídeo no mesmo player), assim que a imagem nova começa a carregar.
+  ['loadstart', 'loadedmetadata', 'playing'].forEach(function (nome) {
+    document.addEventListener(nome, function () { setTimeout(aplicarQualidade, 0); }, true);
+  });
+  // Já ao nascer: com o player recriado, a página responde com a escolha dela antes de a lista chegar.
+  avisarQualidade(true);
+
   // ---------------------------------------------------------------- anúncios
 
   var PULAR = '.ytp-skip-ad-button, .ytp-ad-skip-button, .ytp-ad-skip-button-modern, ' +
@@ -531,6 +638,8 @@
   setInterval(function () {
     conferirAnuncio();
     aplicarVelocidade(); // depois de um anúncio o YouTube volta para a velocidade dele
+    aplicarQualidade();
+    avisarQualidade(false);
     if (++voltas % 2 === 0) { try { avisarFaixas(false); } catch (e) { /* nada */ } } // a cada 0,8 s
   }, 400);
 
@@ -551,6 +660,11 @@
       aplicarVelocidade();
       // Já estava nessa velocidade: confirma mesmo assim (a página espera a resposta).
       if (vid && Math.abs(vid.playbackRate - velAlvo) < 0.001) enviar({ ldVel: true, v: vid.playbackRate, anuncio: emAnuncio() });
+    } else if (typeof d.ldQualidadePedida === 'string' && d.ldQualidadePedida) {
+      qualPedida = d.ldQualidadePedida;
+      qualVezes = [];
+      aplicarQualidade();
+      avisarQualidade(true);
     } else if (d.ldFaixasAgora === true) {
       try { avisarFaixas(true); } catch (e) { /* nada */ }
     } else if (d.ldBaixar && typeof d.ldBaixar === 'object') {

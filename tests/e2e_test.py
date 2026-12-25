@@ -122,6 +122,7 @@ class Silencioso(http.server.SimpleHTTPRequestHandler):
 
 def subir_servidor():
     socketserver.TCPServer.allow_reuse_address = True
+    socketserver.TCPServer.request_queue_size = 128  # com 5 (padrão), a máquina ocupada recusava arquivos da página
     handler = functools.partial(Silencioso, directory=RAIZ)
     srv = socketserver.ThreadingTCPServer(('127.0.0.1', 0), handler)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
@@ -1973,6 +1974,16 @@ def t_gancho(browser, base):
       p.getAudioTrack = () => atual;
       p.setAudioTrack = (t) => { atual = t; window.__trocouAudio = t.id; };
       p.getOption = (m, o, op) => (op && op.includeAsr ? [{ languageCode: 'en', kind: 'asr', languageName: 'English (auto-generated)', vss_id: 'a.en' }] : []);
+      // qualidade (P43): a lista só aparece um pouco depois, como no player real
+      window.__quais = []; window.__pref = 'auto';
+      const nivel = (quality, qualityLabel, isPlayable = true, formatId = null) => ({ quality, qualityLabel, isPlayable, formatId });
+      window.__niveis = [];
+      setTimeout(() => { window.__niveis = [nivel('hd1080', '1080p Premium', false, '616'), nivel('hd1080', '1080p60'),
+        nivel('hd720', '720p60'), nivel('medium', '360p')]; }, 300);
+      p.getAvailableQualityData = () => window.__niveis;
+      p.getPreferredQuality = () => window.__pref;
+      p.getPlaybackQualityLabel = () => (window.__pref === 'auto' ? '360p' : window.__niveis.find((n) => n.isPlayable && n.quality === window.__pref).qualityLabel);
+      p.setPlaybackQualityRange = (a, b, f) => { window.__quais.push([a, b, f || '']); window.__pref = a; };
       p.loadModule = () => {};
       p.setOption = (m, o, v) => { window.__faixa = v; }; // este player falso não baixa nada
       fetch('/youtubei/v1/player?prettyPrint=false', { method: 'POST' }).then((r) => r.text());
@@ -2001,6 +2012,7 @@ def t_gancho(browser, base):
     page.evaluate("""() => {
       window.__vistas = [];
       window.addEventListener('message', (e) => window.__vistas.push(e.data));
+      localStorage.setItem('yt-player-quality', 'x'); // P43: resolução guardada pelo YouTube do vídeo anterior
       const f = document.createElement('iframe');
       f.src = '/embed/%s';
       document.body.appendChild(f);
@@ -2038,6 +2050,37 @@ def t_gancho(browser, base):
     page.evaluate("window.__f.contentDocument.getElementById('movie_player').classList.add('ad-showing')")
     esperar(lambda: ultimo_prop() == 0, limite=3, msg='no anúncio não vale')
     page.evaluate("window.__f.contentDocument.getElementById('movie_player').classList.remove('ad-showing')")
+    # qualidade da imagem (gancho v9, P43): a melhor que a conta pode usar, uma vez só; a lista vai para a página
+    quais = lambda: page.evaluate("window.__f.contentWindow.__quais")
+    qual = lambda: page.evaluate("window.__vistas.filter((d) => d && d.ldQualidade).pop()")
+    classe = lambda f: page.evaluate("(f) => window.__f.contentDocument.getElementById('movie_player').classList[f]('ad-showing')", f)
+    pedir = lambda q: page.evaluate("(q) => window.__f.contentWindow.postMessage({ ldQualidadePedida: q }, '*')", q)
+    assert page.evaluate("window.__vistas.find((d) => d && d.ldQualidade).lista.length") == 0  # avisa já ao nascer
+    assert quais() == [['hd1080', 'hd1080', '']], quais()
+    assert page.evaluate("localStorage.getItem('yt-player-quality')") is None
+    assert qual() == {'ldQualidade': True, 'video': vid, 'pedida': 'melhor', 'atual': '1080p60', 'lista': [
+        {'id': 'hd1080', 'nome': '1080p60'}, {'id': 'hd720', 'nome': '720p60'}, {'id': 'medium', 'nome': '360p'}]}, qual()
+    pedir('hd720')
+    esperar(lambda: qual()['pedida'] == 'hd720' and qual()['atual'] == '720p60', limite=3, msg='720p')
+    pedir('large')  # este vídeo não tem 480p: a melhor abaixo
+    esperar(lambda: quais()[-1][0] == 'medium', limite=3, msg='sem 480p, vai para 360p')
+    pedir('auto')
+    esperar(lambda: quais()[-1][0] == 'auto' and qual()['atual'] == '360p', limite=3, msg='automático')
+    classe('add')  # no anúncio, nada é pedido; depois dele, vale a escolha
+    n = len(quais())
+    pedir('melhor')
+    time.sleep(0.6)
+    assert len(quais()) == n, 'durante o anúncio o gancho não mexe na qualidade'
+    classe('remove')
+    esperar(lambda: quais()[-1][0] == 'hd1080', limite=3, msg='a melhor, depois do anúncio')
+    page.evaluate("window.__f.contentWindow.__pref = 'medium'")  # o YouTube trocou sozinho
+    esperar(lambda: page.evaluate("window.__f.contentWindow.__pref") == 'hd1080', limite=3, msg='qualidade reposta')
+    # YouTube insistindo em outra: para depois de algumas vezes, em vez de recarregar o vídeo sem parar
+    page.evaluate("window.__f.contentDocument.getElementById('movie_player').getPreferredQuality = () => 'medium'")
+    time.sleep(2.6)
+    n = len(quais())
+    time.sleep(1.2)
+    assert len(quais()) == n, 'o gancho insistiu sem limite'
     taxa = lambda: page.evaluate("window.__f.contentDocument.getElementById('v').playbackRate")
     page.evaluate("window.__f.contentWindow.postMessage({ ldVelocidade: 0.85 }, '*')")
     esperar(lambda: abs(taxa() - 0.85) < 1e-6, limite=3, msg='velocidade 0,85 no vídeo')
@@ -3813,6 +3856,101 @@ def t_comentarios_do_short(browser, base, en, pt):
     ctx.close()
 
 
+@caso('29. Qualidade da imagem nos Ajustes: a melhor marcada, trocar, automático, outro vídeo, app antigo (P43)')
+def t_qualidade(browser, base, en, pt):
+    os.makedirs(CAPTURAS, exist_ok=True)
+    outro = 'QUALIDADE02'
+    ctx = browser.new_context(locale='pt-BR', viewport={'width': 360, 'height': 780}, device_scale_factor=2, has_touch=True, is_mobile=True)
+    page = ctx.new_page()
+    erros = []
+    page.on('pageerror', lambda e: erros.append(str(e)))
+    page.goto(base + '?mock=1')
+    for v in (ID, outro):
+        page.goto(base + '?mock=1')
+        page.fill('#campo-link', f'https://youtu.be/{v}')
+        page.set_input_files('#arq-estudo', [en, pt])
+        page.click('#btn-abrir')
+        expect(page.locator('#tela-assistir')).to_be_visible()
+    grupo, chips = page.locator('#grupo-qualidade'), page.locator('#linha-qualidade .chip')
+    pedida = lambda: page.evaluate('window.__ld.S.player.qualidadePedida')
+    marcadas = lambda: page.locator('#linha-qualidade .chip[aria-pressed="true"]').all_text_contents()
+
+    def abrir(video, apk=48):
+        page.goto(base + f'?mock=1&app=android&apk={apk}')
+        page.evaluate(f"window.ldAbrirDoYoutube('https://m.youtube.com/watch?v={video}')")
+        esperar(lambda: estado(page) == 1, msg='tocando')
+
+    def avisar(nomes, escolha='melhor', atual='', video=ID):
+        ids = {'2160': 'hd2160', '1440': 'hd1440', '1080': 'hd1080', '720': 'hd720', '480': 'large', '360': 'medium', '240': 'small', '144': 'tiny'}
+        lista = [dict(id=ids[n.split('p')[0]] + (':616' if 'Premium' in n else ''), nome=n) for n in nomes]
+        page.evaluate("(m) => window.postMessage(m, '*')", dict(ldQualidade=True, video=video, pedida=escolha, atual=atual or (nomes[0] if nomes else ''), lista=lista))
+        time.sleep(0.15)
+
+    def foto(nome):
+        # alinhamento: colunas iguais, nada cortado e nada fora do quadro (lições 2 e 8)
+        ruins = page.evaluate("""() => { const q = document.querySelector('#grupo-qualidade').getBoundingClientRect();
+          return [...document.querySelectorAll('#linha-qualidade .chip')].filter((b) => { const r = b.getBoundingClientRect();
+            return b.scrollWidth > b.clientWidth || r.right > q.right + 0.5 || r.height !== 40; }).map((b) => b.textContent); }""")
+        assert not ruins, (nome, ruins)
+        time.sleep(0.5)
+        page.screenshot(path=os.path.join(CAPTURAS, f'29-qualidade-{nome}.png'))
+
+    todas = ['2160p60', '1440p60', '1080p60', '720p60', '480p', '360p', '240p', '144p']
+    abrir(ID)
+    page.click('#btn-ajustes')
+    expect(page.locator('#espera-qualidade')).to_be_visible()  # a lista ainda não chegou
+    expect(page.locator('#dica-qualidade')).to_be_hidden()
+    assert chips.count() == 0 or not page.locator('#linha-qualidade').is_visible()
+    avisar(todas, video='OUTROVIDEO0')  # aviso de outro vídeo não vale
+    expect(page.locator('#espera-qualidade')).to_be_visible()
+    avisar(todas)
+    expect(page.locator('#espera-qualidade')).to_be_hidden()
+    assert chips.all_text_contents() == ['Automático'] + todas
+    assert marcadas() == ['2160p60']
+    # primeiro quadro dos Ajustes (Controles), antes da Velocidade
+    assert page.evaluate("""() => { const g = document.querySelector('#grupo-qualidade');
+      return g.closest('.grupo') === document.querySelector('#painel-ajustes .grupo') &&
+        !!(g.compareDocumentPosition(document.querySelector('#linha-velocidade')) & 4); }""")
+    foto('melhor')
+    # trocar: marca na hora, pede ao gancho, e um aviso atrasado com a escolha antiga não desfaz
+    page.locator('[data-qualidade="hd720"]').tap()
+    assert marcadas() == ['720p60'] and pedida() == 'hd720'
+    avisar(todas)
+    assert marcadas() == ['720p60']
+    avisar(todas, 'hd720', '720p60')
+    avisar([])  # anúncio: a lista fica
+    assert chips.count() == 9
+    # automático mostra a resolução do momento
+    page.locator('[data-qualidade="auto"]').tap()
+    assert pedida() == 'auto'
+    avisar(todas, 'auto', '1080p60')
+    assert marcadas() == ['Automático (1080p)']
+    foto('automatico')
+    # player recriado (o gancho novo começa na melhor): recebe a escolha que valia
+    page.evaluate('window.__ld.S.player.qualidadePedida = null')
+    avisar([], 'melhor', video='')
+    assert pedida() == 'auto'
+    # nomes compridos e lista curta
+    avisar(['2160p60 HDR', '1440p60 HDR', '1080p Premium', '1080p60 HDR', '720p60 HDR', '480p60 HDR', '360p60 HDR', '240p60 HDR', '144p60 HDR'], 'auto', '1440p60 HDR')
+    assert chips.count() == 10
+    foto('nomes-longos')
+    avisar(['240p', '144p'], 'auto', '240p')
+    foto('lista-curta')
+    # outro vídeo: de volta à melhor; e o mesmo vídeo, aberto de novo, também
+    for v in (outro, ID):
+        page.evaluate(f"window.ldAbrirDoYoutube('https://m.youtube.com/watch?v={v}')")
+        esperar(lambda: page.evaluate('window.__ld.S.registro?.id') == v and estado(page) == 1, msg='outro vídeo')
+        assert page.evaluate('window.__ld.S.qualidade.escolha') == 'melhor'
+    # app antes do 48 e site: sem o bloco
+    abrir(ID, 47)
+    avisar(todas)
+    page.click('#btn-ajustes')
+    expect(page.locator('#linha-velocidade')).to_be_visible()
+    expect(grupo).to_be_hidden()
+    assert not erros, erros
+    ctx.close()
+
+
 def main():
     srv, porta = subir_servidor()
     base = f'http://localhost:{porta}/'
@@ -3873,6 +4011,7 @@ def main():
         t_tela_cheia(browser, base, en, pt)
         t_carregando_comentarios(browser, base, en, pt)
         t_comentarios_do_short(browser, base, en, pt)
+        t_qualidade(browser, base, en, pt)
         browser.close()
     srv.shutdown()
     shutil.rmtree(pasta, ignore_errors=True)

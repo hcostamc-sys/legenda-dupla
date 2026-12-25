@@ -1,6 +1,6 @@
 // sw.js — rede primeiro, cache como reserva, só para arquivos do próprio site (PLANO.md seção 4).
 // Ao mudar qualquer arquivo do site, troque o nome do cache (ld-v2, ld-v4...).
-const CACHE = 'ld-v79';
+const CACHE = 'ld-v80';
 const ARQUIVOS = [
   './',
   './index.html',
@@ -13,6 +13,7 @@ const ARQUIVOS = [
   './js/busca.js',
   './js/canal.js',
   './js/tela-cheia.js',
+  './js/qualidade.js',
   './js/player.js',
   './js/gestos.js',
   './js/midia.js',

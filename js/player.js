@@ -381,6 +381,9 @@ export class PlayerYouTube extends Emissor {
     this._paraGancho({ ldVelocidade: Number(v) });
   }
 
+  /** Qualidade da imagem (gancho v9, P43): 'melhor', 'auto' ou o id de uma opção da lista que ele mandou. */
+  pedirQualidade(id) { this._paraGancho({ ldQualidadePedida: String(id) }); }
+
   /** Velocidade real do vídeo, informada pelo gancho. */
   receberVelocidade(v) {
     const n = Number(v);
@@ -651,6 +654,8 @@ export class PlayerFalso extends Emissor {
     this._vel = alvo;
     setTimeout(() => this.emitir('velocidade', alvo), 0);
   }
+
+  pedirQualidade(id) { this.qualidadePedida = id; }
 
   destruir() {
     clearInterval(this._timer);
