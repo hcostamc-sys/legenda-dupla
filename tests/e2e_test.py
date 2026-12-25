@@ -3907,10 +3907,12 @@ def t_qualidade(browser, base, en, pt):
     expect(page.locator('#espera-qualidade')).to_be_hidden()
     assert chips.all_text_contents() == ['Automático'] + todas
     assert marcadas() == ['2160p60']
-    # primeiro quadro dos Ajustes (Controles), antes da Velocidade
+    # quadro próprio, o primeiro dos Ajustes, logo acima do Controles
     assert page.evaluate("""() => { const g = document.querySelector('#grupo-qualidade');
-      return g.closest('.grupo') === document.querySelector('#painel-ajustes .grupo') &&
-        !!(g.compareDocumentPosition(document.querySelector('#linha-velocidade')) & 4); }""")
+      return g === document.querySelector('#painel-ajustes .grupo') &&
+        g.querySelector('h3').textContent === 'Qualidade de imagem' &&
+        g.nextElementSibling.querySelector('h3').textContent === 'Controles' &&
+        !g.nextElementSibling.contains(document.querySelector('#linha-qualidade')); }""")
     foto('melhor')
     # trocar: marca na hora, pede ao gancho, e um aviso atrasado com a escolha antiga não desfaz
     page.locator('[data-qualidade="hd720"]').tap()

@@ -316,16 +316,17 @@
   </div>
   <div class="painel-conteudo">
 
+    <!-- P43: só no app 48+ (gancho v9); js/app.js montarQualidade -->
+    <div id="grupo-qualidade" class="grupo" hidden>
+      <h3>Qualidade de imagem</h3>
+      <div id="linha-qualidade" class="grade-qualidade" role="group" aria-label="Qualidade de imagem"></div>
+      <p id="espera-qualidade" class="dica" hidden>O YouTube ainda não mostrou as qualidades deste vídeo.</p>
+      <p id="dica-qualidade" class="dica">Todo vídeo abre na melhor qualidade disponível. Se travar, escolha uma menor (vale só para este vídeo). No Automático, o YouTube escolhe.</p>
+    </div>
+
     <div class="grupo">
       <h3>Controles</h3>
       <label class="ajuste ajuste-check"><input type="checkbox" data-ajuste="inverterArraste"> Inverter sentido de deslizamento para avançar e retroceder</label>
-      <!-- P43: só no app 48+ (gancho v9); js/app.js montarQualidade -->
-      <div id="grupo-qualidade" class="subgrupo" hidden>
-        <h4 class="subtitulo">Qualidade da imagem</h4>
-        <div id="linha-qualidade" class="grade-qualidade" role="group" aria-label="Qualidade da imagem"></div>
-        <p id="espera-qualidade" class="dica" hidden>O YouTube ainda não mostrou as qualidades deste vídeo.</p>
-        <p id="dica-qualidade" class="dica">Todo vídeo abre na melhor qualidade disponível. Se travar, escolha uma menor (vale só para este vídeo). No Automático, o YouTube escolhe.</p>
-      </div>
       <h4 class="subtitulo">Velocidade</h4>
       <div id="linha-velocidade" class="caixa-vel" role="group" aria-label="Velocidade"></div>
       <h4 class="subtitulo">Folga antes da fala</h4>

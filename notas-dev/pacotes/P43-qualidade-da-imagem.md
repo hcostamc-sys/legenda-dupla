@@ -1,5 +1,5 @@
 # P43 — Qualidade da imagem nos Ajustes (APK + página)
-Status: testar (25/12/2026; APK 48 e página `ld-v80`)
+Status: testar (25/12/2026; APK 48 e página `ld-v81`)
 Modelo: Opus alto
 Depende de: P13 (quadros dos Ajustes), P35 (gancho v8)
 
@@ -35,13 +35,13 @@ Todo vídeo abre na melhor qualidade que o YouTube tem para ele, e o Heric troca
 
 ## Suposições
 - A resolução escolhida à mão vale só para o vídeo aberto, como no YouTube oficial; o próximo volta à melhor ("sempre fique ativo o modo de melhor qualidade").
-- "Menu configurações" = Ajustes; primeiro bloco = Controles.
+- "Menu configurações" = Ajustes; primeiro bloco = Controles. (Errada: veja a correção no fim.)
 - Opção que a conta não pode usar (1080p Premium sem assinatura) não aparece.
 - Os Shorts não mudam: já têm Qualidade nos 3 pontinhos, com Automático de padrão.
 
 ## Critérios de aceitação
 - [ ] Abrir um vídeo: a imagem fica nítida sozinha, na maior resolução do vídeo.
-- [ ] Ajustes → Controles → Qualidade da imagem: a maior resolução já marcada; só as que o vídeo tem.
+- [ ] Ajustes → Qualidade de imagem (quadro próprio, acima do Controles): a maior resolução já marcada; só as que o vídeo tem.
 - [ ] Escolher uma menor: muda em poucos segundos, sem perder o ponto do vídeo.
 - [ ] Automático: marca e mostra a resolução atual.
 - [ ] Outro vídeo: volta à melhor.
@@ -60,3 +60,6 @@ Regra 9 do CLAUDE.md (APK novo: 48).
 Feito como planejado, mais um ponto achado no teste: o YouTube guarda a última resolução, e o vídeo seguinte nascia nela (4 s em 360p depois de reduzir). O gancho apaga essa lembrança ao nascer.
 - Página do app com o player real (Pixel 7 simulado, sem conta): vídeo 4K abre em 2160p logo no começo ou, no pior caso, depois de ~4 s em 720p; 720p, 360p, 480p e Automático trocam em menos de 1 s, tocando ou pausado, no mesmo ponto e sem aviso de internet; outro vídeo volta à melhor; player recriado mantém a escolha.
 - Só no celular do Heric: quais resoluções o aparelho aceita, HDR, conta Premium e se 4K toca sem travar.
+
+## Correção (25/12/2026, só página, `ld-v81`)
+Pedido do Heric: qualidade não é controle. Saiu do quadro Controles e virou o quadro próprio "Qualidade de imagem", logo acima dele. Só `index.html`; caso 29 do e2e confere a ordem.
