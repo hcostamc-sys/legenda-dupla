@@ -43,6 +43,7 @@
 | P39 | Comentários completos nos Shorts (APK + página) | 1 (pedido de 23/12, depois do P37) | 4 | Opus alto | P38 | testar |
 | P40 | Compartilhar com a janela do app oficial (APK) | 1 (pedido de 24/12) | 3 | Opus alto | P37, P30 | testar |
 | P41 | Menu dos 3 pontinhos completo na busca e nas outras listas (APK) | 1 (2º pedido de 24/12) | 2 | Opus alto | P40 | testar |
+| P42 | Animação de entrada e saída nos menus dos 3 pontinhos (APK) | pedido de 25/12 | 2 | Opus médio | P41 | pendente |
 
 ## Lista normalizada (log de 28/11/2026)
 1. Folga: opções 0,18 / 0,3 / 0,45, padrão 0,3 → P01
@@ -134,3 +135,6 @@ Dividido em dois blocos porque o P39 mexe no APK e é bem maior.
 
 ## Pedido de 24/12/2026 (depois do P40, com dois prints)
 - Menu dos 3 pontinhos incompleto no resultado da busca (na página inicial está certo); conferir o histórico → P41. "Não tenho interesse" e "Não recomendar o canal" ficam só na página inicial: dependem de um código que o YouTube só gera para recomendação.
+
+## Pedido de 25/12/2026 (com um print)
+- Menus dos 3 pontinhos sem animação de entrada e saída, em qualquer aba → P42. Causa: o site do YouTube não anima a folha. Suposição: duração igual à da janela de compartilhar (250 ms para subir, 200 ms para descer).
