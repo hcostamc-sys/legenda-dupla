@@ -673,7 +673,10 @@ async function colar() {
 // ============================================================ biblioteca: lista
 
 function fecharMenusItens() {
-  $$('.menu-item-opcoes').forEach((m) => m.remove());
+  $$('.menu-item-opcoes:not(.saindo)').forEach((m) => { // P42: some com animação
+    m.classList.add('saindo');
+    setTimeout(() => m.remove(), REDUZIR_MOVIMENTO ? 0 : 150);
+  });
 }
 
 async function renderBiblioteca() {
@@ -730,7 +733,7 @@ async function renderBiblioteca() {
     btnMenu.setAttribute('aria-label', `Opções de ${titulo.textContent}`);
     btnMenu.addEventListener('click', (ev) => {
       ev.stopPropagation();
-      const jaAberto = menu.querySelector('.menu-item-opcoes');
+      const jaAberto = menu.querySelector('.menu-item-opcoes:not(.saindo)');
       fecharMenusItens();
       if (jaAberto) return;
       const op = document.createElement('div');

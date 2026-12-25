@@ -2006,10 +2006,13 @@ html[data-troca="volta"]::view-transition-old(root) { animation-name: vt-recua-d
 :where(.menu-traducao > :nth-child(n+4)) { animation-delay: 0.14s; }
 .menu-traducao.saindo { animation: tr-menu-sai 0.15s var(--curva-sai) forwards; }
 .menu-traducao.saindo > * { animation: none; }
+/* P42: ⋮ de cada vídeo em Meus vídeos, com o mesmo movimento */
+.menu-item-opcoes { transform-origin: top right; animation: tr-menu-entra 0.25s var(--curva-entra); }
+.menu-item-opcoes.saindo { animation: tr-menu-sai 0.15s var(--curva-sai) forwards; }
 
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-old(root), ::view-transition-new(root),
-  .fundo-painel, .painel-ajustes, .menu-traducao, .menu-traducao > *,
+  .fundo-painel, .painel-ajustes, .menu-traducao, .menu-traducao > *, .menu-item-opcoes, .menu-item-opcoes.saindo,
   .dialogo, .dialogo > .dialogo-caixa, .dialogo > .dialogo-caixa > :not(.roda), .tela-ab,
   .fundo-painel.saindo, .painel-ajustes.saindo, .menu-traducao.saindo,
   .dialogo-gestos > .caixa-gestos, .dialogo-bloqueio > .caixa-bloqueio { animation: none; }

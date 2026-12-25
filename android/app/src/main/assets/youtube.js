@@ -22,6 +22,7 @@
 //    app pega a troca de endereço.
 // 4) Compartilhar (P40): no lugar da lista de texto do site, a janela do app, igual à do app oficial.
 // 5) Menu dos 3 pontinhos (P41): na busca, nos canais e em outras listas o site não manda o Compartilhar; o app põe.
+// 6) Folhas de baixo (P42): o menu dos 3 pontinhos, as playlists e a qualidade sobem ao abrir e descem ao fechar.
 // Os nomes dos elementos são do site do YouTube e podem mudar: aí o botão volta a aparecer, mas nada quebra
 // (o conteúdo nunca fica escondido).
 (function () {
@@ -31,6 +32,11 @@
   // Página que sobe na troca de aba: a barra de cima e o conteúdo (a barra de abas de baixo fica parada).
   var PAGINA = 'ytm-mobile-topbar-renderer, ytm-browse, ytm-search';
   var ABA_MS = 375;
+  // Folhas (P42): o mesmo movimento da janela de compartilhar do app (JanelaCompartilhar.mover)
+  var FOLHA_SOBE_MS = 250;
+  var FOLHA_DESCE_MS = 200;
+  var FOLHA_CURVA = 'cubic-bezier(0.05, 0, 0, 1)';
+  var FOLHA_FORA = 'translate3d(0, calc(100% + 24px), 0)'; // 24 px = margem de baixo da folha do site
 
   var CSS = [
     // botão Shorts da barra de baixo
@@ -92,6 +98,31 @@
     'html:is(.ld-aba, .ld-aba-espera) [ld-aba-peca], html:is(.ld-aba, .ld-aba-espera) [ld-aba-peca] *' +
       ' { transition: none !important; }',
     '@media (prefers-reduced-motion: reduce) { html.ld-aba [ld-aba-peca] { animation: none !important; } }',
+    // folhas de baixo (P42): ver a seção "animação das folhas"
+    '@keyframes ld-folha-sobe { from { transform: ' + FOLHA_FORA + '; } }',
+    '@keyframes ld-folha-desce { to { transform: ' + FOLHA_FORA + '; } }',
+    '@keyframes ld-fundo-entra { from { opacity: 0; } }',
+    '@keyframes ld-fundo-sai { to { opacity: 0; } }',
+    '@keyframes ld-cor-entra { from { background-color: transparent; } }',
+    '@keyframes ld-cor-sai { to { background-color: transparent; } }',
+    'bottom-sheet-container .ytSpecBottomSheetLayoutContainer, .ld-folha-caixa' +
+      ' { animation: ld-folha-sobe ' + FOLHA_SOBE_MS + 'ms ' + FOLHA_CURVA + '; }',
+    'bottom-sheet-container .ytWebScrimHost { animation: ld-fundo-entra ' + FOLHA_SOBE_MS + 'ms ' + FOLHA_CURVA + '; }',
+    '#ld-folha { animation: ld-cor-entra ' + FOLHA_SOBE_MS + 'ms ' + FOLHA_CURVA + '; }',
+    // Salvar dos Shorts: a folha só conta como aberta (e sobe) quando deixa de estar escondida
+    'html.ld-salvando bottom-sheet-container * { animation: none !important; }',
+    // arrastada para baixo, é o site que leva a folha para fora (0,2 s): o fundo clareia junto
+    '.ytWebScrimHost:has(+ bottom-sheet-layout > .ytSpecBottomSheetLayoutContainer[style*="translateY"])' +
+      ' { opacity: 0; transition: opacity .2s; }',
+    // a cópia que desce: por cima das barras do site e por baixo da próxima folha; os toques já são da lista
+    '.ld-saindo { pointer-events: none !important; }',
+    '.ld-copia { position: fixed; z-index: 4; }',
+    '.ld-saindo .ytSpecBottomSheetLayoutContainer, .ld-saindo .ld-folha-caixa' +
+      ' { animation: ld-folha-desce ' + FOLHA_DESCE_MS + 'ms ' + FOLHA_CURVA + ' both; }',
+    '.ld-saindo .ytWebScrimHost { animation: ld-fundo-sai ' + FOLHA_DESCE_MS + 'ms ' + FOLHA_CURVA + ' both; }',
+    '#ld-folha.ld-saindo { animation: ld-cor-sai ' + FOLHA_DESCE_MS + 'ms ' + FOLHA_CURVA + ' both; }',
+    '@media (prefers-reduced-motion: reduce) { bottom-sheet-container :is(.ytSpecBottomSheetLayoutContainer, .ytWebScrimHost),' +
+      ' #ld-folha, .ld-folha-caixa { animation: none !important; } }',
   ].join('\n');
 
   function por() {
@@ -169,6 +200,69 @@
     }, 50);
   }
   new MutationObserver(pegarCompartilhar).observe(document, { childList: true, subtree: true });
+
+  // ------------------------------------------------------------------ animação das folhas (P42)
+  // O site mostra e apaga a folha de uma vez. A entrada é só CSS. Na saída ele já tirou o conteúdo quando o
+  // observador roda (antes de a tela ser desenhada): uma cópia do que saiu entra no mesmo lugar e é ela que desce.
+  var folhaAbriuEm = -1e9;
+  function semMovimento() {
+    try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; }
+  }
+  document.addEventListener('animationstart', function (ev) {
+    if (ev.animationName === 'ld-folha-sobe') folhaAbriuEm = performance.now();
+  }, true);
+  // o elemento tirado da página perde a rolagem (lista de playlists comprida): fica anotada nele
+  document.addEventListener('scroll', function (ev) {
+    var t = ev.target;
+    if (t && t.closest && t.closest('bottom-sheet-container')) t.__ldRolagem = t.scrollTop;
+  }, { capture: true, passive: true });
+
+  /** Fechada no meio da subida: a descida começa do ponto em que ela estava. */
+  function noPontoDaSubida(el, de, prop, passou) {
+    if (!el || !el.animate) return;
+    var quadro = {};
+    quadro[prop] = [de, prop === 'opacity' ? 1 : 'none'];
+    var a = el.animate(quadro, { duration: FOLHA_SOBE_MS, easing: FOLHA_CURVA });
+    a.pause();
+    a.currentTime = passou;
+    var valor = getComputedStyle(el)[prop];
+    a.cancel();
+    el.style[prop] = valor;
+  }
+  function descerFolha(nos) {
+    if (document.documentElement.classList.contains('ld-salvando') || semMovimento()) return;
+    var copia = document.createElement('div');
+    copia.className = 'ld-copia';
+    copia.setAttribute('aria-hidden', 'true');
+    var rolagens = [];
+    for (var i = 0; i < nos.length; i++) {
+      var no = nos[i];
+      if (no.nodeType !== 1 || no.tagName === 'BUTTON') continue; // o botão de fechar é invisível
+      if (no.querySelector('.unified-share-url-input')) return; // P40: essa folha não chegou a aparecer
+      copia.appendChild(no.cloneNode(true));
+      var antes = no.querySelectorAll('.ytSpecBottomSheetLayoutContentWrapper');
+      for (var j = 0; j < antes.length; j++) rolagens.push(antes[j].__ldRolagem || 0);
+    }
+    var folha = copia.querySelector('.ytSpecBottomSheetLayoutContainer');
+    if (!folha) return;
+    document.body.appendChild(copia);
+    var listas = copia.querySelectorAll('.ytSpecBottomSheetLayoutContentWrapper');
+    for (var k = 0; k < listas.length; k++) if (rolagens[k]) listas[k].scrollTop = rolagens[k];
+    var passou = performance.now() - folhaAbriuEm;
+    if (passou < FOLHA_SOBE_MS) {
+      noPontoDaSubida(folha, FOLHA_FORA, 'transform', passou);
+      noPontoDaSubida(copia.querySelector('.ytWebScrimHost'), 0, 'opacity', passou);
+    }
+    copia.classList.add('ld-saindo');
+    setTimeout(function () { copia.remove(); }, FOLHA_DESCE_MS + 50);
+  }
+  new MutationObserver(function (lista) {
+    for (var i = 0; i < lista.length; i++) {
+      var r = lista[i];
+      if (r.target.nodeName !== 'BOTTOM-SHEET-CONTAINER' || !r.removedNodes.length) continue;
+      try { descerFolha(r.removedNodes); } catch (e) { /* sem animação: a folha já fechou */ }
+    }
+  }).observe(document, { childList: true, subtree: true });
 
   // ------------------------------------------------------------------ menu dos 3 pontinhos completo (P41)
   // Quem monta o menu é o site, e ele muda conforme a lista: na página inicial vem com Compartilhar; na busca e nos
@@ -658,8 +752,10 @@
   }
   function fecharFolha() {
     if (!SH.folha) return false;
-    SH.folha.remove();
+    var folha = SH.folha;
     SH.folha = null;
+    folha.classList.add('ld-saindo');
+    setTimeout(function () { folha.remove(); }, semMovimento() ? 0 : FOLHA_DESCE_MS); // P42
     return true;
   }
 

@@ -1,5 +1,5 @@
 # P42 — Animação de entrada e saída nos menus dos 3 pontinhos (APK)
-Status: pendente
+Status: testar (25/12/2026; APK 47 e página `ld-v79`)
 Modelo: Opus médio
 Depende de: P41
 
@@ -19,14 +19,15 @@ Não foi o app que desligou: o site do YouTube (m.youtube.com) mostra e apaga a 
 
 ## Onde mexer (do MAPA)
 - `android/app/src/main/assets/youtube.js`: CSS + seção nova "animação das folhas"; `abrirQualidade`/`fecharFolha`.
-- APK 47 nos três lugares; `tests/e2e_test.py` (caso 15); MAPA. A página não muda (sem trocar `CACHE`).
+- APK 47 nos três lugares; `tests/e2e_test.py` (caso 15); MAPA. Página: ⋮ de Meus vídeos (`js/app.js`, `css/app.css`, `CACHE`).
 
 ## O que fazer
 1. CSS de entrada em `bottom-sheet-container` (folha do menu, das playlists e do menu dos Shorts).
 2. Saída pela cópia: começa de onde a folha estava (arrastada com o dedo, ou fechada no meio da subida) e mantém a rolagem da lista.
 3. Folha "Qualidade" dos Shorts (`#ld-folha`, do app): mesma entrada e saída.
-4. Sem cópia quando a folha estava invisível: "Share" do site (P40) e Salvar dos Shorts (`ld-salvando`).
-5. Celular com "Remover animações" ligado: sem animação, como na troca de abas. Nome mudado no site: o menu abre e fecha como antes.
+4. ⋮ de cada vídeo em Meus vídeos (`.menu-item-opcoes`): a animação de menu que a página já tem (`tr-menu-entra`/`tr-menu-sai`).
+5. Sem cópia quando a folha estava invisível: "Share" do site (P40) e Salvar dos Shorts (`ld-salvando`).
+6. Celular com "Remover animações" ligado: sem animação, como na troca de abas. Nome mudado no site: o menu abre e fecha como antes.
 
 ## Lições que se aplicam
 - 1 → todas as folhas, não só a da página inicial. 2 → prints quadro a quadro. 9 → página real em modo celular.
@@ -50,3 +51,8 @@ Não foi o app que desligou: o site do YouTube (m.youtube.com) mostra e apaga a 
 
 ## Ao terminar
 Regra 9 do CLAUDE.md (APK novo: 47).
+
+## Resultado (25/12/2026)
+Feito como planejado, mais o ⋮ de Meus vídeos (lição 1).
+- Página real (Pixel 7, sem conta), quadro a quadro: sobe em 250 ms e desce em 200 ms, sem quadro vazio entre a folha e a cópia; fechando pelo fundo, voltar, arrastar, item e no meio da subida; a lista não sai do lugar.
+- Só no celular do Heric: Início, Inscrições, Histórico e a folha das playlists, que exigem conta (a folha é a mesma).

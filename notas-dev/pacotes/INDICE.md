@@ -43,7 +43,7 @@
 | P39 | Comentários completos nos Shorts (APK + página) | 1 (pedido de 23/12, depois do P37) | 4 | Opus alto | P38 | testar |
 | P40 | Compartilhar com a janela do app oficial (APK) | 1 (pedido de 24/12) | 3 | Opus alto | P37, P30 | testar |
 | P41 | Menu dos 3 pontinhos completo na busca e nas outras listas (APK) | 1 (2º pedido de 24/12) | 2 | Opus alto | P40 | testar |
-| P42 | Animação de entrada e saída nos menus dos 3 pontinhos (APK) | pedido de 25/12 | 2 | Opus médio | P41 | pendente |
+| P42 | Animação de entrada e saída nos menus dos 3 pontinhos (APK) | pedido de 25/12 | 2 | Opus médio | P41 | testar |
 
 ## Lista normalizada (log de 28/11/2026)
 1. Folga: opções 0,18 / 0,3 / 0,45, padrão 0,3 → P01

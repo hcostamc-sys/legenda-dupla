@@ -1016,6 +1016,54 @@ def t_youtube_shorts(browser, base):
     assert nomes() == ['Minha playlist'], nomes()
     page.evaluate("document.getElementById('p41').remove()")
 
+    # P42: a folha sobe ao abrir e, ao fechar, uma cópia do que o site tirou desce no lugar dela (peças da página real)
+    page.evaluate("""() => {
+      const folha = document.createElement('bottom-sheet-container');
+      folha.id = 'p42';
+      folha.hidden = true;
+      document.body.appendChild(folha);
+      window.__abrir42 = (extra = '') => {
+        folha.innerHTML = `<ytw-scrim class="ytWebScrimHost" style="position:fixed;inset:0;background:rgba(0,0,0,.6)"></ytw-scrim>
+          <bottom-sheet-layout><div class="ytSpecBottomSheetLayoutContainer" style="position:fixed;bottom:24px;left:8px;right:8px;background:#222">
+          <div class="ytSpecBottomSheetLayoutContentWrapper" style="height:100px;overflow-y:scroll"><div style="height:400px">Itens${extra}</div></div>
+          </div></bottom-sheet-layout><button class="close-button"></button>`;
+        folha.hidden = false;
+      };
+      window.__fechar42 = async () => { folha.hidden = true; folha.textContent = ''; await null; await null;
+        const c = document.querySelector('.ld-copia'); if (!c) return null;
+        const f = c.querySelector('.ytSpecBottomSheetLayoutContainer');
+        return { topo: Math.round(f.getBoundingClientRect().top), anim: getComputedStyle(f).animationName,
+          fundo: getComputedStyle(c.querySelector('.ytWebScrimHost')).animationName, toques: getComputedStyle(c).pointerEvents,
+          rolagem: f.firstElementChild.scrollTop, botoes: c.querySelectorAll('button').length }; };
+      window.__anim42 = () => getComputedStyle(folha.querySelector('.ytSpecBottomSheetLayoutContainer')).animationName;
+    }""")
+    page.evaluate('window.__abrir42()')
+    assert page.evaluate('window.__anim42()') == 'ld-folha-sobe'
+    page.wait_for_timeout(350)
+    topo = page.evaluate("Math.round(document.querySelector('#p42 .ytSpecBottomSheetLayoutContainer').getBoundingClientRect().top)")
+    page.evaluate("document.querySelector('#p42 .ytSpecBottomSheetLayoutContentWrapper').scrollTop = 60")
+    page.wait_for_timeout(100)
+    assert page.evaluate('window.__fechar42()') == {'topo': topo, 'anim': 'ld-folha-desce', 'fundo': 'ld-fundo-sai',
+                                                    'toques': 'none', 'rolagem': 60, 'botoes': 0}
+    expect(page.locator('.ld-copia')).to_have_count(0)
+    # fechada logo depois de abrir: a descida não começa do alto
+    page.evaluate('window.__abrir42()')
+    page.evaluate('() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))')
+    assert page.evaluate('window.__fechar42()')['topo'] > topo
+    expect(page.locator('.ld-copia')).to_have_count(0)
+    # folha que não apareceu (Share do P40, Salvar dos Shorts) e celular sem animações: nada desce
+    page.evaluate("""window.__abrir42('<input class="unified-share-url-input" value="">')""")
+    assert page.evaluate('window.__fechar42()') is None
+    page.evaluate("document.documentElement.classList.add('ld-salvando')")
+    page.evaluate('window.__abrir42()')
+    assert page.evaluate('window.__anim42()') == 'none' and page.evaluate('window.__fechar42()') is None
+    page.evaluate("document.documentElement.classList.remove('ld-salvando')")
+    page.emulate_media(reduced_motion='reduce')
+    page.evaluate('window.__abrir42()')
+    assert page.evaluate('window.__anim42()') == 'none' and page.evaluate('window.__fechar42()') is None
+    page.emulate_media(reduced_motion='no-preference')
+    page.evaluate("document.getElementById('p42').remove()")
+
     # tela de Shorts, com as peças que a página real tem (conferidas em 23/12/2026)
     page.evaluate("""() => {
       window.__msgs.length = 0;
@@ -1570,6 +1618,7 @@ def t_app_novo(browser, base):
     expect(page.locator('#lista-biblioteca .item-bib button.btn-topo')).to_have_count(1)
     page.click('#lista-biblioteca .item-bib button.btn-topo')
     expect(page.locator('.menu-item-opcoes button')).to_have_text(['Renomear', 'Apagar'])
+    assert page.evaluate("getComputedStyle(document.querySelector('.menu-item-opcoes')).animationName") == 'tr-menu-entra'  # P42
     page.keyboard.press('Escape')
     page.click('body', position={'x': 5, 'y': 5})
 
