@@ -1,5 +1,5 @@
 # P44 — Leitura completa dos comentários na pesquisa (APK + página)
-Status: em andamento (26/12/2026)
+Status: testar (26/12/2026; APK 49 e página `ld-v82`)
 Modelo: Opus alto
 Depende de: P21, P23
 
@@ -52,3 +52,10 @@ A pesquisa lê todos os comentários que o YouTube entrega do vídeo, sem limite
 
 ## Ao terminar
 Regra 9 do CLAUDE.md (APK novo: 49).
+
+## Resultado (26/12/2026)
+- Leitura inteira do vídeo do print, no ritmo do app (script com os mesmos pedidos): 6.748 de 6.748 (4.646 comentários + 2.102 respostas) em 181 s, 721 pedidos, sem recusa.
+- Código Java no Actions, com o YouTube real: total exato, parar e continuar sem repetir (220 comentários).
+- Achado no teste: levar a um comentário antigo punha a lista inteira na tela (28 s com o processador limitado); agora entram só os vizinhos (0,2 s). Os resultados aparecem de 100 em 100.
+- `node --test` (182) e a suíte de tela passaram; caso novo 30.
+- Só no celular: a leitura no aparelho e o limite por minuto da chave da IA em vídeo grande.
