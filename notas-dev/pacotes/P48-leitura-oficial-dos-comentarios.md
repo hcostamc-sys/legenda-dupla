@@ -1,5 +1,5 @@
-# P48 — Ler os comentários pela via oficial do Google (sem a pausa)
-Status: pendente
+# P48 — Comentários pela via oficial do Google — parte A: chave, tutorial, teste e medição
+Status: testar (26/12/2026; página `ld-v85`). A leitura em si virou o P49 (parte B).
 Modelo: Opus alto
 Depende de: nada que impeça (o código parte do P46 e do P47; pode começar com eles ainda em teste)
 
@@ -27,11 +27,19 @@ Trocar a leitura "por fora" pela API oficial do YouTube, com uma chave grátis d
 - A cota diária real do projeto dele e se a chave é aceita a partir da página do app.
 - As medições saem do celular do Heric, com o resultado na tela e botão de copiar (regra 6).
 
-## O que fazer
+## O que fazer (1 = parte A, este pacote; 2 a 4 = P49)
 1. Campo da chave ao lado da do Tradutor com IA, com tutorial e teste.
 2. Com a chave: palavra igual por `searchTerms` na hora, no vídeo inteiro; leitura completa por `commentThreads.list` + `comments.list`.
 3. Sem chave, chave recusada ou cota acabada: a leitura de hoje (P44/P47).
 4. Validar no vídeo 4GMTBVa3p3c: total, ids iguais aos do app (ir até o comentário) e número de pedidos (lição 5).
 
-## Critérios de aceitação
-- [ ] O vídeo do print é lido inteiro sem a pausa.
+## Critérios de aceitação (parte A)
+- [ ] Ajustes → Legenda e tradução: cartão "Comentários pela chave do YouTube", com o tutorial próprio.
+- [ ] Seguindo o tutorial, a chave é criada, colada e aceita ("Chave funcionando"); a do Tradutor com IA continua como estava.
+- [ ] "Fazer a medição" termina e o resultado é copiado.
+("O vídeo do print é lido inteiro sem a pausa" passou para o P49.)
+
+## Resultado (26/12/2026)
+- Conferido no Google no dia: endereço, cota (10.000 por dia, vira à meia-noite do Pacífico), nomes das telas em português e inglês, restrição de API obrigatória ao criar a chave. A API responde à página do app (pedido com chave falsa: 400 `API_KEY_INVALID`, com CORS liberado).
+- Não conferido: as telas do Google Cloud por dentro (exigem login) e a API com chave de verdade; saem do teste do Heric.
+- `node --test` (195) e a suíte de tela passaram; caso novo 34.

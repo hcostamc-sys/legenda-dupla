@@ -272,10 +272,18 @@ export async function importarBackup(dados) {
 // Fica fora de ld.ajustes: "Restaurar ajustes padrão" e o backup não mexem nela.
 // { chave, ok (último teste aceito pelo Google), testadaEm }. Nunca vai para log nem para o repositório.
 const CHAVE_IA = 'ld.chaveGemini';
+const CHAVE_YOUTUBE = 'ld.chaveYoutube'; // P48: chave da YouTube Data API v3 (comentários), no mesmo formato
 
-export function carregarChaveIA() {
+export const carregarChaveIA = () => lerChave(CHAVE_IA);
+export const salvarChaveIA = (chave, ok) => gravarChave(CHAVE_IA, chave, ok);
+export const apagarChaveIA = () => tirarChave(CHAVE_IA);
+export const carregarChaveYoutube = () => lerChave(CHAVE_YOUTUBE);
+export const salvarChaveYoutube = (chave, ok) => gravarChave(CHAVE_YOUTUBE, chave, ok);
+export const apagarChaveYoutube = () => tirarChave(CHAVE_YOUTUBE);
+
+function lerChave(nome) {
   try {
-    const d = JSON.parse(localStorage.getItem(CHAVE_IA) || 'null');
+    const d = JSON.parse(localStorage.getItem(nome) || 'null');
     if (!d || typeof d.chave !== 'string' || !d.chave) return null;
     return { chave: d.chave, ok: d.ok === true, testadaEm: typeof d.testadaEm === 'string' ? d.testadaEm : '' };
   } catch {
@@ -283,17 +291,17 @@ export function carregarChaveIA() {
   }
 }
 
-export function salvarChaveIA(chave, ok) {
+function gravarChave(nome, chave, ok) {
   try {
-    localStorage.setItem(CHAVE_IA, JSON.stringify({ chave, ok: ok === true, testadaEm: new Date().toISOString() }));
+    localStorage.setItem(nome, JSON.stringify({ chave, ok: ok === true, testadaEm: new Date().toISOString() }));
     return true;
   } catch {
     return false;
   }
 }
 
-export function apagarChaveIA() {
-  try { localStorage.removeItem(CHAVE_IA); } catch { /* nada */ }
+function tirarChave(nome) {
+  try { localStorage.removeItem(nome); } catch { /* nada */ }
 }
 
 // ---------------------------------------------------------------- tempo assistido (P08)

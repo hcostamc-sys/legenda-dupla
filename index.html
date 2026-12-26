@@ -380,6 +380,15 @@
           <button type="button" class="btn ia-como">Como conseguir a chave</button>
         </div>
       </div>
+      <!-- P48: chave oficial do YouTube para os comentários (só no app: no site não há comentários) -->
+      <div class="pm-bloco cartao-ia cartao-youtube so-android">
+        <div class="pm-topo"><strong>Comentários pela chave do YouTube</strong><span class="pm-estado"></span></div>
+        <p class="pm-texto dica"></p>
+        <div class="pm-botoes">
+          <button type="button" class="btn ia-inserir">Inserir chave</button>
+          <button type="button" class="btn ia-como">Como conseguir a chave</button>
+        </div>
+      </div>
     </div>
 
     <div id="grupo-pontuacao" class="grupo so-android">
@@ -694,11 +703,12 @@
   </div>
 </div>
 
-<!-- ============================== CHAVE DO TRADUTOR COM IA (P06) ============================== -->
+<!-- ============================== CHAVE DO TRADUTOR COM IA (P06) E DO YOUTUBE (P48) ============================== -->
+<!-- Uma janela só: título, explicação e botões de cada chave vêm de CHAVES (js/app.js). -->
 <div id="tela-chave-ia" class="dialogo" hidden role="dialog" aria-modal="true" aria-labelledby="chave-ia-titulo">
   <div class="dialogo-caixa caixa-chave-ia">
     <h2 id="chave-ia-titulo">Chave do Tradutor com IA</h2>
-    <p class="dica">Cole aqui a chave grátis que você criou no Google AI Studio. Ela fica guardada só neste celular.</p>
+    <p id="chave-ia-explica" class="dica">Cole aqui a chave grátis que você criou no Google AI Studio. Ela fica guardada só neste celular.</p>
     <div class="chave-ia-linha">
       <input id="chave-ia-campo" type="password" translate="no" autocomplete="off" autocapitalize="off" spellcheck="false"
         placeholder="Cole a chave aqui" aria-label="Chave do Gemini">
@@ -714,6 +724,13 @@
       <button id="chave-ia-fechar" type="button" class="btn btn-principal" hidden>Fechar</button>
     </div>
     <button id="chave-ia-como" type="button" class="link-ia">Como conseguir a chave</button>
+    <!-- P48: medição provisória, só com a chave do YouTube já aceita; sai quando a leitura passar a usar a chave -->
+    <div id="medir-yt" class="medir-yt" hidden>
+      <p class="dica">Falta uma medição para ligar a leitura por esta chave: lê um vídeo de 6.700 comentários e mostra os números. Leva alguns minutos e gasta uma pequena parte da cota grátis do dia.</p>
+      <button id="medir-yt-comecar" type="button" class="btn">Fazer a medição</button>
+      <pre id="medir-yt-resultado" class="medir-yt-resultado" translate="no" role="status" hidden></pre>
+      <button id="medir-yt-copiar" type="button" class="btn btn-principal" hidden>Copiar resultado</button>
+    </div>
   </div>
 </div>
 
@@ -838,6 +855,38 @@
     <div class="dialogo-botoes">
       <button id="tutorial-ia-fechar" type="button" class="btn">Fechar</button>
       <button id="tutorial-ia-inserir" type="button" class="btn btn-principal">Inserir chave</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============================== TUTORIAL: CHAVE DO YOUTUBE (P48) ============================== -->
+<!-- Nomes das telas conferidos em 26/12/2026 em developers.google.com/youtube (registering_an_application, getting-started)
+     e docs.cloud.google.com (authentication/api-keys, service-usage, creating-managing-projects), em português e inglês. -->
+<div id="tela-tutorial-yt" class="dialogo" hidden role="dialog" aria-modal="true" aria-labelledby="tutorial-yt-titulo">
+  <div class="dialogo-caixa caixa-tutorial-ia">
+    <h2 id="tutorial-yt-titulo">Como conseguir a chave do YouTube</h2>
+    <p class="dica">Leva uns 5 minutos e é feito uma vez só. Esta chave é diferente da chave do Tradutor com IA: uma não funciona no lugar da outra.</p>
+    <ol class="passos-ia">
+      <li>Abra a página da API no botão abaixo e entre com a sua conta Google. Na primeira vez, o site pede para escolher o país e aceitar os termos de uso.
+        <a id="tutorial-yt-abrir" class="btn tutorial-ia-abrir" href="https://console.cloud.google.com/apis/library/youtube.googleapis.com" target="_blank" rel="noopener noreferrer">Abrir a página da API</a></li>
+      <li>Se o site pedir um projeto, toque em <strong translate="no">“Criar projeto”</strong> (Create project), deixe o nome sugerido e toque em <strong translate="no">“Criar”</strong> (Create). Se você já tem um projeto, pode usar o mesmo.</li>
+      <li>Na página <strong translate="no">“YouTube Data API v3”</strong>, toque em <strong translate="no">“Ativar”</strong> (Enable) e espere terminar. Se aparecer “Gerenciar” (Manage) no lugar, já está ativada.</li>
+      <li>Volte a este app e abra a página da chave no botão abaixo. Nela, toque em <strong translate="no">“Criar credenciais”</strong> (Create credentials) e em <strong translate="no">“Chave de API”</strong> (API key).
+        <a class="btn tutorial-ia-abrir" href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noopener noreferrer">Abrir a página da chave</a></li>
+      <li>Em <strong translate="no">“Restrições de API”</strong> (API restrictions), marque só <strong translate="no">“YouTube Data API v3”</strong>. Em “Restrições do aplicativo” (Application restrictions), deixe <strong translate="no">“Nenhum”</strong> (None). Não marque a opção de conta de serviço. Toque em <strong translate="no">“Criar”</strong> (Create).</li>
+      <li>Aparece a chave, um texto longo de letras e números. Toque no botão de copiar.</li>
+      <li>Volte a este app, toque em <strong>“Inserir chave”</strong>, depois em <strong>“Colar”</strong> e em <strong>“Salvar e testar”</strong>. Deve aparecer “Chave funcionando”.</li>
+    </ol>
+    <h3 class="titulo-recursos">Bom saber</h3>
+    <ul class="avisos-ia">
+      <li>É grátis. Não precisa cadastrar cartão: se o site oferecer teste grátis com cartão ou conta de faturamento, ignore.</li>
+      <li>Nas duas páginas, o nome do projeto no alto tem de ser o mesmo.</li>
+      <li>Não compartilhe a chave: ela funciona como uma senha e fica guardada só neste celular.</li>
+      <li>A cota grátis é de 10.000 pedidos por dia e volta na madrugada seguinte (por volta das 4 ou 5 horas, horário de Brasília).</li>
+    </ul>
+    <div class="dialogo-botoes">
+      <button id="tutorial-yt-fechar" type="button" class="btn">Fechar</button>
+      <button id="tutorial-yt-inserir" type="button" class="btn btn-principal">Inserir chave</button>
     </div>
   </div>
 </div>

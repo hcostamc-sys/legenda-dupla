@@ -18,6 +18,7 @@ import sys
 import tempfile
 import threading
 import time
+from urllib.parse import parse_qs, urlparse
 
 from playwright.sync_api import sync_playwright, expect
 
@@ -4457,6 +4458,116 @@ def t_leitura_guardada(browser, base, en, pt):
     ctx.close()
 
 
+@caso('34. Chave do YouTube nos Ajustes: tutorial, colar, erros do Google, teste, medição e a chave do Tradutor intacta (P48)')
+def t_chave_youtube(browser, base, en, pt):
+    os.makedirs(CAPTURAS, exist_ok=True)
+    ctx, page, erros = abrir_para_comentarios(browser, base, en, pt)
+    ctx.grant_permissions(['clipboard-read', 'clipboard-write'])
+    vistos, modo = [], {'erro': None}
+    conversa = lambda i, n=0: dict(id=f'c{i}', snippet=dict(totalReplyCount=n, topLevelComment=dict(id=f'c{i}', snippet=dict(textOriginal='Hunter' if i % 40 == 0 else f'tanque {i}'))))
+
+    def api(route):
+        q = parse_qs(urlparse(route.request.url).query)
+        vistos.append((urlparse(route.request.url).path.split('/')[-1], q, route.request.headers.get('x-goog-api-key')))
+        cab = {'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*'}
+        if route.request.method == 'OPTIONS':
+            route.fulfill(status=200, headers=cab)
+            return
+        if modo['erro']:
+            status, velho, novo = modo['erro']
+            corpo = {'error': {'code': status, 'message': 'x', 'errors': [{'reason': velho}], 'details': [{'reason': novo}]}}
+            route.fulfill(status=status, headers=cab, content_type='application/json', body=json.dumps(corpo))
+            return
+        if vistos[-1][0] == 'videos':
+            corpo = {'items': [{'statistics': {'commentCount': '120'}}]}
+        elif 'searchTerms' in q:
+            corpo = {'items': [{'id': f'c{i}'} for i in range(0, 120, 40)] if q['searchTerms'] == ['hunter'] else []}
+        else:
+            de = int(q.get('pageToken', ['0'])[0])
+            corpo = {'items': [conversa(i) for i in range(de, min(de + 100, 120))], **({'nextPageToken': '100'} if de == 0 else {})}
+        route.fulfill(status=200, headers=cab, content_type='application/json', body=json.dumps(corpo))
+
+    page.route('https://youtube.googleapis.com/**', api)
+    # No site (sem app) não há comentários: o cartão não aparece
+    page.evaluate("localStorage.setItem('ld.chaveGemini', JSON.stringify({chave: 'GEMINI', ok: true, testadaEm: ''}))")
+    page.click('#btn-ajustes')
+    expect(page.locator('#painel-ajustes .cartao-ia').first).to_be_visible()
+    expect(page.locator('.cartao-youtube')).to_be_hidden()
+
+    page.goto(base + '?mock=1&app=android&apk=49')
+    page.evaluate(f"window.ldAbrirDoYoutube('https://m.youtube.com/watch?v={ID}')")
+    expect(page.locator('#tela-assistir')).to_be_visible()
+    esperar(lambda: estado(page) == 1, msg='vídeo tocando')
+    page.click('#btn-ajustes')
+    cartao = page.locator('.cartao-youtube')
+    expect(cartao.locator('.pm-estado')).to_have_text('Indisponível')
+    expect(page.locator('#painel-ajustes .cartao-ia:not(.cartao-youtube) .pm-estado')).to_have_text('Pronto')
+    cartao.scroll_into_view_if_needed()
+    page.screenshot(path=os.path.join(CAPTURAS, 'p48-ajustes.png'))
+    # Tutorial próprio; o voltar do Android fecha só ele
+    cartao.locator('.ia-como').click()
+    tutorial = page.locator('#tela-tutorial-yt')
+    expect(tutorial).to_be_visible()
+    expect(page.locator('#tela-tutorial-ia')).to_be_hidden()
+    page.wait_for_timeout(500)  # fim da animação e da rolagem
+    page.screenshot(path=os.path.join(CAPTURAS, 'p48-tutorial-1.png'))
+    assert page.evaluate("(() => { const c = document.querySelector('#tela-tutorial-yt .dialogo-caixa'); return c.scrollWidth <= c.clientWidth; })()"), 'tutorial passa da largura'
+    page.locator('#tutorial-yt-fechar').scroll_into_view_if_needed()
+    page.screenshot(path=os.path.join(CAPTURAS, 'p48-tutorial-2.png'))
+    assert page.evaluate('window.ldVoltar()') == 'ok'
+    expect(tutorial).to_be_hidden()
+    expect(page.locator('#painel-ajustes')).to_be_visible()
+    # Janela: a chave do Tradutor não aparece aqui
+    cartao.locator('.ia-inserir').click()
+    campo, resultado = page.locator('#chave-ia-campo'), page.locator('#chave-ia-resultado')
+    expect(page.locator('#chave-ia-titulo')).to_have_text('Chave do YouTube')
+    expect(campo).to_have_value('')
+    expect(page.locator('#medir-yt')).to_be_hidden()
+    campo.fill('CHAVE-YT')
+    for erro, texto in [((400, 'badRequest', 'API_KEY_INVALID'), 'não reconheceu esta chave'),
+                        ((403, 'accessNotConfigured', 'SERVICE_DISABLED'), 'falta ativar a “YouTube Data API v3”'),
+                        ((403, 'forbidden', 'API_KEY_SERVICE_BLOCKED'), 'não vale para o YouTube')]:
+        modo['erro'] = erro
+        page.click('#chave-ia-salvar')
+        expect(resultado).to_contain_text(texto)
+    page.screenshot(path=os.path.join(CAPTURAS, 'p48-erro.png'))
+    assert page.evaluate("localStorage.getItem('ld.chaveYoutube')") is None
+    modo['erro'] = None
+    page.click('#chave-ia-salvar')
+    expect(resultado).to_have_text('✓ Chave funcionando. Pronto!')
+    assert all('CHAVE-YT' not in str(q) for _, q, _ in vistos) and vistos[-1][2] == 'CHAVE-YT', vistos[-1]
+    expect(cartao.locator('.pm-estado')).to_have_text('Pronto')
+    # Medição provisória, com copiar
+    page.click('#medir-yt-comecar')
+    expect(page.locator('#medir-yt-copiar')).to_be_visible()
+    expect(page.locator('#medir-yt-resultado')).to_contain_text('120 lidos de 120')
+    expect(page.locator('#medir-yt-resultado')).to_contain_text('Busca “hunter”: YouTube 3, leitura 3')
+    page.locator('#medir-yt-copiar').scroll_into_view_if_needed()
+    page.wait_for_timeout(500)  # fim da animação e da rolagem
+    page.screenshot(path=os.path.join(CAPTURAS, 'p48-medida.png'))
+    page.click('#medir-yt-copiar')
+    assert 'Medição P48' in page.evaluate('navigator.clipboard.readText()')
+    page.click('#chave-ia-fechar')
+    # A do Tradutor continua igual, na mesma janela
+    page.locator('#painel-ajustes .cartao-ia:not(.cartao-youtube) .ia-inserir').click()
+    expect(page.locator('#chave-ia-titulo')).to_have_text('Chave do Tradutor com IA')
+    expect(campo).to_have_value('GEMINI')
+    expect(page.locator('#medir-yt')).to_be_hidden()
+    page.click('#chave-ia-como')
+    expect(page.locator('#tela-tutorial-ia')).to_be_visible()
+    page.click('#tutorial-ia-fechar')
+    page.click('#chave-ia-fechar')
+    # Apagar só a do YouTube
+    cartao.locator('.ia-inserir').click()
+    expect(campo).to_have_value('CHAVE-YT')
+    page.click('#chave-ia-apagar')
+    page.click('#dialogo-ok')
+    expect(cartao.locator('.pm-estado')).to_have_text('Indisponível')
+    assert 'GEMINI' in page.evaluate("localStorage.getItem('ld.chaveGemini')")
+    assert not erros, erros
+    ctx.close()
+
+
 def main():
     srv, porta = subir_servidor()
     base = f'http://localhost:{porta}/'
@@ -4522,6 +4633,7 @@ def main():
         t_resultados_durante_a_leitura(browser, base, en, pt)
         t_ia_por_onde_interessa(browser, base, en, pt)
         t_leitura_guardada(browser, base, en, pt)
+        t_chave_youtube(browser, base, en, pt)
         browser.close()
     srv.shutdown()
     shutil.rmtree(pasta, ignore_errors=True)

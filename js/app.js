@@ -33,9 +33,11 @@ import {
   textoLendo, textoLendoBusca, textoLido, textoLeituraParada, leituraBate, novaTrava, textoHaQuanto,
   proximaCurtida, textoCurtidas, textoInicialResposta, podeEnviarComentario, textoErroAcao,
 } from './comentarios.js';
+import { testarChaveYoutube, medirLeituraOficial, textoMedida, VIDEO_MEDIDA } from './comentarios-oficial.js';
 import {
   carregarAjustes, salvarAjustes, salvarVideo, AJUSTES_PADRAO, obterVideo, listarVideos,
   apagarVideo, montarBackup, importarBackup, estaSoNaMemoria, carregarChaveIA, salvarChaveIA, apagarChaveIA,
+  carregarChaveYoutube, salvarChaveYoutube, apagarChaveYoutube,
   carregarTempoAssistido, somarTempoAssistido, totaisPorPeriodo, formatarTempoAssistido, guardarLeitura, obterLeitura,
 } from './armazenamento.js';
 
@@ -6593,7 +6595,7 @@ function ajustarSincronia(alvo, d) {
 
 function aoTeclar(ev) {
   if ($('#tela-assistir').hidden || !S.player) return;
-  if (!$('#dialogo').hidden || !$('#tela-chave-ia').hidden || !$('#tela-tutorial-ia').hidden) return;
+  if (!$('#dialogo').hidden || !$('#tela-chave-ia').hidden || !$('#tela-tutorial-ia').hidden || !$('#tela-tutorial-yt').hidden) return;
   if (!$('#tela-comentarios').hidden) { // P18; P22: Esc fecha primeiro a busca
     if (ev.key === 'Escape') { if (campoComentarioAberto()) fecharCampoComentario(); else if (buscaComentariosAberta()) fecharBuscaComentarios(); else fecharComentarios(); }
     return;
@@ -6757,6 +6759,7 @@ window.ldVoltar = () => {
   }
   if (!$('#dialogo').hidden) { $('#dialogo-cancelar').click(); return 'ok'; }
   if (!$('#tela-tutorial-ia').hidden) { fecharTutorialIA(); return 'ok'; }
+  if (!$('#tela-tutorial-yt').hidden) { fecharTutorialYT(); return 'ok'; }
   if (!$('#tela-chave-ia').hidden) { fecharJanelaChave(); return 'ok'; }
   if (!$('#tela-tempo').hidden) { fecharTempoAssistido(); return 'ok'; }
   if (!$('#tela-comentarios').hidden) { // P26: primeiro o campo de escrever, depois a busca, depois a janela
@@ -6794,18 +6797,39 @@ function ligarBusca() {
 // ============================================================ Tradutor com IA: chave do Gemini (P06)
 // Um só cartão (.cartao-ia) na janela de idiomas e nos Ajustes; uma só janela da chave e um só tutorial.
 // Selo "Pronto" = chave salva e aceita pelo Google no último teste; senão "Indisponível".
+// P48: a mesma janela serve à chave do YouTube (cartão .cartao-youtube, só nos Ajustes), com tutorial próprio.
 
+const CHAVES = {
+  ia: {
+    carregar: carregarChaveIA, salvar: salvarChaveIA, apagar: apagarChaveIA, testar: testarChaveGemini, tutorial: abrirTutorialIA,
+    titulo: 'Chave do Tradutor com IA', campo: 'Chave do Gemini',
+    explica: 'Cole aqui a chave grátis que você criou no Google AI Studio. Ela fica guardada só neste celular.',
+    apagarTexto: 'Apagar a chave do Tradutor com IA deste celular? O recurso fica indisponível até você inserir uma chave de novo.',
+    pronto: 'Chave salva e funcionando. Toque numa palavra da legenda para ver todos os sentidos, cada um com um exemplo.',
+    falta: 'Mostra todos os sentidos da palavra tocada, cada um com um exemplo. Precisa de uma chave grátis do Google (feita uma vez só).',
+  },
+  youtube: {
+    carregar: carregarChaveYoutube, salvar: salvarChaveYoutube, apagar: apagarChaveYoutube, testar: testarChaveYoutube, tutorial: abrirTutorialYT,
+    titulo: 'Chave do YouTube', campo: 'Chave do YouTube',
+    explica: 'Cole aqui a chave grátis que você criou no Google Cloud. Ela fica guardada só neste celular.',
+    apagarTexto: 'Apagar a chave do YouTube deste celular?',
+    pronto: 'Chave salva e funcionando. A leitura dos comentários por ela chega na próxima versão; até lá, segue a leitura de sempre.',
+    falta: 'Prepara a leitura rápida dos comentários, sem a pausa que o YouTube pede. Precisa de uma chave grátis do Google, diferente da do Tradutor com IA. A leitura por ela chega na próxima versão.',
+  },
+};
+let chaveAberta = CHAVES.ia; // a chave que a janela está mostrando
 let testandoChave = null; // AbortController do teste em andamento
 
+const chaveDoCartao = (cartao) => (cartao.classList.contains('cartao-youtube') ? CHAVES.youtube : CHAVES.ia);
+
 function atualizarCartoesIA() {
-  const c = carregarChaveIA();
-  const pronto = !!(c && c.ok);
   for (const cartao of $$('.cartao-ia')) {
+    const qual = chaveDoCartao(cartao);
+    const c = qual.carregar();
+    const pronto = !!(c && c.ok);
     cartao.dataset.estado = pronto ? 'pronto' : 'indisponivel';
     cartao.querySelector('.pm-estado').textContent = pronto ? 'Pronto' : 'Indisponível';
-    cartao.querySelector('.pm-texto').textContent = pronto
-      ? 'Chave salva e funcionando. Toque numa palavra da legenda para ver todos os sentidos, cada um com um exemplo.'
-      : 'Mostra todos os sentidos da palavra tocada, cada um com um exemplo. Precisa de uma chave grátis do Google (feita uma vez só).';
+    cartao.querySelector('.pm-texto').textContent = pronto ? qual.pronto : qual.falta;
     const inserir = cartao.querySelector('.ia-inserir');
     inserir.textContent = c ? 'Trocar chave' : 'Inserir chave';
     inserir.classList.toggle('principal', !c);
@@ -6867,12 +6891,12 @@ function lerAreaTransferencia() {
  * novamente" e "Fechar" (principal). 'editar' = falta salvar e testar: "Cancelar" e "Salvar e testar".
  */
 function modoJanelaChave() {
-  const c = carregarChaveIA();
+  const c = chaveAberta.carregar();
   return c?.ok && limparChave($('#chave-ia-campo').value) === c.chave ? 'pronta' : 'editar';
 }
 
 function atualizarBotoesChave() {
-  const c = carregarChaveIA();
+  const c = chaveAberta.carregar();
   const pronta = modoJanelaChave() === 'pronta';
   $('#chave-ia-salvar').hidden = pronta;
   $('#chave-ia-cancelar').hidden = pronta;
@@ -6881,11 +6905,16 @@ function atualizarBotoesChave() {
   $('#chave-ia-apagar').hidden = !c;
   $('#chave-ia-colar').textContent = pronta ? 'Colar outra chave' : 'Colar';
   $('#chave-ia-colar').hidden = !podeColar();
+  $('#medir-yt').hidden = !(pronta && chaveAberta === CHAVES.youtube);
 }
 
-function abrirJanelaChave() {
-  const c = carregarChaveIA();
+function abrirJanelaChave(qual = CHAVES.ia) {
+  chaveAberta = qual;
+  const c = qual.carregar();
   const campo = $('#chave-ia-campo');
+  $('#chave-ia-titulo').textContent = qual.titulo;
+  $('#chave-ia-explica').textContent = qual.explica;
+  campo.setAttribute('aria-label', qual.campo);
   campo.value = c?.chave || '';
   campo.type = 'password';
   $('#chave-ia-ver').textContent = 'Mostrar';
@@ -6900,6 +6929,7 @@ function abrirJanelaChave() {
 function fecharJanelaChave() {
   testandoChave?.abort();
   testandoChave = null;
+  medindoYT?.abort();
   $('#chave-ia-campo').value = ''; // a chave não fica no campo com a janela fechada
   $('#tela-chave-ia').hidden = true;
   buscaComentariosAposChave(); // P23: chave configurada pela busca → busca de novo, agora com a IA
@@ -6933,7 +6963,7 @@ async function rodarTesteChave(chave) {
   mostrarResultadoChave('Testando a chave…', 'testando');
   let r = null;
   try {
-    r = await testarChaveGemini(chave, ctl.signal);
+    r = await chaveAberta.testar(chave, ctl.signal);
   } catch {
     r = null; // janela fechada durante o teste
   } finally {
@@ -6950,7 +6980,7 @@ async function salvarETestarChave() {
   const r = await rodarTesteChave(chave);
   if (!r) return;
   if (r.ok) {
-    if (!salvarChaveIA(chave, true)) {
+    if (!chaveAberta.salvar(chave, true)) {
       mostrarResultadoChave('A chave funciona, mas não consegui guardá-la neste celular.', 'erro');
       return;
     }
@@ -6967,15 +6997,15 @@ async function salvarETestarChave() {
 
 /** "Testar chave novamente": testa a chave salva. Recusada pelo Google = volta a pedir "Salvar e testar". */
 async function testarChaveDeNovo() {
-  const c = carregarChaveIA();
+  const c = chaveAberta.carregar();
   if (!c || testandoChave) return;
   const r = await rodarTesteChave(c.chave);
   if (!r) return;
   if (r.ok) {
-    salvarChaveIA(c.chave, true);
+    chaveAberta.salvar(c.chave, true);
     mostrarResultadoChave(r.cota ? '✓ ' + r.texto : '✓ Chave funcionando.', 'ok');
   } else {
-    if (r.motivo === 'chave') salvarChaveIA(c.chave, false); // o selo vira "Indisponível"
+    if (['chave', 'desligada', 'limite'].includes(r.motivo)) chaveAberta.salvar(c.chave, false); // o selo vira "Indisponível"
     mostrarResultadoChave(r.texto, 'erro');
   }
   atualizarCartoesIA();
@@ -6984,12 +7014,12 @@ async function testarChaveDeNovo() {
 
 async function apagarChaveDaJanela() {
   const r = await dialogo({
-    texto: 'Apagar a chave do Tradutor com IA deste celular? O recurso fica indisponível até você inserir uma chave de novo.',
+    texto: chaveAberta.apagarTexto,
     ok: 'Apagar',
     cancelar: 'Cancelar',
   });
   if (!r.ok) return;
-  apagarChaveIA();
+  chaveAberta.apagar();
   atualizarCartoesIA();
   fecharJanelaChave();
   toast('Chave apagada.');
@@ -7005,10 +7035,54 @@ function fecharTutorialIA() {
   $('#tela-tutorial-ia').hidden = true;
 }
 
+function abrirTutorialYT() {
+  $('#tela-tutorial-yt').hidden = false;
+  $('#tela-tutorial-yt .caixa-tutorial-ia').scrollTop = 0;
+  $('#tutorial-yt-abrir').focus({ preventScroll: true });
+}
+
+function fecharTutorialYT() {
+  $('#tela-tutorial-yt').hidden = true;
+}
+
+// ---- P48, provisório: medição da leitura pela chave do YouTube. Sai na parte 2, com #medir-yt e medirLeituraOficial.
+let medindoYT = null; // AbortController da medição em andamento
+
+async function medirPelaChaveYT() {
+  const c = CHAVES.youtube.carregar();
+  if (!c?.ok || medindoYT) return;
+  const ctl = new AbortController();
+  medindoYT = ctl;
+  const saida = $('#medir-yt-resultado');
+  $('#medir-yt-comecar').disabled = true;
+  $('#medir-yt-copiar').hidden = true;
+  saida.hidden = false;
+  saida.textContent = 'Medindo… deixe esta janela aberta.';
+  travarJanelaChave(true);
+  try {
+    const guardada = await obterLeitura(VIDEO_MEDIDA).catch(() => null);
+    const m = await medirLeituraOficial(c.chave, {
+      guardada: guardada?.lista || null,
+      sinal: ctl.signal,
+      aoAndar: (lidos, pedidos) => { if (!ctl.signal.aborted) saida.textContent = `Medindo… deixe esta janela aberta.\n${numeroPt(lidos)} comentários, ${numeroPt(pedidos)} pedidos`; },
+    });
+    if (ctl.signal.aborted) return;
+    saida.textContent = textoMedida(m);
+    $('#medir-yt-copiar').hidden = false;
+  } catch (e) {
+    if (!ctl.signal.aborted) saida.textContent = `A medição falhou: ${e?.message || e}`;
+    else saida.hidden = true; // janela fechada no meio
+  } finally {
+    medindoYT = null;
+    $('#medir-yt-comecar').disabled = false;
+    travarJanelaChave(false);
+  }
+}
+
 function ligarChaveIA() {
   for (const cartao of $$('.cartao-ia')) {
-    cartao.querySelector('.ia-inserir').addEventListener('click', abrirJanelaChave);
-    cartao.querySelector('.ia-como').addEventListener('click', abrirTutorialIA);
+    cartao.querySelector('.ia-inserir').addEventListener('click', () => abrirJanelaChave(chaveDoCartao(cartao)));
+    cartao.querySelector('.ia-como').addEventListener('click', () => chaveDoCartao(cartao).tutorial());
   }
   $('#chave-ia-ver').addEventListener('click', () => {
     const campo = $('#chave-ia-campo');
@@ -7028,12 +7102,17 @@ function ligarChaveIA() {
     atualizarBotoesChave();
     if (antes === $('#chave-ia-salvar').hidden) mostrarResultadoChave(''); // trocou de modo: o resultado antigo sai
   });
-  $('#chave-ia-como').addEventListener('click', abrirTutorialIA);
+  $('#chave-ia-como').addEventListener('click', () => chaveAberta.tutorial());
   $('#chave-ia-campo').addEventListener('keydown', (ev) => { if (ev.key === 'Enter') salvarETestarChave(); });
   $('#tela-chave-ia').addEventListener('keydown', (ev) => { if (ev.key === 'Escape') fecharJanelaChave(); });
   $('#tutorial-ia-fechar').addEventListener('click', fecharTutorialIA);
   $('#tutorial-ia-inserir').addEventListener('click', () => { fecharTutorialIA(); abrirJanelaChave(); });
   $('#tela-tutorial-ia').addEventListener('keydown', (ev) => { if (ev.key === 'Escape') fecharTutorialIA(); });
+  $('#tutorial-yt-fechar').addEventListener('click', fecharTutorialYT);
+  $('#tutorial-yt-inserir').addEventListener('click', () => { fecharTutorialYT(); abrirJanelaChave(CHAVES.youtube); });
+  $('#tela-tutorial-yt').addEventListener('keydown', (ev) => { if (ev.key === 'Escape') fecharTutorialYT(); });
+  $('#medir-yt-comecar').addEventListener('click', medirPelaChaveYT);
+  $('#medir-yt-copiar').addEventListener('click', () => copiar($('#medir-yt-resultado').textContent));
   atualizarCartoesIA();
 }
 

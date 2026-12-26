@@ -1,6 +1,6 @@
 // sw.js — rede primeiro, cache como reserva, só para arquivos do próprio site (PLANO.md seção 4).
 // Ao mudar qualquer arquivo do site, troque o nome do cache (ld-v2, ld-v4...).
-const CACHE = 'ld-v84';
+const CACHE = 'ld-v85';
 const ARQUIVOS = [
   './',
   './index.html',
@@ -25,6 +25,7 @@ const ARQUIVOS = [
   './js/pontuador-worker.js',
   './js/voz.js',
   './js/comentarios.js',
+  './js/comentarios-oficial.js',
   './vendor/ort/ort.wasm.bundle.min.mjs',
   './icons/icon-192.png',
   './icons/icon-512.png',
