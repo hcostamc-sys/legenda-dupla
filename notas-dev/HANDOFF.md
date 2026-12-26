@@ -1,5 +1,5 @@
 # HANDOFF
-Nada em andamento. O próximo trabalho vem do teste do P39 ao P47, da decisão do P48 (chave oficial do YouTube) ou de um pedido novo (triagem).
+Nada em andamento. Próximo: P48 (chave oficial do YouTube), aceito pelo Heric em 26/12/2026; começar pelo passo a passo da chave. P39 a P47 em teste; o teste do P47 espera a pesquisa do YouTube oficial voltar na internet da casa.
 P47 (leitura com descanso, trava e leitura guardada, página `ld-v84`) está em "testar". Se o YouTube recusar de novo mesmo devagar: não aumentar o ritmo; ir para o P48. Não testar leituras completas pela internet da casa.
 P46 (IA começando pelas palavras parentes, página `ld-v84`) está em "testar". Se os relacionados demorarem, olhar `termosParecidosIA` (veio vazio?) e `IA_POR_MINUTO`.
 Caso 29 da suíte de tela (P43, larguras dos botões de qualidade) falha neste computador desde antes do P46; não investigado.

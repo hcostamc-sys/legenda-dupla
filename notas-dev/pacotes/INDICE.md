@@ -49,7 +49,7 @@
 | P45 | Resultados da pesquisa aparecendo durante a leitura dos comentários (página) | 2º pedido de 26/12 | 3 | Opus médio | P44 | testar |
 | P46 | Pesquisa nos comentários: a IA começa pelo que interessa e mostra o andamento (página) | 3º pedido de 26/12 | 4 | Opus alto | P45 | testar |
 | P47 | Leitura dos comentários: não provocar a pausa do YouTube e guardar o que já leu (página) | 3º pedido de 26/12 | 4 | Opus alto | P44 | testar |
-| P48 | Ler os comentários pela via oficial do Google, com chave grátis | 3º pedido de 26/12 | 4 | Opus alto | P46, P47 | aguardando decisão |
+| P48 | Ler os comentários pela via oficial do Google, com chave grátis | 3º pedido de 26/12 | 4 | Opus alto | nada | pendente |
 
 ## Lista normalizada (log de 28/11/2026)
 1. Folga: opções 0,18 / 0,3 / 0,45, padrão 0,3 → P01
