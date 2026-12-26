@@ -2,6 +2,7 @@ package ci;
 
 import io.github.hcostamcsys.legendadupla.voz.AnaliseAudio;
 import io.github.hcostamcsys.legendadupla.voz.Canal;
+import io.github.hcostamcsys.legendadupla.voz.Comentarios;
 import io.github.hcostamcsys.legendadupla.voz.LimpezaVoz;
 import io.github.hcostamcsys.legendadupla.voz.MixadorVoz;
 import io.github.hcostamcsys.legendadupla.voz.ModeloDfn3;

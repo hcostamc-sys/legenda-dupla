@@ -3663,7 +3663,7 @@ def t_carregando_comentarios(browser, base, en, pt):
     # Chegou: some, e a linha de estado volta
     chamar('ldComentariosTodos', dict(id=ID, estado='ok', total=20, limite=5000, completo=True, comentarios=[com(i) for i in range(20)]))
     expect(busca).to_be_hidden()
-    expect(linha).to_have_text('Pesquise uma palavra, frase ou assunto.')
+    expect(linha).to_have_text('Todos os 20 comentários lidos. Pesquise uma palavra, frase ou assunto.')
     # IA procurando: com resultados na tela, acima deles; sem nenhum, no meio
     page.evaluate("localStorage.setItem('ld.chaveGemini', JSON.stringify({ chave: 'AIzaTeste', ok: true, testadaEm: 1 }))")
     page.route('https://generativelanguage.googleapis.com/**', lambda r: None)  # a IA não responde
@@ -3953,6 +3953,158 @@ def t_qualidade(browser, base, en, pt):
     ctx.close()
 
 
+@caso('30. Pesquisa nos comentários: leitura completa em partes, parar, continuar e ir a um comentário antigo (P44)')
+def t_leitura_completa(browser, base, en, pt):
+    os.makedirs(CAPTURAS, exist_ok=True)
+    ctx = browser.new_context(locale='pt-BR', viewport={'width': 360, 'height': 640}, device_scale_factor=2, has_touch=True, is_mobile=True)
+    ctx.add_init_script("window.__msgs = []; window.LDNativo = { postMessage: (m) => window.__msgs.push(JSON.parse(m)) };")
+    page = ctx.new_page()
+    erros = []
+    page.on('pageerror', lambda e: erros.append(str(e)))
+    page.goto(base + '?mock=1')
+    page.fill('#campo-link', f'https://youtu.be/{ID}')
+    page.set_input_files('#arq-estudo', [en, pt])
+    page.click('#btn-abrir')
+    expect(page.locator('#tela-assistir')).to_be_visible()
+    time.sleep(0.5)
+    TOTAL = 6746
+
+    def abrir(apk):
+        page.goto(base + f'?mock=1&app=android&apk={apk}')
+        page.evaluate(f"window.ldAbrirDoYoutube('https://m.youtube.com/watch?v={ID}')")
+        expect(page.locator('#tela-assistir')).to_be_visible()
+        esperar(lambda: estado(page) == 1, msg='vídeo tocando')
+        chamar('ldComentarios', dict(id=ID, pagina='', estado='ok', total=TOTAL, proxima='P2', comentarios=[com(9000 + i) for i in range(12)]))
+        page.click('#btn-comentarios')
+        page.click('#comentarios-lupa')
+
+    chamar = lambda fn, d: page.evaluate('([f, j]) => window[f](j)', [fn, json.dumps(d)])
+    pedidos = lambda acao='comentariosTodos': [m for m in page.evaluate('window.__msgs') if m.get('acao') == acao]
+    com = lambda i, **k: dict(dict(id=f'c{i}', paiId='', autor=f'@pessoa{i}', texto=f'Comentário número {i} sobre gatos' + (' e foguete' if i % 1000 == 7 else ''), curtidas=i % 50), **k)
+
+    def parte(de, ate, proxima):
+        """Uma mensagem por página de 20, como o app; a 1ª de cada página tem uma resposta."""
+        page.evaluate("""([id, total, lista, fim, ult]) => { for (let i = 0; i < lista.length; i += 21) window.ldComentariosTodos(JSON.stringify(
+            { id, parte: true, total, comentarios: lista.slice(i, i + 21), proxima: i + 21 < lista.length ? 'F' + i : ult })); }""",
+            [ID, TOTAL, [x for i in range(de, ate) for x in ([com(i), dict(com(i), id=f'c{i}.r', paiId=f'c{i}', texto='Uma resposta')] if i % 20 == 0 else [com(i)])], ate, proxima])
+
+    busca, linha = page.locator('#comentarios-busca-carregando'), page.locator('#comentarios-busca-estado')
+    aviso, botao = page.locator('#comentarios-busca-aviso-texto'), page.locator('#comentarios-busca-aviso-botao')
+    detalhe = page.locator('#comentarios-busca-detalhe')
+
+    def foto(nome):
+        page.wait_for_timeout(500)
+        assert page.evaluate("(() => { const r = document.querySelector('#comentarios-rolagem'); return r.scrollWidth <= r.clientWidth; })()"), 'algo passou da largura'
+        page.screenshot(path=os.path.join(CAPTURAS, f'p44-{nome}-360.png'))
+
+    abrir(49)
+    esperar(lambda: pedidos(), msg='pediu a leitura')
+    assert pedidos()[-1]['pagina'] == '' and 'limite' not in pedidos()[-1], pedidos()
+    expect(detalhe).to_have_text('Lendo 6.746 comentários…')
+    parte(0, 2000, 'FICHA2000')
+    expect(detalhe).to_have_text('Lendo comentários… 2.100 de 6.746')
+    expect(botao).to_have_text('Parar e pesquisar')
+    foto('lendo')
+    # Parar: fica com o que leu, sem dizer que leu tudo; parte atrasada não entra
+    botao.click()
+    assert pedidos()[-1].get('cancelar') is True
+    expect(busca).to_be_hidden()
+    expect(linha).to_have_text('Lidos 2.100 de 6.746 comentários. Pesquise uma palavra, frase ou assunto.')
+    expect(botao).to_have_text('Continuar lendo')
+    parte(2000, 2020, 'ATRASADA')
+    expect(linha).to_contain_text('Lidos 2.100 de')
+    foto('parado')
+    page.fill('#comentarios-busca-campo', 'foguete')
+    page.press('#comentarios-busca-campo', 'Enter')
+    expect(page.locator('#comentarios-resultados > li')).to_have_count(2)
+    expect(aviso).to_contain_text('Resultados só dos 2.100 lidos, de 6.746.')
+    foto('parado-com-resultados')
+    # Continuar: da mesma ficha, com a busca refeita no fim; página repetida não duplica
+    botao.click()
+    assert pedidos()[-1] == dict(acao='comentariosTodos', id=ID, pagina='FICHA2000'), pedidos()[-1]
+    parte(1980, 4000, 'FICHA4000')
+    expect(detalhe).to_have_text('Lendo comentários… 4.200 de 6.746')
+    # O YouTube recusou no meio: o motivo e o mesmo botão
+    chamar('ldComentariosTodos', dict(id=ID, estado='recusado', total=TOTAL, falhas=0, proxima='FICHA4000', detalhe='HTTP 403'))
+    expect(aviso).to_contain_text('O YouTube pediu uma pausa')
+    expect(page.locator('#comentarios-resultados > li')).to_have_count(4)
+    foto('recusado')
+    botao.click()
+    assert pedidos()[-1]['pagina'] == 'FICHA4000'
+    parte(4000, 6420, '')
+    chamar('ldComentariosTodos', dict(id=ID, estado='ok', total=-1, falhas=0, proxima='', detalhe=''))
+    expect(page.locator('#comentarios-resultados > li')).to_have_count(7)
+    expect(botao).to_have_text('Configurar')  # sem chave da IA: só o aviso de sempre
+    page.fill('#comentarios-busca-campo', '')
+    page.press('#comentarios-busca-campo', 'Enter')
+    expect(linha).to_have_text('Lidos 6.741 comentários, todos os que o YouTube mostra (ele conta 6.746). Pesquise uma palavra, frase ou assunto.')
+    foto('completo')
+    # Ir a um comentário lá do fim: aba "Mais recentes", com a rolagem seguindo pelo que já foi lido
+    page.fill('#comentarios-busca-campo', '6007')
+    page.press('#comentarios-busca-campo', 'Enter')
+    expect(page.locator('#comentarios-resultados > li')).to_have_count(1)
+    t0 = time.time()
+    page.click('#comentarios-resultados > li')
+    expect(page.locator('#comentarios-lista-recentes > li[data-id="c6007"]')).to_be_in_viewport()
+    print(f'     ir ao comentário 6007: {time.time() - t0:.1f} s')
+    expect(page.locator('#comentarios-aba-recentes')).to_have_attribute('aria-selected', 'true')
+    chamar('ldComentarios', dict(id=ID, pagina='', ordem='recentes', estado='ok', total=TOTAL, proxima='R2', comentarios=[com(i) for i in range(20)]))
+    page.wait_for_timeout(1800)
+    foto('comentario-antigo')
+    ids = lambda: [int(x[1:]) for x in page.evaluate("[...document.querySelectorAll('#comentarios-lista-recentes > li')].map((e) => e.dataset.id)")]
+    seguidos = lambda v: v == list(range(v[0], v[0] + len(v)))
+    assert seguidos(ids()) and ids()[0] == 5987 and len(ids()) < 100, ids()
+    # Para baixo e para cima a lista cresce na ordem, sem buraco, sem repetir e sem pedir ao YouTube
+    antes = len(pedidos('comentarios'))
+    for _ in range(3):
+        page.evaluate("() => { const r = document.querySelector('#comentarios-rolagem'); r.scrollTop = r.scrollHeight; }")
+        page.wait_for_timeout(150)
+    assert seguidos(ids()) and ids()[-1] >= 6080, ids()
+    page.evaluate("() => { document.querySelector('#comentarios-rolagem').scrollTop = 300; }")
+    pos = "() => document.querySelector('#comentarios-lista-recentes > li[data-id=c5990]').getBoundingClientRect().top"
+    y = page.evaluate(pos)
+    esperar(lambda: ids()[0] == 5967, msg='vieram os 20 anteriores')
+    page.wait_for_timeout(200)
+    assert abs(page.evaluate(pos) - y) < 3, (page.evaluate(pos), y)
+    assert seguidos(ids()), ids()
+    assert len(pedidos('comentarios')) == antes, 'pediu ao YouTube o que já estava lido'
+    # Fim do que foi lido: não pede nada, porque a lista acabou
+    for _ in range(30):
+        page.evaluate("() => { const r = document.querySelector('#comentarios-rolagem'); r.scrollTop = r.scrollHeight; }")
+        page.wait_for_timeout(40)
+    assert seguidos(ids()) and ids()[-1] == 6419 and len(pedidos('comentarios')) == antes, ids()[-1]
+    # A pílula volta para os mais novos
+    page.click('#comentarios-aba-recentes')
+    esperar(lambda: ids()[0] == 0, msg='voltou ao mais novo')
+    assert page.evaluate("document.querySelector('#comentarios-rolagem').scrollTop") == 0
+    # Muitos resultados: aos poucos, com o número inteiro na linha
+    page.click('#comentarios-lupa')
+    page.fill('#comentarios-busca-campo', 'gatos')
+    page.press('#comentarios-busca-campo', 'Enter')
+    expect(linha).to_have_text('6.420 resultados')
+    expect(page.locator('#comentarios-resultados > li')).to_have_count(100)
+    page.evaluate("() => { const r = document.querySelector('#comentarios-rolagem'); r.scrollTop = r.scrollHeight; }")
+    expect(page.locator('#comentarios-resultados > li')).to_have_count(200)
+    # App antigo: a lista acaba cedo; diz quanto leu e pede a versão nova
+    abrir(48)
+    esperar(lambda: pedidos(), msg='pediu a leitura (app antigo)')
+    assert pedidos()[-1]['limite'] == 5000
+    chamar('ldComentariosTodos', dict(id=ID, estado='ok', total=TOTAL, limite=5000, completo=True, comentarios=[com(i) for i in range(2102)], detalhe=''))
+    expect(linha).to_contain_text('Lidos 2.102 de 6.746 comentários')
+    expect(aviso).to_have_text('Para ler todos os comentários, instale a versão nova do app.')
+    foto('app-antigo')
+    # Recusado antes de ler qualquer coisa: dá para tentar de novo
+    abrir(49)
+    chamar('ldComentariosTodos', dict(id=ID, estado='recusado', total=-1, falhas=0, proxima='', detalhe=''))
+    expect(aviso).to_contain_text('O YouTube pediu uma pausa')
+    expect(botao).to_have_text('Tentar de novo')
+    n = len(pedidos())
+    botao.click()
+    esperar(lambda: len(pedidos()) == n + 1, msg='pediu de novo')
+    assert not erros, erros
+    ctx.close()
+
+
 def main():
     srv, porta = subir_servidor()
     base = f'http://localhost:{porta}/'
@@ -4014,6 +4166,7 @@ def main():
         t_carregando_comentarios(browser, base, en, pt)
         t_comentarios_do_short(browser, base, en, pt)
         t_qualidade(browser, base, en, pt)
+        t_leitura_completa(browser, base, en, pt)
         browser.close()
     srv.shutdown()
     shutil.rmtree(pasta, ignore_errors=True)

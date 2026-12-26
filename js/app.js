@@ -3136,6 +3136,7 @@ const APK_LEITURA_COMPLETA = 49; // P44: por "Mais recentes", em partes, até o 
 const LIMITE_BUSCA = 5000; // app antes do 49: comentários lidos para a busca, contando as respostas
 const PARAR_LEITURA_MIN = 1000; // com mais que isto por ler, aparece "Parar e pesquisar"
 const LOTE_ROLAGEM = 20; // comentários já lidos postos na aba a cada chegada ao fim da rolagem
+const RESULTADOS_TELA = 100; // resultados da busca desenhados de cada vez; a rolagem traz os outros
 const IA_PAUSA_MS = 30000; // limite por minuto da chave: espera antes de seguir a busca
 const IA_PAUSAS = 4;
 const LOTE_DEMORA_MS = 180000; // leitura em lote sem notícia depois disso pode ser pedida de novo
@@ -3147,8 +3148,9 @@ function podeComentarios() {
 }
 
 function novaAbaComentarios() {
-  // doLote (P44): próxima posição do lote a pôr na aba; -1 = a aba segue pelas páginas do app
-  return { estado: '', qtd: 0, proxima: '', pedindo: null, pedidoEm: 0, erroMais: '', rolagem: 0, ordemIndisponivel: false, doLote: -1 };
+  // P44 (verDoLote): doLote = próxima posição do lote a pôr no fim da aba (-1 = segue pelas páginas do app);
+  // antesLote = posição do lote do 1º comentário da aba (acima de 0, há mais novos para pôr no começo)
+  return { estado: '', qtd: 0, proxima: '', pedindo: null, pedidoEm: 0, erroMais: '', rolagem: 0, ordemIndisponivel: false, doLote: -1, antesLote: 0 };
 }
 
 /**
@@ -3162,7 +3164,7 @@ function novoLoteComentarios() {
 
 /** P23: busca atual. achados = posição no lote → nível (0 frase igual, 1 iguais, 2 relacionados). */
 function novaBuscaComentarios() {
-  return { texto: '', achados: new Map(), ctl: null, procurando: false, falhas: 0, aviso: '', rolagem: 0 };
+  return { texto: '', achados: new Map(), ctl: null, procurando: false, falhas: 0, aviso: '', rolagem: 0, mostrar: RESULTADOS_TELA };
 }
 
 // abas: estado de cada lista. primeiras: fila das abas que pediram a 1ª página (pagina vazia nas duas; o app
@@ -3565,7 +3567,7 @@ window.ldComentarios = (json) => {
     ul.append(frag);
     if (aba === COM.aba) medirTextosComentarios(ul);
     A.qtd += lista.length;
-    if (A.doLote < 0) A.proxima = r.proxima || ''; // P44: senão a aba segue pelo que a busca já leu
+    A.proxima = r.proxima || '';
   }
   atualizarBotaoComentarios();
   desenharEstadoComentarios();
@@ -3787,24 +3789,32 @@ function conferirFimComentarios() {
   if ($('#tela-comentarios').hidden || buscaComentariosAberta()) return;
   const r = $('#comentarios-rolagem');
   const noFim = () => r.scrollTop + r.clientHeight >= r.scrollHeight - 400;
-  if (A.doLote >= 0 && noFim() && porMaisDoLote(A)) return;
+  if (A.doLote >= 0 && (!noFim() || porMaisDoLote())) return;
   if (!A.proxima || A.erroMais) return;
   if (A.pedindo !== null && !pedidoComentariosParado(A)) return;
   if (noFim()) pedirPaginaComentarios(COM.aba, A.proxima);
 }
 
 /**
- * P44: aba que chegou a um comentário pela busca: a rolagem segue pelos já lidos, sem pedir de novo ao YouTube.
- * Devolve false quando eles acabaram (a aba volta às páginas do app, de onde a leitura parou).
+ * P44: "Mais recentes" vista pelo que a busca já leu, a partir da posição ini do lote (0 = do mais novo). Só os
+ * vizinhos entram na tela, e o resto conforme a rolagem, para cima (antesLote) e para baixo (doLote): a lista inteira
+ * de um vídeo grande travaria o celular. Nada é pedido de novo ao YouTube.
  */
-function porMaisDoLote(A) {
+function verDoLote(ini) {
+  const A = COM.abas.recentes;
+  Object.assign(A, { estado: 'ok', pedindo: null, erroMais: '', proxima: '', qtd: 0, rolagem: 0, ordemIndisponivel: false, antesLote: ini, doLote: ini });
+  listaComentarios('recentes').textContent = '';
+  porMaisDoLote(2 * LOTE_ROLAGEM);
+}
+
+/** Próximos comentários do lote no fim da aba. false = acabaram: a aba volta às páginas do app, de onde a leitura parou. */
+function porMaisDoLote(quantos = LOTE_ROLAGEM) {
+  const A = COM.abas.recentes;
   const L = COM.lote;
-  const ul = listaComentarios(COM.aba);
-  const ja = idsDaLista(ul);
   const frag = document.createDocumentFragment();
-  while (A.doLote < L.lista.length && frag.childElementCount < LOTE_ROLAGEM) {
+  while (A.doLote < L.lista.length && frag.childElementCount < quantos) {
     const c = L.lista[A.doLote++];
-    if (!c.paiId && c.id && !ja.has(c.id)) frag.append(elementoComentario(c, true));
+    if (!c.paiId) frag.append(elementoComentario(c, true));
   }
   if (!frag.childElementCount) {
     if (L.estado === 'lendo') return true; // ainda chegam mais: a próxima rolagem confere de novo
@@ -3812,10 +3822,46 @@ function porMaisDoLote(A) {
     A.proxima = L.proxima;
     return false;
   }
-  A.qtd += frag.childElementCount;
-  ul.append(frag);
-  medirTextosComentarios(ul);
+  porNaAba(A, frag, false);
   return true;
+}
+
+/** Comentários do lote anteriores aos da aba, sem tirar do lugar o que está na tela. */
+function porAntesDoLote() {
+  const A = COM.abas.recentes;
+  const r = $('#comentarios-rolagem');
+  if (COM.aba !== 'recentes' || A.antesLote <= 0 || buscaComentariosAberta() || r.scrollTop > 400) return;
+  const ini = recuarNoLote(A.antesLote, LOTE_ROLAGEM);
+  const frag = document.createDocumentFragment();
+  for (const c of COM.lote.lista.slice(ini, A.antesLote)) if (!c.paiId) frag.append(elementoComentario(c, true));
+  A.antesLote = ini;
+  const primeiro = listaComentarios('recentes').firstElementChild;
+  const antes = primeiro.getBoundingClientRect().top;
+  porNaAba(A, frag, true);
+  r.scrollTop += primeiro.getBoundingClientRect().top - antes; // 0 se o navegador já segurou o lugar
+}
+
+function porNaAba(A, frag, noComeco) {
+  const ul = listaComentarios('recentes');
+  A.qtd += frag.childElementCount;
+  if (noComeco) ul.prepend(frag); else ul.append(frag);
+  medirTextosComentarios(ul);
+}
+
+/** Posição do lote que fica `quantos` comentários principais antes de i (0 = o começo). */
+function recuarNoLote(i, quantos) {
+  const lista = COM.lote.lista;
+  while (i > 0 && quantos > 0) if (!lista[--i].paiId) quantos--;
+  return i;
+}
+
+/** Toque na pílula: "Mais recentes" parada num ponto antigo pela busca volta a começar do mais novo. */
+function tocarAbaComentarios(aba) {
+  if (aba === 'recentes' && COM.abas.recentes.antesLote > 0) {
+    verDoLote(0);
+    if (COM.aba === 'recentes') { $('#comentarios-rolagem').scrollTop = 0; return; }
+  }
+  trocarAbaComentarios(aba);
 }
 
 /** Aba sem lista (nunca pedida, ou a 1ª página falhou): pede a primeira página. */
@@ -3969,7 +4015,7 @@ window.ldComentariosTodos = (json) => {
 async function rodarBuscaComentarios(texto) {
   const B = COM.busca;
   B.ctl?.abort();
-  Object.assign(B, { texto, achados: new Map(), ctl: null, procurando: false, falhas: 0, aviso: '', rolagem: 0 });
+  Object.assign(B, { texto, achados: new Map(), ctl: null, procurando: false, falhas: 0, aviso: '', rolagem: 0, mostrar: RESULTADOS_TELA });
   $('#comentarios-rolagem').scrollTop = 0;
   if (!texto || COM.lote.estado !== 'ok') { // sem busca, ou o lote ainda não chegou (a busca roda quando chegar)
     if (texto) pedirLoteComentarios();
@@ -4125,8 +4171,17 @@ function desenharBuscaComentarios() {
   const frag = document.createDocumentFragment();
   // P44: do app 49 em diante a lista vem por data: no mesmo nível, os mais curtidos primeiro.
   const peso = APK >= APK_LEITURA_COMPLETA ? (i) => Number(L.lista[i].curtidas) || 0 : undefined;
-  if (L.estado === 'ok' && B.texto) for (const i of ordenarAchados(B.achados, peso)) frag.append(elementoResultado(i, B.texto));
+  if (L.estado === 'ok' && B.texto) for (const i of ordenarAchados(B.achados, peso).slice(0, B.mostrar)) frag.append(elementoResultado(i, B.texto));
   ul.replaceChildren(frag);
+}
+
+/** P44: perto do fim dos resultados desenhados, desenha mais (vídeo grande pode ter milhares). */
+function maisResultadosComentarios() {
+  const B = COM.busca;
+  const r = $('#comentarios-rolagem');
+  if (!buscaComentariosAberta() || B.achados.size <= B.mostrar || r.scrollTop + r.clientHeight < r.scrollHeight - 800) return;
+  B.mostrar += RESULTADOS_TELA;
+  desenharBuscaComentarios();
 }
 
 /** Um resultado: círculo | "@autor • data", "resposta a @fulano" e o trecho com as palavras da busca destacadas. */
@@ -4181,7 +4236,7 @@ function elementoResultado(i, busca) {
 
 /**
  * P23: tocar num resultado. Fecha a busca, acha o comentário principal na aba atual (ou na aba da ordem do lote:
- * "Mais recentes" (P44), "Principais" no app antes do 49, completada pelo lote até ele), abre a conversa se o achado é uma resposta, rola até ele e faz a vinheta.
+ * "Mais recentes", refeita em volta dele (P44); no app antes do 49, "Principais", completada pelo lote até ele), abre a conversa se o achado é uma resposta, rola até ele e faz a vinheta.
  */
 function irParaComentario(i) {
   const c = COM.lote.lista[i];
@@ -4189,10 +4244,19 @@ function irParaComentario(i) {
   const raizId = c.paiId || c.id;
   fecharBuscaComentarios();
   let raiz = acharNaLista(listaComentarios(COM.aba), raizId);
+  let deLonge = false; // P44: aba refeita em volta dele: já aparece no lugar, sem rolar a partir do começo
   if (!raiz) {
     const aba = APK >= APK_LEITURA_COMPLETA ? 'recentes' : 'principais';
+    raiz = acharNaLista(listaComentarios(aba), raizId);
+    if (!raiz && aba === 'recentes') {
+      const pos = COM.lote.lista.findIndex((x) => x.id === raizId);
+      if (pos < 0) return;
+      verDoLote(recuarNoLote(pos, LOTE_ROLAGEM));
+      raiz = acharNaLista(listaComentarios(aba), raizId);
+      deLonge = true;
+    }
     trocarAbaComentarios(aba);
-    raiz = acharNaLista(listaComentarios(aba), raizId) || completarAbaAte(aba, raizId);
+    raiz ||= completarPrincipaisAte(raizId);
   }
   if (!raiz) return;
   const alvo = (c.paiId && abrirRespostasAte(raiz, c)) || raiz;
@@ -4203,27 +4267,23 @@ function irParaComentario(i) {
     p.dataset.medido = '1';
     p.nextElementSibling?.classList.contains('comentario-ler-mais') && p.nextElementSibling.remove();
   }
+  if (deLonge) alvo.scrollIntoView({ block: 'center' });
   requestAnimationFrame(() => rolarAteComentario(alvo, () => piscarComentario(alvo)));
 }
 
-/** Põe na aba os comentários do lote que faltam até o de id raizId (sem repetir os que já estão). */
-function completarAbaAte(aba, raizId) {
-  const ul = listaComentarios(aba);
-  const A = COM.abas[aba];
+/** Põe em "Principais" os comentários do lote que faltam até o de id raizId (sem repetir os que já estão). */
+function completarPrincipaisAte(raizId) {
+  const ul = listaComentarios('principais');
   const ja = idsDaLista(ul);
   const frag = document.createDocumentFragment();
   let achou = false;
-  for (const [i, c] of COM.lote.lista.entries()) {
+  for (const c of COM.lote.lista) {
     if (c.paiId || !c.id) continue;
     if (!ja.has(c.id)) {
       frag.append(elementoComentario(c, true));
-      A.qtd++;
+      COM.abas.principais.qtd++;
     }
-    if (c.id === raizId) {
-      achou = true;
-      if (aba === 'recentes') A.doLote = i + 1;
-      break;
-    }
+    if (c.id === raizId) { achou = true; break; }
   }
   if (!achou) return null;
   ul.append(frag);
@@ -6781,10 +6841,14 @@ function ligarEventos() {
   $('#comentarios-escuro').addEventListener('click', () => fecharCampoComentario());
   $('#comentarios-texto').addEventListener('input', () => { ajustarAlturaCampo(); desenharEnvio(); });
   $('#comentarios-campo').addEventListener('submit', (ev) => { ev.preventDefault(); enviarComentario(); });
-  $('#comentarios-rolagem').addEventListener('scroll', conferirFimComentarios, { passive: true });
+  $('#comentarios-rolagem').addEventListener('scroll', () => {
+    conferirFimComentarios();
+    porAntesDoLote();
+    maisResultadosComentarios();
+  }, { passive: true });
   $('#comentarios-tentar').addEventListener('click', tentarComentariosDeNovo);
   // P22: abas e lupa
-  for (const b of document.querySelectorAll('.comentarios-aba')) b.addEventListener('click', () => trocarAbaComentarios(b.dataset.aba));
+  for (const b of document.querySelectorAll('.comentarios-aba')) b.addEventListener('click', () => tocarAbaComentarios(b.dataset.aba));
   $('#comentarios-lupa').addEventListener('click', abrirBuscaComentarios);
   $('#comentarios-busca-voltar').addEventListener('click', fecharBuscaComentarios);
   // P23: busca ao tocar em pesquisar no teclado; apagar tudo volta ao começo
