@@ -41,6 +41,10 @@ jobs:
         continue-on-error: true
         run: android/voz-ci/build/install/voz-ci/bin/voz-ci canal arj7oStGLkU a-iReT6fwVI 0ujGBLX7U2Y aaaaaaaaaaa
 
+      - name: Comentários para a busca, sem conta (P44) — só informativo
+        continue-on-error: true
+        run: android/voz-ci/build/install/voz-ci/bin/voz-ci comentarios 4GMTBVa3p3c 4
+
       - name: Modelo no Hugging Face (versão e tamanho)
         run: |
           curl -sS https://huggingface.co/api/models/StemSplitio/htdemucs-ft-vocals-onnx?blobs=true \

@@ -56,6 +56,7 @@ export function textoEstadoComentarios(estado) {
     indisponivel: 'Os comentários deste vídeo não estão disponíveis.',
     semInternet: 'Sem internet. Tente de novo quando a conexão voltar.',
     erro: 'Não foi possível carregar os comentários.',
+    recusado: 'O YouTube pediu uma pausa na leitura. Espere alguns minutos e tente de novo.', // P44
   }[estado] || '';
 }
 
@@ -249,9 +250,56 @@ export function juntarAchados(mapa, indices, nivel) {
   return mapa;
 }
 
-/** Posições dos achados na ordem da tela de resultados: nível menor primeiro; no mesmo nível, a ordem da lista. */
-export function ordenarAchados(mapa) {
-  return [...mapa].sort((a, b) => a[1] - b[1] || a[0] - b[0]).map(([i]) => i);
+/**
+ * Posições dos achados na ordem da tela de resultados: nível menor primeiro; no mesmo nível, o de maior peso
+ * (P44: curtidas) e, empatado ou sem peso, a ordem da lista.
+ */
+export function ordenarAchados(mapa, peso = () => 0) {
+  return [...mapa].sort((a, b) => a[1] - b[1] || peso(b[0]) - peso(a[0]) || a[0] - b[0]).map(([i]) => i);
+}
+
+// ---------------------------------------------------------------- P44: leitura completa para a busca
+
+/** O YouTube conta também comentários que não mostra: até 10% a menos ainda é a lista inteira. */
+export const FOLGA_LEITURA = 0.1;
+
+const inteiroPt = (n) => Number(n).toLocaleString('pt-BR');
+
+/** A lista acabou perto do número do YouTube? (total desconhecido = vale o que o app disse). */
+export function leituraBate(lidos, total) {
+  return !(total > 0) || lidos >= total * (1 - FOLGA_LEITURA);
+}
+
+/** Andamento: "Lendo comentários… 2.300 de 6.746" (só o que se sabe). */
+export function textoLendo(lidos, total) {
+  if (!lidos) return total > 0 ? `Lendo ${inteiroPt(total)} ${total === 1 ? 'comentário' : 'comentários'}…` : 'Lendo comentários…';
+  return `Lendo comentários… ${inteiroPt(lidos)}${total >= lidos ? ` de ${inteiroPt(total)}` : ''}`;
+}
+
+/**
+ * Linha de estado com a leitura parada e nada digitado. Só diz "todos" quando a lista acabou e o número bate com o do
+ * YouTube. falhas = comentários cujas respostas não vieram.
+ */
+export function textoLido({ lidos, total, completo, falhas = 0 }) {
+  const n = inteiroPt(lidos);
+  const de = total > lidos ? ` de ${inteiroPt(total)}` : '';
+  const palavra = (total > lidos ? total : lidos) === 1 ? 'comentário' : 'comentários';
+  const pedir = 'Pesquise uma palavra, frase ou assunto.';
+  if (!lidos) return completo && !(total > 0) ? 'Ainda não há comentários neste vídeo.' : `Nenhum comentário lido${de}.`;
+  if (!completo) return `Lidos ${n}${de} ${palavra}. ${pedir}`;
+  if (falhas) return `Lidos ${n}${de} ${palavra}; faltaram as respostas de ${inteiroPt(falhas)}. ${pedir}`;
+  if (!leituraBate(lidos, total)) return `Lidos ${n}${de} ${palavra}: o YouTube encerrou a lista antes do fim. ${pedir}`;
+  if (de) return `Lidos ${n} comentários, todos os que o YouTube mostra (ele conta ${inteiroPt(total)}). ${pedir}`;
+  return `${lidos === 1 ? '1 comentário lido' : `Todos os ${n} comentários lidos`}. ${pedir}`;
+}
+
+/** Por que a leitura parou antes do fim (aviso com o botão "Continuar lendo"). */
+export function textoLeituraParada(motivo) {
+  return {
+    pedido: 'A leitura foi parada antes do fim.',
+    recusado: 'O YouTube pediu uma pausa na leitura. Espere alguns minutos e continue de onde parou.',
+    semInternet: 'A conexão falhou no meio da leitura. Dá para continuar de onde parou.',
+  }[motivo] || 'A leitura falhou no meio. Dá para continuar de onde parou.';
 }
 
 // ---------------------------------------------------------------- P26: curtir e escrever com a conta

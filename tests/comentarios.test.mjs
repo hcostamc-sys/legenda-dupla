@@ -153,6 +153,8 @@ test('juntarAchados fica com o menor nível; ordenarAchados = nível e depois a 
   juntarAchados(m, [3], 2);
   assert.deepEqual([...m].sort((a, b) => a[0] - b[0]), [[1, 2], [3, 0], [5, 1], [9, 1]]);
   assert.deepEqual(ordenarAchados(m), [3, 5, 9, 1]);
+  // P44: com peso (curtidas), o maior primeiro no mesmo nível; empate = ordem da lista
+  assert.deepEqual(ordenarAchados(m, (i) => ({ 9: 50, 1: 999 })[i] || 0), [3, 9, 5, 1]);
 });
 
 test('P32 trechoNoComentario: sem acento, caixa e pontuação; palavras inteiras; reticências; curto demais não vale', () => {
@@ -323,4 +325,27 @@ test('P26 textoErroAcao: "sem internet" só com o celular sem rede', () => {
   assert.doesNotMatch(textoErroAcao('semInternet', true), /Sem internet/);
   assert.match(textoErroAcao('erro', true), /Não foi possível/);
   assert.match(textoErroAcao('erro', true, true), /pode ter publicado/);
+});
+
+test('P44: textos da leitura completa', async () => {
+  const { textoLendo, textoLido, leituraBate, textoLeituraParada } = await import('../js/comentarios.js');
+  const pedir = ' Pesquise uma palavra, frase ou assunto.';
+  assert.equal(textoLendo(0, -1), 'Lendo comentários…');
+  assert.equal(textoLendo(0, 6746), 'Lendo 6.746 comentários…');
+  assert.equal(textoLendo(2300, 6746), 'Lendo comentários… 2.300 de 6.746');
+  assert.equal(textoLendo(2300, -1), 'Lendo comentários… 2.300');
+  assert.equal(textoLendo(6750, 6746), 'Lendo comentários… 6.750'); // chegaram comentários durante a leitura
+  const lido = (o) => textoLido({ completo: true, falhas: 0, ...o });
+  assert.equal(lido({ lidos: 6746, total: 6746 }), `Todos os 6.746 comentários lidos.${pedir}`);
+  assert.equal(lido({ lidos: 20, total: -1 }), `Todos os 20 comentários lidos.${pedir}`);
+  assert.equal(lido({ lidos: 1, total: 1 }), `1 comentário lido.${pedir}`);
+  assert.equal(lido({ lidos: 6700, total: 6746 }), `Lidos 6.700 comentários, todos os que o YouTube mostra (ele conta 6.746).${pedir}`);
+  // O caso do print: a lista acabou cedo, e o app não pode dizer que leu tudo
+  assert.equal(leituraBate(2102, 6746), false);
+  assert.equal(lido({ lidos: 2102, total: 6746 }), `Lidos 2.102 de 6.746 comentários: o YouTube encerrou a lista antes do fim.${pedir}`);
+  assert.equal(lido({ lidos: 6700, total: 6746, falhas: 2 }), `Lidos 6.700 de 6.746 comentários; faltaram as respostas de 2.${pedir}`);
+  assert.equal(lido({ lidos: 2300, total: 6746, completo: false }), `Lidos 2.300 de 6.746 comentários.${pedir}`);
+  assert.equal(lido({ lidos: 0, total: 0 }), 'Ainda não há comentários neste vídeo.');
+  assert.match(textoLeituraParada('recusado'), /Espere alguns minutos/);
+  assert.match(textoLeituraParada('outra coisa'), /continuar de onde parou/);
 });

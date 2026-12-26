@@ -152,7 +152,7 @@ public class MainActivity extends Activity {
 
     private static final String ORIGEM_APP = "https://hcostamc-sys.github.io";
     private static final String PAGINA = ORIGEM_APP + "/legenda-dupla/";
-    private static final int VERSAO_APK = 48; // a página usa para saber o que o app sabe fazer
+    private static final int VERSAO_APK = 49; // a página usa para saber o que o app sabe fazer
     private static final int PEDIDO_NOTIFICACAO = 7;
     private static final String INICIO_YOUTUBE = "https://m.youtube.com/";
 
@@ -1786,20 +1786,18 @@ public class MainActivity extends Activity {
                 return;
             }
             if ("comentariosTodos".equals(acao)) {
-                // P21: {acao:'comentariosTodos', id, limite} → window.ldComentariosTodos(json): {id, progresso} a cada
-                // página e, no fim, ComentariosTexto.respostaTodos. Um pedido novo cancela o anterior (que não responde);
+                // P44 (APK 49): {acao:'comentariosTodos', id, pagina} → window.ldComentariosTodos(json): uma mensagem por
+                // página (ComentariosTexto.parteTodos) e, no fim, fimTodos. pagina = "" do começo, ou a ficha "proxima" de
+                // onde a leitura parou. Um pedido novo cancela o anterior (que não manda o fim);
                 // {acao:'comentariosTodos', cancelar:true} só cancela.
                 final int geracao = Comentarios.novaLeituraTodos();
                 if (o.optBoolean("cancelar", false)) return;
                 final String id = o.optString("id", "");
-                final int limite = o.optInt("limite", Comentarios.LIMITE_TODOS);
+                final String pagina = o.optString("pagina", "");
                 comentariosTodosExec.execute(() -> {
                     ObterAudio.iniciar(Locale.getDefault().getCountry());
-                    final String json = Comentarios.buscarTodos(id, limite, geracao, n -> {
-                        final String andamento = ComentariosTexto.progressoTodos(id, n);
-                        runOnUiThread(() -> chamarPagina("ldComentariosTodos", andamento));
-                    });
-                    if (json != null) runOnUiThread(() -> chamarPagina("ldComentariosTodos", json));
+                    Comentarios.lerTodos(id, pagina, geracao,
+                            json -> runOnUiThread(() -> chamarPagina("ldComentariosTodos", json)));
                 });
                 return;
             }

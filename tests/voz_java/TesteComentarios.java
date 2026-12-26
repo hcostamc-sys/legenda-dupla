@@ -53,11 +53,13 @@ public class TesteComentarios {
         ComentariosTexto.Item resp = new ComentariosTexto.Item();
         resp.id = "r1";
         resp.paiId = "c1";
-        List<ComentariosTexto.Item> lote = new ArrayList<>();
-        lote.add(resp);
-        igual("lote", "{\"id\":\"x\",\"estado\":\"ok\",\"total\":-1,\"limite\":1000,\"completo\":true,\"comentarios\":[{\"id\":\"r1\",\"paiId\":\"c1\",\"autor\":\"\",\"texto\":\"\",\"curtidas\":-1,\"curtidasTexto\":\"\",\"data\":\"\",\"em\":0,\"respostas\":-1,\"respostasPagina\":\"\",\"fixado\":false,\"coracao\":false,\"verificado\":false,\"dono\":false,\"minhaCurtida\":\"\",\"acoes\":false,\"podeResponder\":false}],\"detalhe\":\"\"}",
-                ComentariosTexto.respostaTodos("x", "ok", -1, 1000, true, lote, ""));
-        igual("andamento", "{\"id\":\"x\",\"progresso\":40}", ComentariosTexto.progressoTodos("x", 40));
+        // P44: a leitura para a busca vai por partes, com a ficha de onde continuar
+        igual("parte", "{\"id\":\"x\",\"parte\":true,\"total\":6746,\"comentarios\":[" + resp.json() + "," + resp.json() + "],\"proxima\":\"F2\"}",
+                ComentariosTexto.parteTodos("x", 6746, java.util.Arrays.asList(resp, resp), "F2"));
+        igual("parte vazia", "{\"id\":\"x\",\"parte\":true,\"total\":-1,\"comentarios\":[],\"proxima\":\"\"}",
+                ComentariosTexto.parteTodos("x", -1, null, ""));
+        igual("fim da leitura", "{\"id\":\"x\",\"estado\":\"recusado\",\"total\":6746,\"falhas\":1,\"proxima\":\"F9\",\"detalhe\":\"HTTP \\\"403\\\"\"}",
+                ComentariosTexto.fimTodos("x", "recusado", 6746, 1, "F9", "HTTP \"403\""));
 
         // P21: menu de ordem (formato das respostas "next" do YouTube, resumido)
         Object next = Json.ler("{\"contents\":{\"twoColumnWatchNextResults\":{\"results\":{\"results\":{\"contents\":["

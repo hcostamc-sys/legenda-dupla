@@ -43,6 +43,12 @@ public final class BaixadorHttp extends Downloader {
     /** P25: gancho da thread atual (null = sem conta, o normal). */
     public static final ThreadLocal<Conta> CONTA = new ThreadLocal<>();
 
+    /**
+     * P44: código HTTP da última resposta nesta thread (null = o pedido nem teve resposta). O NewPipe troca a recusa
+     * do YouTube (403 com a página "Sorry…") por um erro de leitura genérico; por aqui dá para saber que foi recusa.
+     */
+    static final ThreadLocal<Integer> ULTIMO_CODIGO = new ThreadLocal<>();
+
     @Override
     public Response execute(Request pedido) throws IOException, ReCaptchaException {
         Conta conta = CONTA.get();
@@ -58,6 +64,7 @@ public final class BaixadorHttp extends Downloader {
         String metodo = pedido.httpMethod();
         String url = pedido.url();
         byte[] corpo = pedido.dataToSend();
+        ULTIMO_CODIGO.remove();
         HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
         try {
             c.setInstanceFollowRedirects(true);
@@ -89,6 +96,7 @@ public final class BaixadorHttp extends Downloader {
                 }
             }
             int codigo = c.getResponseCode();
+            ULTIMO_CODIGO.set(codigo);
             if (codigo == 429) throw new ReCaptchaException("reCaptcha Challenge requested", url);
             String texto = "";
             InputStream in = null;

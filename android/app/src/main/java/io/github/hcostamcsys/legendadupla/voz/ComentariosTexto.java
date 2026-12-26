@@ -153,18 +153,14 @@ public final class ComentariosTexto {
     }
 
     /**
-     * P21: resposta final da leitura em lote (window.ldComentariosTodos): principais e respostas na ordem da tela
-     * (cada principal seguido das suas respostas, com paiId). estado como em resposta; total = número do vídeo
-     * (-1: não veio); completo = leu tudo (false: parou no limite ou numa falha no meio, com o que já tinha).
+     * P44: uma página da leitura para a busca (window.ldComentariosTodos): os principais dela, cada um seguido das suas
+     * respostas (paiId). total = número do cabeçalho do YouTube (-1: não veio); proxima = ficha de onde continuar
+     * depois desta página ("" = era a última).
      */
-    public static String respostaTodos(String id, String estado, int total, int limite, boolean completo,
-                                       java.util.List<Item> itens, String detalhe) {
-        StringBuilder r = new StringBuilder(256 + (itens == null ? 0 : itens.size() * 220));
+    public static String parteTodos(String id, int total, java.util.List<Item> itens, String proxima) {
+        StringBuilder r = new StringBuilder(128 + (itens == null ? 0 : itens.size() * 220));
         r.append("{\"id\":").append(aspas(id))
-                .append(",\"estado\":").append(aspas(estado))
-                .append(",\"total\":").append(total)
-                .append(",\"limite\":").append(limite)
-                .append(",\"completo\":").append(completo)
+                .append(",\"parte\":true,\"total\":").append(total)
                 .append(",\"comentarios\":[");
         if (itens != null) {
             for (int i = 0; i < itens.size(); i++) {
@@ -172,12 +168,16 @@ public final class ComentariosTexto {
                 r.append(itens.get(i).json());
             }
         }
-        r.append("],\"detalhe\":").append(aspas(detalhe)).append('}');
-        return r.toString();
+        return r.append("],\"proxima\":").append(aspas(proxima)).append('}').toString();
     }
 
-    /** P21: andamento da leitura em lote: quantos comentários (com respostas) já foram lidos. */
-    public static String progressoTodos(String id, int lidos) {
-        return "{\"id\":" + aspas(id) + ",\"progresso\":" + lidos + "}";
+    /**
+     * P44: fim da leitura para a busca. estado "ok" = a lista do YouTube acabou; "recusado" = o YouTube pediu uma pausa
+     * (pedidos demais); senão, como em resposta. falhas = comentários cujas respostas não vieram; proxima = ficha de
+     * onde continuar ("" = do começo, ou nada a continuar).
+     */
+    public static String fimTodos(String id, String estado, int total, int falhas, String proxima, String detalhe) {
+        return "{\"id\":" + aspas(id) + ",\"estado\":" + aspas(estado) + ",\"total\":" + total + ",\"falhas\":" + falhas
+                + ",\"proxima\":" + aspas(proxima) + ",\"detalhe\":" + aspas(detalhe) + "}";
     }
 }

@@ -28,6 +28,7 @@ import java.util.ArrayDeque;
  *   limpeza PASTA_DFN3 ENTRADA.wav SAIDA.wav [sem-eco|so-eco] → só a limpeza da voz (eco + ruído)
  *   youtube ID [baixar]                                  → lista os áudios do vídeo e (opcional) baixa o escolhido
  *   canal ID [ID2 ...]                                   → P30: dados do canal de cada vídeo, sem conta (como o app)
+ *   comentarios ID PARTES                                → P44: leitura para a busca: PARTES páginas, para, continua e confere
  *   analise PASTA_DFN3 ARQ.wav [ARQ2.wav ...]           → P09: nota da qualidade do áudio de cada arquivo (como o app)
  * WAV: PCM 16 bits, 44,1 kHz, estéreo.
  */
@@ -44,8 +45,10 @@ public class ProvaVoz {
             youtube(a[1], a.length > 2 && a[2].equals("baixar"));
         } else if (a.length >= 2 && a[0].equals("canal")) {
             canal(java.util.Arrays.copyOfRange(a, 1, a.length));
+        } else if (a.length >= 3 && a[0].equals("comentarios")) {
+            comentarios(a[1], Integer.parseInt(a[2]));
         } else {
-            System.out.println("uso: modelo ARQ ENTRADA VOZ MIX MARGEM [DFN3 LIMPA] | limpeza DFN3 ENTRADA SAIDA [sem-eco|so-eco] | analise DFN3 ARQ... | youtube ID [baixar] | canal ID...");
+            System.out.println("uso: modelo ARQ ENTRADA VOZ MIX MARGEM [DFN3 LIMPA] | limpeza DFN3 ENTRADA SAIDA [sem-eco|so-eco] | analise DFN3 ARQ... | youtube ID [baixar] | canal ID... | comentarios ID PARTES");
             System.exit(2);
         }
     }
@@ -64,6 +67,39 @@ public class ProvaVoz {
         }
         System.out.println("::notice title=inscrever sem conta::" + Canal.inscrever("UCAuUUnT6oDeKwE6v1NGQxug", true, null));
         System.out.println("::notice title=curtir sem conta::" + Canal.curtir("arj7oStGLkU", "curtir", null));
+    }
+
+    /**
+     * P44: lê PARTES páginas, cancela (como "Parar e pesquisar"), continua da ficha guardada por mais PARTES e confere
+     * que nada se repetiu. Poucas páginas de propósito: leitura inteira seguida leva o YouTube a recusar.
+     */
+    static void comentarios(String id, int partes) {
+        ObterAudio.iniciar("BR");
+        java.util.List<String> ids = new java.util.ArrayList<>();
+        String ficha = "";
+        String resumo = "";
+        long t0 = System.nanoTime();
+        for (int rodada = 0; rodada < 2; rodada++) {
+            java.util.List<String> msgs = new java.util.ArrayList<>();
+            int geracao = Comentarios.novaLeituraTodos();
+            Comentarios.lerTodos(id, ficha, geracao, json -> {
+                msgs.add(json);
+                if (msgs.size() >= partes) Comentarios.novaLeituraTodos();
+            });
+            for (String m : msgs) {
+                java.util.regex.Matcher x = java.util.regex.Pattern.compile("\\{\"id\":\"([^\"]+)\",\"paiId\"").matcher(m);
+                while (x.find()) ids.add(x.group(1));
+                java.util.regex.Matcher f = java.util.regex.Pattern.compile("\"proxima\":\"([^\"]*)\"").matcher(m);
+                while (f.find()) ficha = f.group(1);
+                if (!m.contains("\"parte\":true")) resumo += " fim=" + m;
+                else if (rodada == 0 && m == msgs.get(0)) resumo += " " + m.substring(0, Math.min(60, m.length()));
+            }
+            if (ficha.isEmpty()) break;
+        }
+        int unicos = new java.util.HashSet<>(ids).size();
+        System.out.printf("::notice title=comentarios %s (%.1f s)::lidos %d, únicos %d,%s%n", id, (System.nanoTime() - t0) / 1e9,
+                ids.size(), unicos, resumo);
+        if (unicos != ids.size()) System.out.println("::warning::comentarios " + id + ": veio comentário repetido");
     }
 
     static void youtube(String id, boolean baixar) throws Exception {

@@ -42,27 +42,44 @@ import java.util.concurrent.atomic.AtomicInteger;
  * Primeira página: CommentsInfo.getInfo (traz o número total pelo cabeçalho dos comentários e ~20 comentários).
  * Próximas páginas e respostas de um comentário: getPage com a ficha ("continuation") que veio antes.
  * Java puro (sem Android). Devolve o JSON de ComentariosTexto.resposta; nunca lança exceção.
- * P21: ordem "Mais recentes" na primeira página (buscar com ordem "recentes") e leitura em lote (buscarTodos).
+ * P21: ordem "Mais recentes" na primeira página (buscar com ordem "recentes") e leitura em lote.
+ * P44: a leitura em lote (lerTodos) vai por "Mais recentes" até a lista acabar, entregue página a página.
  */
 public final class Comentarios {
 
-    /** P21: limite padrão da leitura em lote (comentários principais + respostas). */
-    public static final int LIMITE_TODOS = 1000;
-    /** P21: teto do limite pedido pela página. */
-    private static final int LIMITE_MAX = 5000;
+    /**
+     * P44: tempo mínimo entre dois pedidos da leitura em lote. Sem ritmo, o YouTube recusa (403) perto de 1000 pedidos
+     * num minuto e segue recusando por vários minutos, também para o resto do app.
+     */
+    private static final long RITMO_MS = 250;
+    /** P44: tentativas de cada pedido do lote (falha de rede ou 5xx); recusa do YouTube nunca se repete. */
+    private static final int TENTATIVAS_TODOS = 3;
     /** P21: respostas buscadas ao mesmo tempo na leitura em lote (cada busca é um pedido ao YouTube). */
     private static final int RESPOSTAS_JUNTAS = 4;
     /** P21: campos da resposta quando "Mais recentes" foi pedida e o YouTube não mandou o menu de ordem. */
     private static final String INDISPONIVEL = ",\"ordem\":\"principais\",\"ordemIndisponivel\":true";
     /** P21: cada leitura em lote nova (ou cancelar) muda o número; a leitura antiga vê e para. */
     private static final AtomicInteger geracaoTodos = new AtomicInteger();
+    /** P44: hora (nanoTime) em que o próximo pedido do lote pode sair. */
+    private static long proximaVez = System.nanoTime();
 
     private Comentarios() {
     }
 
-    /** Andamento da leitura em lote. */
-    public interface Progresso {
-        void lidos(int n);
+    /** P44: recebe cada mensagem da leitura em lote (parteTodos e, por último, fimTodos). */
+    public interface Entrega {
+        void mandar(String json);
+    }
+
+    /** P44: o YouTube recusou por excesso de pedidos (403/429): parar e continuar mais tarde. */
+    private static final class Recusado extends Exception {
+        Recusado(Throwable causa) {
+            super("o YouTube pediu uma pausa: " + detalheErro(causa), causa);
+        }
+    }
+
+    private interface Pedido<T> {
+        T fazer() throws Exception;
     }
 
     /**
@@ -291,80 +308,76 @@ public final class Comentarios {
     }
 
     /**
-     * P21: leitura em lote para a busca da página: páginas de "Principais" e as respostas de cada comentário,
-     * até o limite (contando respostas). Cada principal vem seguido das suas respostas (paiId = id do principal).
-     * geracao = novaLeituraTodos() da hora do pedido; uma leitura nova cancela esta: devolve null (nada a entregar). Falha no meio com algo já lido
-     * = estado "ok" com completo = false e o motivo em detalhe.
+     * P44: leitura para a busca da página: todos os comentários, com as respostas, sem limite. Vai por "Mais recentes":
+     * em "Principais" o YouTube encerra a lista cedo (2.102 de 6.746 no vídeo medido) sem dizer que faltou.
+     * Cada página sai em entrega (parteTodos) com as respostas dela; no fim, fimTodos. Página interrompida no meio não
+     * sai: a ficha dela vai em fimTodos, e um pedido com pagina = essa ficha continua sem buraco nem repetição.
+     * geracao = novaLeituraTodos() da hora do pedido: uma leitura nova cancela esta, que para sem mandar o fim.
      */
-    public static String buscarTodos(String videoId, int limitePedido, int geracao, Progresso progresso) {
+    public static void lerTodos(String videoId, String pagina, int geracao, Entrega entrega) {
         final int minha = geracao;
-        if (geracaoTodos.get() != minha) return null;
+        if (geracaoTodos.get() != minha) return;
         String id = videoId == null ? "" : videoId.trim();
-        int limite = limitePedido <= 0 ? LIMITE_TODOS : Math.min(limitePedido, LIMITE_MAX);
+        String ficha = pagina == null ? "" : pagina.trim();
         if (!id.matches("[A-Za-z0-9_-]{11}")) {
-            return ComentariosTexto.respostaTodos(id, "erro", -1, limite, false, null, "id inválido");
+            entrega.mandar(ComentariosTexto.fimTodos(id, "erro", -1, 0, "", "id inválido"));
+            return;
         }
-        String url = "https://www.youtube.com/watch?v=" + id;
-        List<ComentariosTexto.Item> todos = new ArrayList<>();
+        final String url = "https://www.youtube.com/watch?v=" + id;
         int total = -1;
+        int falhas = 0;
         ExecutorService juntas = Executors.newFixedThreadPool(RESPOSTAS_JUNTAS);
         try {
-            CommentsInfo info = CommentsInfo.getInfo(ServiceList.YouTube, url);
-            if (info == null) return ComentariosTexto.respostaTodos(id, "erro", -1, limite, false, null, "sem leitor de comentários");
-            if (info.isCommentsDisabled()) return ComentariosTexto.respostaTodos(id, "desativados", -1, limite, false, null, "");
-            if (info.isLiveChat()) return ComentariosTexto.respostaTodos(id, "aoVivo", -1, limite, false, null, "");
-            List<CommentsInfoItem> pagina = info.getRelatedItems();
-            Page proxima = info.getNextPage();
-            if ((pagina == null || pagina.isEmpty()) && ficha(proxima).isEmpty() && !info.getErrors().isEmpty()) {
-                return erroTodos(id, limite, info.getErrors().get(0));
+            if (ficha.isEmpty()) {
+                String inicial = ComentariosOrdem.fichaInicial(noRitmo(minha, () -> pedirNext("videoId", id)));
+                if (inicial.isEmpty()) { // sem a seção: o caminho normal diz se é desativado, ao vivo ou erro
+                    String estado = estadoDe(principal(id, "", url, ""));
+                    entrega.mandar(ComentariosTexto.fimTodos(id, "ok".equals(estado) ? "erro" : estado, -1, 0, "", "sem a seção de comentários"));
+                    return;
+                }
+                JsonObject cabecalho = noRitmo(minha, () -> pedirNext("continuation", inicial));
+                total = ComentariosOrdem.total(cabecalho);
+                String recentes = ComentariosOrdem.fichaRecentes(cabecalho);
+                ficha = recentes.isEmpty() ? inicial : recentes;
             }
-            total = info.getCommentsCount();
-            if (total <= 0) total = -1;
-            while (true) {
-                if (geracaoTodos.get() != minha) return null;
-                List<ComentariosTexto.Item> principais = itens(pagina);
+            while (!ficha.isEmpty()) {
+                final String atual = ficha;
+                InfoItemsPage<CommentsInfoItem> p = noRitmo(minha,
+                        () -> CommentsInfo.getMoreItems(ServiceList.YouTube, url, new Page(url, atual)));
+                List<ComentariosTexto.Item> principais = itens(p.getItems());
                 // Respostas dos comentários desta página, várias ao mesmo tempo, na ordem da tela.
                 List<Future<List<ComentariosTexto.Item>>> respostas = new ArrayList<>();
-                for (ComentariosTexto.Item p : principais) {
-                    if (p.respostasPagina.isEmpty() || p.respostas == 0) {
-                        respostas.add(null);
-                        continue;
-                    }
-                    final String fichaResp = p.respostasPagina;
-                    final String pai = p.id;
-                    respostas.add(juntas.submit(() -> todasRespostas(url, fichaResp, pai, minha)));
+                for (ComentariosTexto.Item c : principais) {
+                    final String fichaResp = c.respostasPagina;
+                    final String pai = c.id;
+                    respostas.add(fichaResp.isEmpty() || c.respostas == 0 ? null
+                            : juntas.submit(() -> todasRespostas(url, fichaResp, pai, minha)));
                 }
+                List<ComentariosTexto.Item> parte = new ArrayList<>();
                 for (int i = 0; i < principais.size(); i++) {
-                    if (todos.size() >= limite) break;
-                    todos.add(principais.get(i));
-                    Future<List<ComentariosTexto.Item>> f = respostas.get(i);
-                    if (f == null) continue;
-                    List<ComentariosTexto.Item> lidas;
+                    parte.add(principais.get(i));
+                    if (respostas.get(i) == null) continue;
                     try {
-                        lidas = f.get();
+                        parte.addAll(respostas.get(i).get());
                     } catch (ExecutionException e) {
-                        continue; // respostas de um comentário falharam: segue sem elas
-                    }
-                    for (ComentariosTexto.Item r : lidas) {
-                        if (todos.size() >= limite) break;
-                        todos.add(r);
+                        // Recusa ou queda da internet param a leitura (a página inteira é lida de novo ao continuar);
+                        // falha só destas respostas: segue sem elas, e a página conta.
+                        Throwable causa = e.getCause() == null ? e : e.getCause();
+                        if (causa instanceof Recusado || causa instanceof InterruptedException || semInternet(causa)) throw causa;
+                        falhas++;
                     }
                 }
-                for (Future<List<ComentariosTexto.Item>> f : respostas) if (f != null) f.cancel(true);
-                if (geracaoTodos.get() != minha) return null;
-                if (progresso != null) progresso.lidos(todos.size());
-                if (todos.size() >= limite || ficha(proxima).isEmpty()) {
-                    boolean completo = ficha(proxima).isEmpty() && todos.size() < limite;
-                    return ComentariosTexto.respostaTodos(id, "ok", total, limite, completo, todos, "");
-                }
-                InfoItemsPage<CommentsInfoItem> p = CommentsInfo.getMoreItems(ServiceList.YouTube, url, proxima);
-                pagina = p.getItems();
-                proxima = p.getNextPage();
+                if (geracaoTodos.get() != minha) return;
+                String seguinte = ficha(p.getNextPage());
+                if (seguinte.equals(atual)) throw new IllegalStateException("o YouTube repetiu a mesma página");
+                ficha = seguinte;
+                entrega.mandar(ComentariosTexto.parteTodos(id, total, parte, ficha));
             }
+            entrega.mandar(ComentariosTexto.fimTodos(id, "ok", total, falhas, "", ""));
         } catch (Throwable e) {
-            if (geracaoTodos.get() != minha) return null;
-            if (todos.isEmpty()) return erroTodos(id, limite, e);
-            return ComentariosTexto.respostaTodos(id, "ok", total, limite, false, todos, detalheErro(e));
+            if (geracaoTodos.get() != minha) return;
+            entrega.mandar(ComentariosTexto.fimTodos(id, e instanceof Recusado ? "recusado" : estadoErro(e), total, falhas,
+                    ficha, detalheErro(e)));
         } finally {
             juntas.shutdownNow();
         }
@@ -374,20 +387,52 @@ public final class Comentarios {
     private static List<ComentariosTexto.Item> todasRespostas(String url, String fichaResp, String pai, int minha)
             throws Exception {
         List<ComentariosTexto.Item> r = new ArrayList<>();
-        Page pg = new Page(url, fichaResp);
-        while (pg != null && !ficha(pg).isEmpty() && geracaoTodos.get() == minha) {
-            InfoItemsPage<CommentsInfoItem> p = CommentsInfo.getMoreItems(ServiceList.YouTube, url, pg);
+        String ficha = fichaResp;
+        while (!ficha.isEmpty()) {
+            final String atual = ficha;
+            InfoItemsPage<CommentsInfoItem> p = noRitmo(minha,
+                    () -> CommentsInfo.getMoreItems(ServiceList.YouTube, url, new Page(url, atual)));
             for (ComentariosTexto.Item it : itens(p.getItems())) {
                 it.paiId = pai;
                 r.add(it);
             }
-            pg = p.getNextPage();
+            ficha = ficha(p.getNextPage());
+            if (ficha.equals(atual)) break;
         }
         return r;
     }
 
-    private static String erroTodos(String id, int limite, Throwable e) {
-        return ComentariosTexto.respostaTodos(id, estadoErro(e), -1, limite, false, null, detalheErro(e));
+    /**
+     * P44: faz um pedido do lote na vez dele (RITMO_MS entre um e outro, somando todas as threads). Falha passageira =
+     * tenta de novo; recusa do YouTube = Recusado na hora, porque insistir só prolonga a recusa. Leitura cancelada =
+     * InterruptedException.
+     */
+    private static <T> T noRitmo(int minha, Pedido<T> pedido) throws Exception {
+        for (int tentativa = 1; ; tentativa++) {
+            esperarVez();
+            if (geracaoTodos.get() != minha) throw new InterruptedException("leitura cancelada");
+            BaixadorHttp.ULTIMO_CODIGO.remove();
+            try {
+                return pedido.fazer();
+            } catch (Exception e) {
+                Integer codigo = BaixadorHttp.ULTIMO_CODIGO.get();
+                if (e instanceof ReCaptchaException || (codigo != null && (codigo == 403 || codigo == 429))) throw new Recusado(e);
+                if (tentativa >= TENTATIVAS_TODOS || e instanceof InterruptedException
+                        || e instanceof ContentNotAvailableException) throw e;
+                Thread.sleep(1500L * tentativa);
+            }
+        }
+    }
+
+    private static void esperarVez() throws InterruptedException {
+        long espera;
+        synchronized (geracaoTodos) {
+            long agora = System.nanoTime();
+            long vez = proximaVez - agora > 0 ? proximaVez : agora;
+            proximaVez = vez + RITMO_MS * 1_000_000L;
+            espera = vez - agora;
+        }
+        if (espera > 0) Thread.sleep(espera / 1_000_000L, (int) (espera % 1_000_000L));
     }
 
     private static String erro(String id, String pg, Throwable e) {
