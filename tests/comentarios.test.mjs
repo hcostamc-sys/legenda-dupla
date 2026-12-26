@@ -382,3 +382,52 @@ test('textoLendoBusca: achados até agora e andamento da leitura', async () => {
   assert.equal(textoLendoBusca(1, 2273, 6748), '1 resultado · lidos 2.273 de 6.748');
   assert.equal(textoLendoBusca(1200, 2273, -1), '1.200 resultados · lidos 2.273');
 });
+
+// ---------------------------------------------------------------- P46: ordem da fila da IA
+
+test('primeirosDaFila: os de palavras parentes na frente, sem sumir nem repetir ninguém', async () => {
+  const { primeirosDaFila } = await import('../js/comentarios.js');
+  const textos = ['nada', 'shunt antigo', 'um caçador ali', 'nada', 'they are HUNTING us', 'submarine hunters', 'nada', 'Кто охотник'];
+  const fila = [textos.slice(0, 4), textos.slice(4)].map((l, k) => l.map((t, n) => ({ i: k * 4 + n, t })));
+  const pos = (lotes) => lotes.map((l) => l.map((x) => x.i));
+  assert.deepEqual(pos(primeirosDaFila(fila, ['hunt', 'Caçador', 'охотник'])), [[4, 5, 2, 7], [0, 1, 3], [6]]);
+  assert.deepEqual(pos(primeirosDaFila(fila, ['hunt', 'caçador'], { max: 2 })), [[4, 5], [0, 1, 2, 3], [6, 7]]);
+  assert.deepEqual(pos(primeirosDaFila(fila, ['hunt', 'caçador'], { maxItens: 2 })), [[4, 5], [2], [0, 1, 3], [6, 7]]);
+  assert.equal(primeirosDaFila(fila, ['baleia', '', '!!']), fila); // nada achado: a fila de antes
+  assert.equal(primeirosDaFila(fila, []), fila);
+  assert.deepEqual(pos(primeirosDaFila([[{ i: 0, t: 'nada' }], [{ i: 1, t: '这是猎人吗' }]], ['猎人'])), [[1], [0]]);
+});
+
+test('lerTermosIA: aproveita só textos, sem repetir, até 30', async () => {
+  const { lerTermosIA } = await import('../js/traducao.js');
+  assert.deepEqual(lerTermosIA('{"termos":["Hunting","hunting ","caçador",5,null,"a","猎人","sub hunter"]}'), ['hunting', 'cacador', '猎人', 'sub hunter']);
+  assert.deepEqual(lerTermosIA('{"achados":[]}'), []);
+  assert.deepEqual(lerTermosIA('não sei'), []);
+  assert.equal(lerTermosIA(JSON.stringify({ termos: Array.from({ length: 50 }, (_, i) => `termo${i}`) })).length, 30);
+});
+
+test('textoBuscaIA: diz que a palavra igual já foi conferida e até onde a IA chegou', async () => {
+  const { textoBuscaIA } = await import('../js/comentarios.js');
+  const t = (o) => textoBuscaIA({ busca: 'Hunter', achados: 0, vistos: 800, total: 3747, ...o });
+  assert.equal(t({}), 'Nenhum comentário com “Hunter”. A IA procura os relacionados: 800 de 3.747…');
+  assert.match(t({ pausa: true }), /800 de 3\.747… Pausa curta/);
+  assert.equal(t({ achados: 1 }), '1 resultado · IA: 800 de 3.747…');
+  assert.equal(t({ achados: 1200, pausa: true }), '1.200 resultados · IA em pausa: 800 de 3.747…');
+});
+
+// ---------------------------------------------------------------- P47: volta sozinha e leitura guardada
+
+test('P47: aviso da pausa com os minutos e idade da leitura guardada', async () => {
+  const { textoLeituraParada, textoHaQuanto, novaTrava, textoEspera } = await import('../js/comentarios.js');
+  assert.match(textoLeituraParada('recusado', 55), /parada por 55 min\.$/);
+  assert.deepEqual([5, 60, 125].map(textoEspera), ['5 min', '1 h', '2 h 05 min']);
+  let t = novaTrava(null, 0); // 1 h, 3 h, 6 h; um dia depois, volta a 1 h
+  assert.equal(t.ate, 3600000);
+  t = novaTrava(t, 4e6); assert.equal(t.ate - 4e6, 3 * 3600000);
+  t = novaTrava(t, 2e7); assert.equal(t.ate - 2e7, 6 * 3600000);
+  t = novaTrava(t, 5e7); assert.equal(t.ate - 5e7, 6 * 3600000);
+  assert.equal(novaTrava(t, 2e8).ate - 2e8, 3600000);
+  assert.match(textoLeituraParada('semInternet', 5), /conexão falhou/);
+  const h = 3600000;
+  assert.deepEqual([0, h / 3, 3 * h, 30 * h, 50 * h].map((d) => textoHaQuanto(1e12, 1e12 + d)), ['agora há pouco', 'há 20 min', 'há 3 h', 'ontem', 'há 2 dias']);
+});

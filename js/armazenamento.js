@@ -360,3 +360,49 @@ export function formatarTempoAssistido(segundos) {
   if (!h) return `${m} min`;
   return m ? `${h} h ${m} min` : `${h} h`;
 }
+
+// ---------------------------------------------------------------- P47: comentários já lidos
+// Banco à parte: a leitura é só um atalho (dá para ler de novo) e não entra no backup nem mexe nos vídeos.
+const BANCO_LEITURAS = 'ld-leituras';
+const LEITURAS_MAX = 8;
+const LEITURA_VALE_MS = 3 * 24 * 3600 * 1000;
+
+function comLeituras(fn) {
+  return new Promise((resolve) => {
+    let req;
+    try { req = indexedDB.open(BANCO_LEITURAS, 1); } catch { resolve(null); return; }
+    req.onupgradeneeded = () => req.result.createObjectStore('leituras', { keyPath: 'id' }).createIndex('em', 'em');
+    req.onerror = () => resolve(null);
+    req.onsuccess = () => {
+      const db = req.result;
+      const fim = (v) => { db.close(); resolve(v); };
+      try {
+        const tx = db.transaction('leituras', 'readwrite');
+        const r = fn(tx.objectStore('leituras'));
+        tx.oncomplete = () => fim(r?.result ?? null);
+        tx.onerror = tx.onabort = () => fim(null);
+      } catch { fim(null); }
+    };
+  });
+}
+
+/** Guarda a leitura dos comentários de um vídeo: { id, em, total, completo, proxima, falhas, lista }. Ficam as mais novas. */
+export function guardarLeitura(leitura) {
+  return comLeituras((store) => {
+    store.put(leitura);
+    let n = 0;
+    const c = store.index('em').openKeyCursor(null, 'prev');
+    c.onsuccess = () => {
+      const k = c.result;
+      if (!k) return;
+      if (++n > LEITURAS_MAX) store.delete(k.primaryKey);
+      k.continue();
+    };
+  });
+}
+
+/** Leitura guardada do vídeo, ou null (nenhuma, velha demais ou o navegador não deixou). */
+export async function obterLeitura(id, agora = Date.now()) {
+  const l = await comLeituras((store) => store.get(id));
+  return l && Array.isArray(l.lista) && l.lista.length && agora - l.em < LEITURA_VALE_MS ? l : null;
+}

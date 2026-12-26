@@ -248,6 +248,60 @@ export function lotesNovos(lista, desde, acabou, limites) {
   return { lotes, ate: sobra ? sobra[0].i : lista.length };
 }
 
+/** P46: comentários com palavras parentes da busca que passam para o começo da fila da IA. */
+export const PRIMEIROS_MAX = 400;
+
+/** O termo está no texto normalizado, começando no começo de uma palavra ("hunt" em "hunters", não em "shunt")? */
+function temTermo(norm, termo) {
+  for (let k = norm.indexOf(termo); k >= 0; k = norm.indexOf(termo, k + 1)) {
+    if (!/^[a-z0-9]/.test(termo) || !letraOuNumero(norm[k - 1])) return true; // escrita sem espaços: em qualquer lugar
+  }
+  return false;
+}
+
+/**
+ * P46: refaz a fila da IA com os comentários que têm um dos termos na frente (os dos primeiros termos antes, até
+ * PRIMEIROS_MAX) e o resto na ordem em que estava. lotes = [[{ i, t }]]; nenhum item some nem se repete.
+ */
+export function primeirosDaFila(lotes, termos, { max = PRIMEIROS_MAX, maxItens = LOTE_BUSCA.maxItens, maxCar = LOTE_BUSCA.maxCar } = {}) {
+  const lista = [...new Set((termos || []).map((x) => palavrasBusca(x).join(' ')).filter(Boolean))];
+  const achados = [];
+  if (lista.length) {
+    for (const x of lotes.flat()) {
+      const norm = palavrasBusca(x.t).join(' ');
+      const ordem = lista.findIndex((p) => temTermo(norm, p));
+      if (ordem >= 0) achados.push({ x, ordem });
+    }
+  }
+  if (!achados.length) return lotes;
+  const frente = achados.sort((a, b) => a.ordem - b.ordem).slice(0, max).map((a) => a.x);
+  const novos = [[]];
+  let car = 0;
+  for (const x of frente) {
+    const ult = novos[novos.length - 1];
+    if (ult.length && (ult.length >= maxItens || car + x.t.length > maxCar)) { novos.push([]); car = 0; }
+    novos[novos.length - 1].push(x);
+    car += x.t.length;
+  }
+  const ja = new Set(frente);
+  return [...novos, ...lotes.map((l) => l.filter((x) => !ja.has(x))).filter((l) => l.length)];
+}
+
+/**
+ * P46: andamento da IA com a leitura parada ou terminada. achados = resultados na tela; vistos de total = comentários
+ * que a IA já conferiu; pausa = esperando o limite por minuto da chave.
+ */
+export function textoBuscaIA({ busca, achados, vistos, total, pausa = false }) {
+  const n = `${inteiroPt(vistos)} de ${inteiroPt(total)}`;
+  if (achados) {
+    const r = achados === 1 ? '1 resultado' : `${inteiroPt(achados)} resultados`;
+    return `${r} · IA${pausa ? ' em pausa' : ''}: ${n}…`;
+  }
+  const b = String(busca ?? '').trim();
+  const curta = b.length > 40 ? `${b.slice(0, 40).trim()}…` : b;
+  return `Nenhum comentário com “${curta}”. A IA procura os relacionados: ${n}…${pausa ? ' Pausa curta: limite por minuto da chave grátis.' : ''}`;
+}
+
 /**
  * Junta achados no mapa posição → nível (0 = frase igual, 1 = iguais / todas as palavras, 2 = relacionados).
  * O mesmo comentário achado de dois jeitos fica com o nível menor.
@@ -318,8 +372,37 @@ export function textoLido({ lidos, total, completo, falhas = 0 }) {
   return `${lidos === 1 ? '1 comentário lido' : `Todos os ${n} comentários lidos`}. ${pedir}`;
 }
 
-/** Por que a leitura parou antes do fim (aviso com o botão "Continuar lendo"). */
-export function textoLeituraParada(motivo) {
+/**
+ * P47: trava depois de uma recusa do YouTube: { ate, recusas }. A recusa vale para a internet da casa e atinge até o app
+ * oficial, então a leitura em lote fica parada, em todos os vídeos, por 1 h; outra recusa em 24 h = 3 h, depois 6 h.
+ */
+export function novaTrava(anterior, agora = Date.now()) {
+  const antes = (Array.isArray(anterior?.recusas) ? anterior.recusas : []).filter((q) => agora - q < 24 * 3600000);
+  const horas = [1, 3, 6][Math.min(antes.length, 2)];
+  return { ate: agora + horas * 3600000, recusas: [...antes, agora].slice(-3) };
+}
+
+/** Espera em palavras: "12 min", "1 h", "2 h 05 min". */
+export function textoEspera(minutos) {
+  const h = Math.floor(minutos / 60);
+  const m = minutos % 60;
+  if (!h) return `${m} min`;
+  return m ? `${h} h ${String(m).padStart(2, '0')} min` : `${h} h`;
+}
+
+/** P47: idade de uma leitura guardada: "agora há pouco", "há 20 min", "há 3 h", "ontem", "há 2 dias". */
+export function textoHaQuanto(em, agora = Date.now()) {
+  const min = Math.floor((agora - em) / 60000);
+  if (!(min >= 5)) return 'agora há pouco';
+  if (min < 60) return `há ${min} min`;
+  const h = Math.floor(min / 60);
+  if (h < 24) return `há ${h} h`;
+  return h < 48 ? 'ontem' : `há ${Math.floor(h / 24)} dias`;
+}
+
+/** Por que a leitura parou antes do fim. minutos > 0 (P47) = o que falta da trava. */
+export function textoLeituraParada(motivo, minutos = 0) {
+  if (motivo === 'recusado' && minutos > 0) return `O YouTube pediu uma pausa. Para não atrapalhar o seu YouTube, a leitura fica parada por ${textoEspera(minutos)}.`;
   return {
     pedido: 'A leitura foi parada antes do fim.',
     recusado: 'O YouTube pediu uma pausa na leitura. Espere alguns minutos e continue de onde parou.',

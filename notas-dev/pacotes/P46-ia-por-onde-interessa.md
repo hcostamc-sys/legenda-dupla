@@ -1,5 +1,5 @@
 # P46 — Pesquisa nos comentários: a IA começa pelo que interessa e mostra o andamento
-Status: pendente
+Status: testar (26/12/2026; página `ld-v84`)
 Modelo: Opus alto
 Depende de: P45
 
@@ -41,3 +41,7 @@ Com milhares de comentários lidos, os relacionados aparecem em segundos, e a te
 
 ## Ao terminar
 Regra 9 do CLAUDE.md (sem APK).
+
+## Resultado (26/12/2026)
+- `node --test` (189) e a suíte de tela passaram; o caso 29 (qualidade, P43) falha neste computador também na versão anterior. Caso novo 32: os parentes no 3º pedido de 19, todos os 3.747 pela IA uma vez só, pausa do limite escrita na tela.
+- Só no celular: as palavras parentes e os relacionados com a chave de verdade (aqui a IA é de mentira).

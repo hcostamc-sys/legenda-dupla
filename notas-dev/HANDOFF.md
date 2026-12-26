@@ -1,7 +1,8 @@
 # HANDOFF
-Em andamento: P46 e depois P47 (só página). P48 espera decisão do Heric.
-Plano do P46: 1) `comentarios.js`: `primeirosDaFila`, `textoBuscaIA` + testes; 2) `traducao.js`: `termosParecidosIA` + teste com fetch falso; 3) `app.js`: palavras parentes ao começar a fila, ritmo de 14 por minuto, andamento; 4) e2e 32. Risco: comentário repetido ou pulado na fila (conferir pela soma, como no caso 31).
-Plano do P47: 1) `armazenamento.js`: banco `ld-leituras`; 2) `app.js`: guardar, usar, buscar novos, voltar sozinho; 3) e2e 33 e limpar o banco nos casos 30 e 31. Risco: parte atrasada da leitura antiga trocar a ficha; ficha guardada que venceu.
+Nada em andamento. O próximo trabalho vem do teste do P39 ao P47, da decisão do P48 (chave oficial do YouTube) ou de um pedido novo (triagem).
+P47 (leitura com descanso, trava e leitura guardada, página `ld-v84`) está em "testar". Se o YouTube recusar de novo mesmo devagar: não aumentar o ritmo; ir para o P48. Não testar leituras completas pela internet da casa.
+P46 (IA começando pelas palavras parentes, página `ld-v84`) está em "testar". Se os relacionados demorarem, olhar `termosParecidosIA` (veio vazio?) e `IA_POR_MINUTO`.
+Caso 29 da suíte de tela (P43, larguras dos botões de qualidade) falha neste computador desde antes do P46; não investigado.
 P45 (resultados durante a leitura dos comentários, página `ld-v83`) está em "testar". Se os resultados só aparecerem no fim: página antiga em cache (fechar e abrir o app) ou app antes do 49 (lê tudo de uma vez). Se a lista pular, olhar `somarOrdem` e `segurarResultado`.
 P44 (leitura completa dos comentários, APK 49 + página `ld-v82`) está em "testar". Se parar antes do fim, o aviso na tela diz o motivo; "O YouTube pediu uma pausa" = recusa 403/429 (aumentar `RITMO_MS` em `Comentarios.java`). "O YouTube encerrou a lista antes do fim" = a ordem "Mais recentes" mudou (`ComentariosOrdem.fichaRecentes`). A pausa de 30 s da IA no limite por minuto não foi vista com a chave de verdade.
 P43 (qualidade da imagem, APK 48 + página `ld-v81`) está em "testar". Se não aparecer nos Ajustes: APK antigo (o "i" da tela inicial mostra a versão). Se a imagem não mudar, olhar primeiro `aplicarQualidade` em `gancho.js` (nomes `setPlaybackQualityRange`, `getAvailableQualityData` e `getPreferredQuality` do player).

@@ -455,6 +455,49 @@ export function montarPedidoBusca(busca, lote) {
   return `QUERY: ${String(busca ?? '').trim()}\nCOMMENTS:\n${linhas.join('\n')}`;
 }
 
+// ---------------------------------------------------------------- P46: palavras parentes da busca
+// Um pedido curto antes dos lotes: com estas palavras o app acha sozinho os comentários mais prováveis e os manda
+// primeiro à IA. Só mudam a ordem da fila; quem decide o resultado segue sendo buscarComentariosIA.
+export const TERMOS_MAX = 30;
+
+const ESQUEMA_TERMOS = {
+  type: 'object',
+  properties: { termos: { type: 'array', items: { type: 'string' } } },
+  required: ['termos'],
+};
+
+const INSTRUCAO_TERMOS = [
+  'A user is searching the comments of a YouTube video. You receive the QUERY and the VIDEO TITLE (context only).',
+  'List the words that people would write in a comment about the QUERY: its other forms and spellings, synonyms, the specific names it may refer to in this video, and its translations to the most common comment languages (always include English, Portuguese and Spanish).',
+  'Each item is one word, or an expression of at most 3 words. The most specific and most likely first; at most 30 items.',
+  'Leave out generic words and words that are only about the video, not about the QUERY.',
+  'Answer ONLY with JSON in this format: {"termos":["word","another word"]}',
+].join(' ');
+
+/** Lê a resposta das palavras parentes: textos com 2 letras ou mais, sem repetir, até TERMOS_MAX. */
+export function lerTermosIA(texto) {
+  const d = jsonDaResposta(texto);
+  const r = new Map();
+  for (const x of Array.isArray(d?.termos) ? d.termos : []) {
+    const p = typeof x === 'string' ? palavrasBusca(x).join(' ') : '';
+    if ((p.length >= 3 || (p.length === 2 && /[^a-z0-9]/.test(p))) && p.length <= 60 && !r.has(p)) r.set(p, true);
+  }
+  return [...r.keys()].slice(0, TERMOS_MAX);
+}
+
+/** Palavras parentes da busca. Qualquer falha = lista vazia: a fila segue na ordem de chegada. */
+export async function termosParecidosIA(chave, busca, titulo, sinal) {
+  const base = { system_instruction: INSTRUCAO_TERMOS, store: false };
+  const extras = pedidoSimples ? base : {
+    ...base,
+    response_format: { type: 'text', mime_type: 'application/json', schema: ESQUEMA_TERMOS },
+    generation_config: { thinking_level: 'low' },
+  };
+  const entrada = `QUERY: ${String(busca ?? '').trim()}\nVIDEO TITLE: ${String(titulo ?? '').replace(/\s+/g, ' ').trim()}`;
+  const r = await pedirGemini(chave, entrada, { extras, sinal });
+  return r.ok ? lerTermosIA(r.texto) : [];
+}
+
 // ---------------------------------------------------------------- P32: conferência do trecho
 const VIZINHOS_BUSCA = 3; // número trocado: o trecho ainda vale num comentário até 3 linhas acima ou abaixo
 const TRECHO_MIN = 8; // letras mínimas do trecho (ou o comentário inteiro, se for menor): "the" acharia qualquer um

@@ -12,7 +12,7 @@ import {
 } from './modelos.js';
 import {
   textosPendentes, aplicarMapa, traduzirTodos, detectarIdiomaTexto, significadoPalavra, testarChaveGemini, limparChave, sentidosIA,
-  buscarComentariosIA,
+  buscarComentariosIA, termosParecidosIA,
 } from './traducao.js';
 import {
   listaIdiomas, nomeIdioma, nomeCodigoIdioma, idiomaDoSistema, idiomaInterface, codigoTradutor, mesmoIdioma, urlDicionario,
@@ -29,14 +29,14 @@ import { lerFormato, sobraDoVideo } from './tela-cheia.js';
 import { lerQualidades, opcaoQueVale, rotuloAutomatico } from './qualidade.js';
 import {
   abreviarNumero, textoEstadoComentarios, dataCurta, inicialAutor, corAutor,
-  buscarSimples, trechoComDestaque, lotesNovos, juntarAchados, ordenarAchados, somarOrdem,
-  textoLendo, textoLendoBusca, textoLido, textoLeituraParada, leituraBate,
+  buscarSimples, trechoComDestaque, lotesNovos, primeirosDaFila, juntarAchados, ordenarAchados, somarOrdem, textoBuscaIA,
+  textoLendo, textoLendoBusca, textoLido, textoLeituraParada, leituraBate, novaTrava, textoHaQuanto,
   proximaCurtida, textoCurtidas, textoInicialResposta, podeEnviarComentario, textoErroAcao,
 } from './comentarios.js';
 import {
   carregarAjustes, salvarAjustes, salvarVideo, AJUSTES_PADRAO, obterVideo, listarVideos,
   apagarVideo, montarBackup, importarBackup, estaSoNaMemoria, carregarChaveIA, salvarChaveIA, apagarChaveIA,
-  carregarTempoAssistido, somarTempoAssistido, totaisPorPeriodo, formatarTempoAssistido,
+  carregarTempoAssistido, somarTempoAssistido, totaisPorPeriodo, formatarTempoAssistido, guardarLeitura, obterLeitura,
 } from './armazenamento.js';
 
 const $ = (sel) => document.querySelector(sel);
@@ -3139,8 +3139,19 @@ const LOTE_ROLAGEM = 20; // comentários já lidos postos na aba a cada chegada 
 const RESULTADOS_TELA = 100; // resultados da busca desenhados de cada vez; a rolagem traz os outros
 const IA_PAUSA_MS = 30000; // limite por minuto da chave: espera antes de seguir a busca
 const IA_PAUSAS = 4;
+const GUARDAR_CADA = 1000; // P47: comentários novos entre uma gravação da leitura e outra
+// P47: a leitura descansa a cada tantos comentários, somando todos os vídeos. Sem descanso (P44), leituras seguidas
+// fizeram o YouTube recusar a internet da casa, até a pesquisa do app oficial. O valor é cautela, não medida.
+const DESCANSO_CADA = 600;
+const DESCANSO_MS = MOCK ? Number(new URLSearchParams(location.search).get('descansoMs')) || 0 : 45000;
+const ritmoLeitura = { lidos: 0, ate: 0 }; // lidos desde o último descanso; hora em que ele acaba
 const LOTE_DEMORA_MS = 180000; // leitura em lote sem notícia depois disso pode ser pedida de novo
 const IA_JUNTAS = 2; // pedidos ao Gemini ao mesmo tempo (limite grátis por minuto da chave)
+// P46: pedidos da busca em 60 s, somando todas as buscas. O limite grátis do modelo fica perto de 15 por minuto (o
+// Google não publica); passar dele custava uma parada de IA_PAUSA_MS. Nos testes (?mock=1): ?iaMinuto=.
+const IA_POR_MINUTO = MOCK ? Number(new URLSearchParams(location.search).get('iaMinuto')) || 1000 : 14;
+const IA_FILA_GRANDE = 2; // com mais lotes que isto, vale pedir as palavras parentes para ordenar a fila
+const iaSaidas = []; // hora de cada pedido da busca à IA no último minuto
 const VINHETA_MS = 1600; // vinheta e piscada em volta do comentário achado
 
 function podeComentarios() {
@@ -3157,9 +3168,15 @@ function novaAbaComentarios() {
  * P23: lote lido para a busca (estado: '', 'lendo', 'ok', 'appAntigo' ou o estado de erro do app).
  * P44: total = número do YouTube; 'ok' com completo false = parou no meio (parou = 'pedido' ou o estado do app);
  * proxima = ficha de onde continuar; falhas = comentários cujas respostas não vieram.
+ * P47: em = hora em que a leitura começou (o que veio depois é novo); guardados = quantos já estão gravados no celular; daGuardada = a ficha em uso veio de uma
+ * leitura gravada (pode ter vencido); novos = lista de "Buscar novos" no meio (null = não é isso que se lê);
+ * timer = o do descanso da leitura (0 = não está descansando).
  */
 function novoLoteComentarios() {
-  return { estado: '', lidos: 0, total: -1, lista: [], porId: new Map(), completo: false, parou: '', proxima: '', falhas: 0, pedidoEm: 0 };
+  return {
+    estado: '', lidos: 0, total: -1, lista: [], porId: new Map(), completo: false, parou: '', proxima: '', falhas: 0, pedidoEm: 0,
+    em: 0, guardados: 0, daGuardada: false, novos: null, timer: 0,
+  };
 }
 
 /**
@@ -3193,6 +3210,8 @@ const acharNaLista = (ul, id) => [...ul.children].find((li) => li.dataset.id ===
 function iniciarComentarios(id) {
   fecharComentarios(false);
   if (COM.lote.estado === 'lendo') mandarAoApp({ acao: 'comentariosTodos', cancelar: true });
+  guardarLote();
+  clearTimeout(COM.lote.timer);
   COM.busca.ia?.ctl.abort();
   Object.assign(COM, {
     id: id || '', total: -1, aba: 'principais', abas: { principais: novaAbaComentarios(), recentes: novaAbaComentarios() },
@@ -3942,9 +3961,123 @@ function pedirLoteComentarios(deNovo = false) {
   if (!COM.id || (L.estado === 'ok' && !continuar) || ['desativados', 'aoVivo', 'indisponivel'].includes(L.estado)) return;
   if (APK < APK_COMENTARIOS_TODOS) { L.estado = 'appAntigo'; return; }
   if (L.estado === 'lendo' && !deNovo && Date.now() - L.pedidoEm < LOTE_DEMORA_MS) return;
-  Object.assign(L, { estado: 'lendo', lidos: L.lista.length, parou: '', pedidoEm: Date.now() });
-  if (APK >= APK_LEITURA_COMPLETA) mandarAoApp({ acao: 'comentariosTodos', id: COM.id, pagina: L.proxima });
-  else mandarAoApp({ acao: 'comentariosTodos', id: COM.id, limite: LIMITE_BUSCA });
+  if (L.novos) { Object.assign(L, { estado: 'ok', novos: null }); return; } // "Buscar novos" ficou sem resposta
+  const primeira = L.estado === '';
+  clearTimeout(L.timer);
+  Object.assign(L, { estado: 'lendo', lidos: L.lista.length, parou: '', pedidoEm: Date.now(), timer: 0 });
+  if (APK >= APK_LEITURA_COMPLETA) {
+    if (primeira) usarLeituraGuardada(L);
+    else pedirLeitura(L);
+  } else mandarAoApp({ acao: 'comentariosTodos', id: COM.id, limite: LIMITE_BUSCA });
+}
+
+/** Pede a leitura ao app a partir da ficha do lote. P47: com a trava, não pede; no descanso, pede quando ele acabar. */
+function pedirLeitura(L) {
+  if (minutosDaTrava()) {
+    Object.assign(L, L.lista.length ? { estado: 'ok', completo: false, parou: 'recusado' } : { estado: 'recusado' });
+    return;
+  }
+  const espera = ritmoLeitura.ate - Date.now();
+  L.pedidoEm = Date.now() + Math.max(0, espera);
+  if (espera > 0) {
+    L.timer = setTimeout(() => {
+      L.timer = 0;
+      if (L !== COM.lote || L.estado !== 'lendo') return;
+      pedirLeitura(L);
+      desenharBuscaComentarios();
+    }, espera);
+    return;
+  }
+  mandarAoApp({ acao: 'comentariosTodos', id: COM.id, pagina: L.proxima });
+}
+
+/** P47: o vídeo já foi lido há pouco: usa a leitura guardada na hora e, se ela ficou no meio, continua da ficha. */
+async function usarLeituraGuardada(L) {
+  const g = await obterLeitura(COM.id).catch(() => null);
+  if (L !== COM.lote || L.estado !== 'lendo') return; // outro vídeo, ou o app já respondeu
+  if (g) {
+    Object.assign(L, {
+      lista: g.lista, porId: new Map(g.lista.filter((c) => c.id).map((c) => [c.id, c])), lidos: g.lista.length, guardados: g.lista.length,
+      total: Math.max(g.total, COM.total), falhas: g.falhas, em: g.em, completo: g.completo, proxima: g.proxima,
+    });
+    if (g.completo) L.estado = 'ok';
+    else L.daGuardada = !!g.proxima;
+  }
+  if (L.estado === 'lendo') pedirLeitura(L);
+  aoCrescerLote();
+}
+
+/** P47: conta o que chegou e, a cada DESCANSO_CADA, para o app e só pede o resto depois do descanso. */
+function descansarLeitura(L, chegaram) {
+  ritmoLeitura.lidos += chegaram;
+  if (!DESCANSO_MS || !L.proxima || L.timer || ritmoLeitura.lidos < DESCANSO_CADA) return;
+  Object.assign(ritmoLeitura, { lidos: 0, ate: Date.now() + DESCANSO_MS });
+  mandarAoApp({ acao: 'comentariosTodos', cancelar: true });
+  pedirLeitura(L);
+}
+
+/** P47: grava o que foi lido (se há algo novo), para não ler de novo ao voltar ao vídeo. */
+function guardarLote() {
+  const L = COM.lote;
+  if (APK < APK_LEITURA_COMPLETA || L.lista.length <= L.guardados) return;
+  L.guardados = L.lista.length;
+  guardarLeitura({ id: COM.id, em: L.em || Date.now(), total: L.total, completo: L.completo, proxima: L.proxima, falhas: L.falhas, lista: L.lista });
+}
+
+// P47: trava da leitura em lote depois de uma recusa do YouTube (novaTrava), guardada no celular: vale para todos os
+// vídeos e continua valendo se o app fechar.
+const CHAVE_TRAVA = 'ld.pausaYoutube';
+
+function lerTrava() {
+  try { return JSON.parse(localStorage.getItem(CHAVE_TRAVA)) || {}; } catch { return {}; }
+}
+
+/** Minutos que faltam da trava (0 = livre). */
+function minutosDaTrava() {
+  return Math.max(0, Math.ceil(((Number(lerTrava().ate) || 0) - Date.now()) / 60000));
+}
+
+function travarLeitura() {
+  try { localStorage.setItem(CHAVE_TRAVA, JSON.stringify(novaTrava(lerTrava()))); } catch { /* sem armazenamento */ }
+}
+
+/** P47: "Buscar novos": lê do mais novo até o primeiro que a leitura guardada já tem. */
+function buscarComentariosNovos() {
+  const L = COM.lote;
+  if (L.estado !== 'ok' || !L.completo || minutosDaTrava()) return;
+  Object.assign(L, { estado: 'lendo', novos: [], pedidoEm: Date.now() });
+  mandarAoApp({ acao: 'comentariosTodos', id: COM.id, pagina: '' });
+}
+
+/** Uma página de "Buscar novos". Chegou aos conhecidos quando o último comentário principal dela já estava lido. */
+function parteDosNovos(L, comentarios) {
+  const principais = comentarios.filter((c) => c && !c.paiId);
+  const novos = new Set(principais.filter((c) => !L.porId.has(c.id)).map((c) => c.id));
+  L.novos.push(...comentarios.filter((c) => c && !L.porId.has(c.id) && novos.has(c.paiId || c.id)));
+  L.pedidoEm = Date.now();
+  if (!principais.length || L.porId.has(principais[principais.length - 1].id)) {
+    mandarAoApp({ acao: 'comentariosTodos', cancelar: true });
+    juntarNovos(L);
+  }
+}
+
+/** Os novos entram na frente (a lista é por data). As posições mudam todas: a busca aberta recomeça. */
+function juntarNovos(L) {
+  const { novos } = L;
+  Object.assign(L, { estado: 'ok', novos: null, em: Date.now() });
+  toast(novos.length ? `${numeroPt(novos.length)} ${novos.length === 1 ? 'comentário novo' : 'comentários novos'}` : 'Nenhum comentário novo');
+  if (novos.length) {
+    L.lista = [...novos, ...L.lista];
+    for (const c of novos) if (c.id) L.porId.set(c.id, c);
+    L.lidos = L.lista.length;
+    const A = COM.abas.recentes;
+    if (A.antesLote > 0 || A.doLote >= 0) A.antesLote += novos.length; // aba montada pelo lote
+    if (A.doLote >= 0) A.doLote += novos.length;
+  }
+  L.guardados = 0; // grava de novo, ao menos pela hora
+  guardarLote();
+  if (novos.length && COM.busca.texto) rodarBuscaComentarios(COM.busca.texto);
+  else desenharBuscaComentarios();
 }
 
 /** P44: a leitura parou antes do fim e o app sabe de onde seguir. */
@@ -3958,7 +4091,9 @@ function pararLeituraComentarios() {
   const L = COM.lote;
   if (L.estado !== 'lendo' || !L.lista.length) return;
   mandarAoApp({ acao: 'comentariosTodos', cancelar: true });
-  Object.assign(L, { estado: 'ok', completo: false, parou: 'pedido' });
+  clearTimeout(L.timer);
+  Object.assign(L, { estado: 'ok', completo: false, parou: 'pedido', timer: 0 });
+  guardarLote();
   aoCrescerLote();
 }
 
@@ -3982,6 +4117,8 @@ window.ldComentariosTodos = (json) => {
   if (!r || r.id !== COM.id || L.estado !== 'lendo') return; // de outro vídeo, ou já chegou
   if (Number(r.total) >= 0) L.total = Number(r.total);
   if (r.parte) {
+    if (L.novos) { parteDosNovos(L, Array.isArray(r.comentarios) ? r.comentarios : []); return; }
+    const antes = L.lista.length;
     for (const c of Array.isArray(r.comentarios) ? r.comentarios : []) {
       if (!c || typeof c !== 'object' || (c.id && L.porId.has(c.id))) continue; // chegou de novo ao continuar
       if (c.id) L.porId.set(c.id, c);
@@ -3990,9 +4127,13 @@ window.ldComentariosTodos = (json) => {
     L.lidos = L.lista.length;
     L.proxima = r.proxima || '';
     L.pedidoEm = Date.now();
+    if (L.lista.length > antes) Object.assign(L, { daGuardada: false, em: L.em || Date.now() });
+    if (L.lista.length >= L.guardados + GUARDAR_CADA) guardarLote();
+    descansarLeitura(L, r.comentarios?.length || 0);
     aoCrescerLote();
     return;
   }
+  if (r.estado === 'recusado') travarLeitura();
   if (r.progresso !== undefined) {
     L.lidos = Number(r.progresso) || 0;
     L.pedidoEm = Date.now();
@@ -4003,11 +4144,23 @@ window.ldComentariosTodos = (json) => {
     L.lista = r.comentarios.filter((c) => c && typeof c === 'object');
     L.porId = new Map(L.lista.filter((c) => c.id).map((c) => [c.id, c]));
     Object.assign(L, { estado: 'ok', completo: !!r.completo, lidos: L.lista.length });
+  } else if (L.novos) {
+    if (r.estado === 'ok') { juntarNovos(L); return; }
+    Object.assign(L, { estado: 'ok', novos: null }); // fica com a leitura guardada
+    toast(r.estado === 'recusado' ? 'O YouTube pediu uma pausa. Tente de novo em alguns minutos.' : 'Não foi possível buscar os novos agora.', 3200);
+  } else if (L.daGuardada && (r.estado === 'erro' || (r.estado === 'ok' && !leituraBate(L.lidos, totalDaLeitura())))) {
+    // A ficha guardada venceu: lê do começo; o que já se conhece não entra de novo.
+    Object.assign(L, { daGuardada: false, proxima: '', em: 0 });
+    pedirLeitura(L);
+    desenharBuscaComentarios();
+    return;
   } else {
     L.falhas += Number(r.falhas) || 0;
     if (r.estado === 'ok') Object.assign(L, { estado: 'ok', completo: true, proxima: '' });
     else if (L.lista.length) Object.assign(L, { estado: 'ok', completo: false, parou: r.estado || 'erro', proxima: r.proxima || L.proxima });
     else L.estado = r.estado || 'erro';
+    if (r.estado === 'ok') L.guardados = 0; // grava que chegou ao fim, mesmo sem comentário a mais
+    guardarLote();
   }
   aoCrescerLote();
 };
@@ -4057,13 +4210,33 @@ function procurarComIA() {
   const ia = (B.ia ||= {
     ctl: new AbortController(), chave: chave.chave, texto: B.texto, lotes: [], vistos: 0, pedidos: 0, ativos: 0,
     falhas: 0, respondidos: 0, pausas: 0, pausa: null, parou: null,
+    termos: false, naFila: 0, conferidos: 0, esperando: 0, // P46: ordem da fila e andamento
   });
   const { lotes, ate } = lotesNovos(COM.lote.lista, ia.vistos, COM.lote.estado !== 'lendo');
   ia.vistos = ate;
   ia.pedidos += lotes.length;
   ia.lotes.push(...lotes);
+  for (const l of lotes) ia.naFila += l.length;
+  if (!ia.termos && ia.lotes.length > IA_FILA_GRANDE) ordenarFilaIA(ia);
   for (let k = Math.min(IA_JUNTAS - ia.ativos, ia.lotes.length); k > 0; k--) trabalharIA(ia);
   terminarBuscaIA(ia);
+}
+
+/** P46: pede à IA as palavras parentes da busca e passa os comentários que as têm para o começo da fila. */
+async function ordenarFilaIA(ia) {
+  ia.termos = true;
+  iaSaidas.push(Date.now());
+  const titulo = S.registro?.id === COM.id ? S.registro.titulo || S.player?.titulo?.() || '' : ''; // num Short, o vídeo é outro
+  let termos;
+  try { termos = await termosParecidosIA(ia.chave, ia.texto, titulo, ia.ctl.signal); } catch { return; } // cancelada
+  if (!ia.ctl.signal.aborted && termos.length) ia.lotes = primeirosDaFila(ia.lotes, termos);
+}
+
+/** P46: ms até caber mais um pedido no último minuto (0 = já cabe). */
+function esperaDaIA() {
+  const agora = Date.now();
+  while (iaSaidas.length && agora - iaSaidas[0] >= 60000) iaSaidas.shift();
+  return iaSaidas.length < IA_POR_MINUTO ? 0 : iaSaidas[iaSaidas.length - IA_POR_MINUTO] + 60000 - agora;
 }
 
 /** Pede os lotes da fila, um de cada vez, até ela esvaziar (a próxima parte da leitura chama de novo). */
@@ -4072,10 +4245,18 @@ async function trabalharIA(ia) {
   ia.ativos++;
   try {
     while (ia.lotes.length && !ia.parou) {
-      if (ia.pausa) await ia.pausa;
-      if (signal.aborted) return;
+      const espera = ia.pausa ? 0 : esperaDaIA();
+      if (ia.pausa || espera) { // o lote só sai da fila depois da espera: a ordem dela ainda pode mudar
+        ia.esperando++;
+        desenharBuscaComentarios();
+        await (ia.pausa || new Promise((ok) => setTimeout(ok, espera)));
+        ia.esperando--;
+        if (signal.aborted) return;
+        continue;
+      }
       const lote = ia.lotes.shift();
       if (!lote) break;
+      iaSaidas.push(Date.now());
       let r;
       try { r = await buscarComentariosIA(ia.chave, ia.texto, lote, signal); } catch { return; } // cancelada
       if (signal.aborted) return;
@@ -4096,6 +4277,7 @@ async function trabalharIA(ia) {
       } else {
         ia.falhas++;
       }
+      ia.conferidos += lote.length;
       desenharBuscaComentarios();
     }
   } finally {
@@ -4123,7 +4305,7 @@ function terminarBuscaIA(ia) {
 /** P44: leitura grande no meio, já com o que pesquisar: vale oferecer parar. */
 function leituraPodeParar() {
   const L = COM.lote;
-  return L.estado === 'lendo' && L.lista.length > 0 && totalDaLeitura() - L.lidos > PARAR_LEITURA_MIN;
+  return L.estado === 'lendo' && !L.novos && L.lista.length > 0 && totalDaLeitura() - L.lidos > PARAR_LEITURA_MIN;
 }
 
 /** Aviso acima dos resultados: [texto, rótulo do botão, ação do botão]. */
@@ -4131,19 +4313,27 @@ function avisoBuscaComentarios() {
   const L = COM.lote;
   const B = COM.busca;
   if (!B.texto && leituraPodeParar()) {
-    return ['A leitura completa pode levar alguns minutos, mas já dá para pesquisar: os resultados aparecem conforme ela avança.', '', ''];
+    // 600 comentários: perto de 16 s de pedidos no ritmo do app (P44) e o descanso
+    const min = Math.ceil((((totalDaLeitura() - L.lidos) / DESCANSO_CADA) * (16000 + DESCANSO_MS)) / 60000);
+    return [`A leitura vai devagar de propósito, para o YouTube não recusar: faltam cerca de ${min} min. Já dá para pesquisar: os resultados aparecem conforme ela avança.`, '', ''];
   }
   if (leituraPodeContinuar()) {
     const n = B.texto ? ` Resultados só dos ${numeroPt(L.lidos)} lidos${totalDaLeitura() > L.lidos ? `, de ${numeroPt(totalDaLeitura())}` : ''}.` : '';
-    return [textoLeituraParada(L.parou) + n, 'Continuar lendo', 'lote'];
+    const min = minutosDaTrava();
+    return [textoLeituraParada(min ? 'recusado' : L.parou, min) + n, min ? '' : 'Continuar lendo', 'lote'];
   }
   if (L.estado === 'ok' && APK < APK_LEITURA_COMPLETA && !leituraBate(L.lidos, totalDaLeitura())) {
     return ['Para ler todos os comentários, instale a versão nova do app.', '', ''];
   }
   if (L.estado && !['ok', 'lendo', 'appAntigo'].includes(L.estado)) {
     const pode = ['semInternet', 'erro', 'recusado'].includes(L.estado);
-    const texto = L.estado === 'erro' ? 'Não foi possível ler os comentários para a busca.' : textoEstadoComentarios(L.estado);
-    return [texto, pode ? 'Tentar de novo' : '', 'lote'];
+    const min = L.estado === 'recusado' ? minutosDaTrava() : 0;
+    const texto = min ? textoLeituraParada('recusado', min)
+      : L.estado === 'erro' ? 'Não foi possível ler os comentários para a busca.' : textoEstadoComentarios(L.estado);
+    return [texto, pode && !min ? 'Tentar de novo' : '', 'lote'];
+  }
+  if (!B.texto && L.estado === 'ok' && L.completo && L.em && Date.now() - L.em > 5 * 60000 && !minutosDaTrava()) {
+    return [`Comentários lidos ${textoHaQuanto(L.em)}.`, 'Buscar novos', 'novos'];
   }
   if (!B.texto || !['ok', 'lendo'].includes(L.estado)) return ['', '', ''];
   return {
@@ -4159,6 +4349,7 @@ function avisoBuscaComentarios() {
 function acaoAvisoBusca(acao) {
   if (acao === 'chave') abrirJanelaChave();
   else if (acao === 'repetir') rodarBuscaComentarios(COM.busca.texto);
+  else if (acao === 'novos') { buscarComentariosNovos(); desenharBuscaComentarios(); }
   else if (acao === 'lote') { pedirLoteComentarios(true); desenharBuscaComentarios(); }
 }
 
@@ -4190,7 +4381,7 @@ function desenharBuscaComentarios() {
     estado = textoLido({ lidos: L.lidos, total: totalDaLeitura(), completo: L.completo, falhas: L.falhas });
   } else if (L.estado === 'ok' && B.ia?.ativos) {
     roda = true;
-    estado = n ? `${resultados} · procurando com a IA…` : 'Procurando com a IA…';
+    estado = textoBuscaIA({ busca: B.texto, achados: n, vistos: B.ia.conferidos, total: B.ia.naFila, pausa: B.ia.esperando >= B.ia.ativos });
   } else if (L.estado === 'ok') {
     estado = n ? resultados : 'Nenhum comentário encontrado.';
   }

@@ -47,8 +47,8 @@
 | P43 | Qualidade da imagem nos Ajustes, sempre na melhor (APK + página) | 2º pedido de 25/12 | 3 | Opus alto | P35 | testar |
 | P44 | Leitura completa dos comentários na pesquisa (APK + página) | pedido de 26/12 | 4 | Opus alto | P21, P23 | testar |
 | P45 | Resultados da pesquisa aparecendo durante a leitura dos comentários (página) | 2º pedido de 26/12 | 3 | Opus médio | P44 | testar |
-| P46 | Pesquisa nos comentários: a IA começa pelo que interessa e mostra o andamento (página) | 3º pedido de 26/12 | 4 | Opus alto | P45 | pendente |
-| P47 | Leitura dos comentários: continuar sozinha depois da pausa e guardar o que já leu (página) | 3º pedido de 26/12 | 4 | Opus alto | P44 | pendente |
+| P46 | Pesquisa nos comentários: a IA começa pelo que interessa e mostra o andamento (página) | 3º pedido de 26/12 | 4 | Opus alto | P45 | testar |
+| P47 | Leitura dos comentários: não provocar a pausa do YouTube e guardar o que já leu (página) | 3º pedido de 26/12 | 4 | Opus alto | P44 | testar |
 | P48 | Ler os comentários pela via oficial do Google, com chave grátis | 3º pedido de 26/12 | 4 | Opus alto | P46, P47 | aguardando decisão |
 
 ## Lista normalizada (log de 28/11/2026)
@@ -156,4 +156,4 @@ Dividido em dois blocos porque o P39 mexe no APK e é bem maior.
 
 ## Pedido de 26/12/2026 (depois do P45, com um print)
 - A IA junto com a procura da palavra igual ("Hunter" em 3.747 comentários, sem nada na tela) → P46. As duas já corriam juntas; faltavam ordem e andamento.
-- Pensar fora da caixa para a pausa pedida pelo YouTube → P47 (voltar sozinho e não reler) e P48 (via oficial, depende de uma chave nova).
+- Pensar fora da caixa para a pausa pedida pelo YouTube → P47 (ler devagar, parar 1 h na recusa e não reler) e P48 (via oficial, depende de uma chave nova).
