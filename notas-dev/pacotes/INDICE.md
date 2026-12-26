@@ -46,7 +46,7 @@
 | P42 | Animação de entrada e saída nos menus dos 3 pontinhos (APK) | pedido de 25/12 | 2 | Opus médio | P41 | testar |
 | P43 | Qualidade da imagem nos Ajustes, sempre na melhor (APK + página) | 2º pedido de 25/12 | 3 | Opus alto | P35 | testar |
 | P44 | Leitura completa dos comentários na pesquisa (APK + página) | pedido de 26/12 | 4 | Opus alto | P21, P23 | testar |
-| P45 | Resultados da pesquisa aparecendo durante a leitura dos comentários (página) | 2º pedido de 26/12 | 3 | Opus médio | P44 | pendente |
+| P45 | Resultados da pesquisa aparecendo durante a leitura dos comentários (página) | 2º pedido de 26/12 | 3 | Opus médio | P44 | testar |
 
 ## Lista normalizada (log de 28/11/2026)
 1. Folga: opções 0,18 / 0,3 / 0,45, padrão 0,3 → P01

@@ -1,5 +1,5 @@
 # P45 — Resultados da pesquisa aparecendo durante a leitura dos comentários (página)
-Status: pendente
+Status: testar (26/12/2026; página `ld-v83`, sem APK novo)
 Modelo: Opus médio
 Depende de: P44
 
@@ -45,3 +45,8 @@ Pesquisar sem esperar a leitura acabar: o que já foi lido é procurado na hora,
 
 ## Ao terminar
 Regra 9 do CLAUDE.md (sem APK).
+
+## Resultado (26/12/2026)
+- `node --test` (185) e a suíte de tela (46 casos) passaram; caso novo 31: resultados com a leitura no meio, lista parada ao rolar, faixa no alto, toque num resultado durante a leitura, lotes da IA sem repetir nem pular comentário.
+- "Parar e pesquisar" virou "Parar", na faixa do carregando.
+- Só no celular: o ritmo real da leitura e o limite por minuto da chave da IA com a leitura andando junto.

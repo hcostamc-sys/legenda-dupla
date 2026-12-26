@@ -239,6 +239,16 @@ export function lotesBusca(lista, { maxItens = LOTE_BUSCA.maxItens, maxCar = LOT
 }
 
 /**
+ * P45: lotes para a IA só dos comentários da posição `desde` em diante. Com a leitura ainda no meio (acabou = false),
+ * o último lote fica de fora, porque ainda pode encher. Devolve { lotes, ate }: a próxima chamada começa em `ate`.
+ */
+export function lotesNovos(lista, desde, acabou, limites) {
+  const lotes = lotesBusca(lista.slice(desde), limites).map((lote) => lote.map((x) => ({ ...x, i: x.i + desde })));
+  const sobra = acabou ? null : lotes.pop();
+  return { lotes, ate: sobra ? sobra[0].i : lista.length };
+}
+
+/**
  * Junta achados no mapa posição → nível (0 = frase igual, 1 = iguais / todas as palavras, 2 = relacionados).
  * O mesmo comentário achado de dois jeitos fica com o nível menor.
  */
@@ -258,6 +268,15 @@ export function ordenarAchados(mapa, peso = () => 0) {
   return [...mapa].sort((a, b) => a[1] - b[1] || peso(b[0]) - peso(a[0]) || a[0] - b[0]).map(([i]) => i);
 }
 
+/**
+ * P45: ordem da tela com a leitura no meio: o que já está nela não sai do lugar e os achados novos vão para o fim
+ * (entre si, na ordem de ordenarAchados).
+ */
+export function somarOrdem(ordem, mapa, peso) {
+  const ja = new Set(ordem);
+  return [...ordem, ...ordenarAchados([...mapa].filter(([i]) => !ja.has(i)), peso)];
+}
+
 // ---------------------------------------------------------------- P44: leitura completa para a busca
 
 /** O YouTube conta também comentários que não mostra: até 10% a menos ainda é a lista inteira. */
@@ -274,6 +293,12 @@ export function leituraBate(lidos, total) {
 export function textoLendo(lidos, total) {
   if (!lidos) return total > 0 ? `Lendo ${inteiroPt(total)} ${total === 1 ? 'comentário' : 'comentários'}…` : 'Lendo comentários…';
   return `Lendo comentários… ${inteiroPt(lidos)}${total >= lidos ? ` de ${inteiroPt(total)}` : ''}`;
+}
+
+/** P45: andamento com uma busca feita durante a leitura: "12 resultados · lidos 2.300 de 6.746". */
+export function textoLendoBusca(achados, lidos, total) {
+  const n = !achados ? 'Nenhum resultado até agora' : achados === 1 ? '1 resultado' : `${inteiroPt(achados)} resultados`;
+  return `${n} · lidos ${inteiroPt(lidos)}${total >= lidos ? ` de ${inteiroPt(total)}` : ''}`;
 }
 
 /**

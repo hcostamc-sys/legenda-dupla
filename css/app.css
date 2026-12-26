@@ -2369,7 +2369,28 @@ html[data-troca="volta"]::view-transition-old(root) { animation-name: vt-recua-d
 .com-carregando-detalhe:empty { display: none; }
 .comentarios-busca-area:not([hidden]) { display: flex; flex-direction: column; min-height: 100%; }
 .comentarios-busca-area > .com-carregando.inteiro { flex: 1; min-height: 0; }
+.com-carregando.inteiro .comentarios-busca-aviso-botao { margin-top: 8px; padding: 0 16px; }
+/* P45: com resultados na tela, faixa presa no alto: roda | título e andamento | Parar */
+.comentarios-busca-area > .com-carregando:not(.inteiro):not([hidden]) {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: auto auto auto;
+  justify-content: center;
+  column-gap: 12px;
+  padding: 8px 12px;
+  text-align: left;
+  background: var(--yt-fundo);
+  border-bottom: 1px solid var(--yt-linha);
+}
+.comentarios-busca-area > .com-carregando:not(.inteiro) > .com-carregando-titulo { font-size: 14px; line-height: 18px; justify-self: start; }
+.comentarios-busca-area > .com-carregando:not(.inteiro) > .roda { grid-row: 1 / 3; align-self: center; width: 24px; height: 24px; margin: 0; }
+.comentarios-busca-area > .com-carregando:not(.inteiro) > .com-carregando-detalhe { grid-area: 2 / 2; margin-top: 0; }
+.comentarios-busca-area > .com-carregando:not(.inteiro) > .comentarios-busca-aviso-botao { grid-area: 1 / 3 / 3; align-self: center; margin: 0; padding: 0 4px; }
+.comentarios-rolagem.buscando { overflow-anchor: none; } /* quem segura o lugar é segurarResultado (app.js) */
 .comentarios-busca-aviso { margin: 12px 12px 0; padding: 10px 12px 4px; border-radius: 12px; background: var(--yt-cinza-1); }
+.comentarios-busca-aviso:has(> .comentarios-busca-aviso-botao[hidden]) { padding-bottom: 10px; }
 .comentarios-busca-aviso p { margin: 0; font-size: 13px; line-height: 18px; color: var(--yt-texto); }
 .comentarios-busca-aviso-botao {
   display: block;

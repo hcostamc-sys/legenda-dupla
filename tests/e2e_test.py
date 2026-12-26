@@ -3671,8 +3671,7 @@ def t_carregando_comentarios(browser, base, en, pt):
     page.press('#comentarios-busca-campo', 'Enter')
     expect(page.locator('#comentarios-busca-detalhe')).to_have_text('20 resultados · procurando com a IA…')
     foto('ia-com-resultados')
-    no_meio('#comentarios-busca-carregando')
-    assert busca.bounding_box()['height'] < 130, 'o carregando empurrou os resultados'
+    assert busca.bounding_box()['height'] < 60, 'o carregando empurrou os resultados'  # P45: faixa numa altura só
     page.fill('#comentarios-busca-campo', 'foguete')
     page.press('#comentarios-busca-campo', 'Enter')
     expect(page.locator('#comentarios-busca-detalhe')).to_have_text('Procurando com a IA…')
@@ -3990,7 +3989,7 @@ def t_leitura_completa(browser, base, en, pt):
 
     busca, linha = page.locator('#comentarios-busca-carregando'), page.locator('#comentarios-busca-estado')
     aviso, botao = page.locator('#comentarios-busca-aviso-texto'), page.locator('#comentarios-busca-aviso-botao')
-    detalhe = page.locator('#comentarios-busca-detalhe')
+    detalhe, parar = page.locator('#comentarios-busca-detalhe'), page.locator('#comentarios-busca-parar')
 
     def foto(nome):
         page.wait_for_timeout(500)
@@ -4003,10 +4002,12 @@ def t_leitura_completa(browser, base, en, pt):
     expect(detalhe).to_have_text('Lendo 6.746 comentários…')
     parte(0, 2000, 'FICHA2000')
     expect(detalhe).to_have_text('Lendo comentários… 2.100 de 6.746')
-    expect(botao).to_have_text('Parar e pesquisar')
+    expect(parar).to_have_text('Parar')
+    expect(aviso).to_contain_text('já dá para pesquisar')
+    expect(botao).to_be_hidden()
     foto('lendo')
     # Parar: fica com o que leu, sem dizer que leu tudo; parte atrasada não entra
-    botao.click()
+    parar.click()
     assert pedidos()[-1].get('cancelar') is True
     expect(busca).to_be_hidden()
     expect(linha).to_have_text('Lidos 2.100 de 6.746 comentários. Pesquise uma palavra, frase ou assunto.')
@@ -4019,11 +4020,11 @@ def t_leitura_completa(browser, base, en, pt):
     expect(page.locator('#comentarios-resultados > li')).to_have_count(2)
     expect(aviso).to_contain_text('Resultados só dos 2.100 lidos, de 6.746.')
     foto('parado-com-resultados')
-    # Continuar: da mesma ficha, com a busca refeita no fim; página repetida não duplica
+    # Continuar: da mesma ficha, com a busca seguindo (P45); página repetida não duplica
     botao.click()
     assert pedidos()[-1] == dict(acao='comentariosTodos', id=ID, pagina='FICHA2000'), pedidos()[-1]
     parte(1980, 4000, 'FICHA4000')
-    expect(detalhe).to_have_text('Lendo comentários… 4.200 de 6.746')
+    expect(detalhe).to_have_text('4 resultados · lidos 4.200 de 6.746')
     # O YouTube recusou no meio: o motivo e o mesmo botão
     chamar('ldComentariosTodos', dict(id=ID, estado='recusado', total=TOTAL, falhas=0, proxima='FICHA4000', detalhe='HTTP 403'))
     expect(aviso).to_contain_text('O YouTube pediu uma pausa')
@@ -4105,6 +4106,155 @@ def t_leitura_completa(browser, base, en, pt):
     ctx.close()
 
 
+@caso('31. Pesquisa nos comentários com a leitura no meio: resultados na hora, lista parada e a IA por partes (P45)')
+def t_resultados_durante_a_leitura(browser, base, en, pt):
+    os.makedirs(CAPTURAS, exist_ok=True)
+    ctx = browser.new_context(locale='pt-BR', viewport={'width': 360, 'height': 640}, device_scale_factor=2, has_touch=True, is_mobile=True)
+    ctx.add_init_script("window.__msgs = []; window.LDNativo = { postMessage: (m) => window.__msgs.push(JSON.parse(m)) };")
+    page = ctx.new_page()
+    erros = []
+    page.on('pageerror', lambda e: erros.append(str(e)))
+    page.goto(base + '?mock=1')
+    page.fill('#campo-link', f'https://youtu.be/{ID}')
+    page.set_input_files('#arq-estudo', [en, pt])
+    page.click('#btn-abrir')
+    expect(page.locator('#tela-assistir')).to_be_visible()
+    time.sleep(0.5)
+    TOTAL = 6748
+    chamar = lambda fn, d: page.evaluate('([f, j]) => window[f](j)', [fn, json.dumps(d)])
+    # "casa" a cada 100; "lar" (só a IA liga a casa) a cada 1000; os mais antigos têm mais curtidas
+    com = lambda i: dict(id=f'c{i}', paiId='', autor=f'@pessoa{i}', curtidas=i,
+                         texto=f'Comentário {i} ' + ('sobre a casa' if i % 100 == 50 else 'sobre o meu lar' if i % 1000 == 7 else 'sobre o vídeo'))
+
+    def abrir():
+        page.goto(base + '?mock=1&app=android&apk=49')
+        page.evaluate(f"window.ldAbrirDoYoutube('https://m.youtube.com/watch?v={ID}')")
+        expect(page.locator('#tela-assistir')).to_be_visible()
+        esperar(lambda: estado(page) == 1, msg='vídeo tocando')
+        chamar('ldComentarios', dict(id=ID, pagina='', estado='ok', total=TOTAL, proxima='P2', comentarios=[com(9000 + i) for i in range(12)]))
+        page.click('#btn-comentarios')
+        page.click('#comentarios-lupa')
+
+    def parte(de, ate):
+        page.evaluate("""([id, total, lista]) => { for (let i = 0; i < lista.length; i += 20) window.ldComentariosTodos(JSON.stringify(
+            { id, parte: true, total, comentarios: lista.slice(i, i + 20), proxima: 'F' + lista[Math.min(i + 20, lista.length - 1)].id })); }""",
+            [ID, TOTAL, [com(i) for i in range(de, ate)]])
+
+    def buscar(texto):
+        page.fill('#comentarios-busca-campo', texto)
+        page.press('#comentarios-busca-campo', 'Enter')
+
+    def foto(nome):
+        page.wait_for_timeout(700)
+        assert page.evaluate("(() => { const r = document.querySelector('#comentarios-rolagem'); return r.scrollWidth <= r.clientWidth; })()"), 'algo passou da largura'
+        page.screenshot(path=os.path.join(CAPTURAS, f'p45-{nome}-360.png'))
+
+    faixa, linha = page.locator('#comentarios-busca-carregando'), page.locator('#comentarios-busca-estado')
+    detalhe, parar = page.locator('#comentarios-busca-detalhe'), page.locator('#comentarios-busca-parar')
+    itens = page.locator('#comentarios-resultados > li')
+    ids = lambda: [int(x) for x in page.evaluate("[...document.querySelectorAll('#comentarios-resultados .comentario-autor')].map((e) => e.textContent.replace('@pessoa', ''))")]
+    rolar = lambda y: page.evaluate("(y) => { document.querySelector('#comentarios-rolagem').scrollTop = y; }", y)
+    y_de = lambda i: page.evaluate("(a) => [...document.querySelectorAll('#comentarios-resultados .comentario-autor')].find((e) => e.textContent === a).getBoundingClientRect().top", f'@pessoa{i}')
+
+    # Sem a IA. Buscar antes de chegar qualquer coisa; nada achado ainda não é "nenhum encontrado"
+    abrir()
+    buscar('casa')
+    expect(detalhe).to_have_text('Lendo 6.748 comentários…')
+    parte(0, 40)
+    expect(detalhe).to_have_text('Nenhum resultado até agora · lidos 40 de 6.748')
+    expect(linha).to_be_hidden()
+    foto('nada-ainda')
+    # Os achados aparecem com a leitura no meio, e os novos entram no fim
+    parte(40, 1000)
+    expect(detalhe).to_have_text('10 resultados · lidos 1.000 de 6.748')
+    antes = ids()
+    parte(1000, 2273)
+    expect(detalhe).to_have_text('23 resultados · lidos 2.273 de 6.748')
+    assert ids()[:10] == antes and len(ids()) == 23, ids()
+    foto('com-resultados')
+    # Rolando, a faixa segue no alto, e o que está na tela não se mexe
+    rolar(700)
+    page.wait_for_timeout(100)
+    topo = page.evaluate("document.querySelector('#comentarios-busca-carregando').getBoundingClientRect().top - document.querySelector('#comentarios-rolagem').getBoundingClientRect().top")
+    assert abs(topo) < 1.5, topo
+    visto = ids()[10]
+    y = y_de(visto)
+    parte(2273, 3000)
+    expect(itens).to_have_count(30)
+    assert abs(y_de(visto) - y) < 1.5, (y_de(visto), y)
+    foto('rolando')
+    # Tocar num resultado com a leitura no meio: o comentário certo, e a aba cresce com o que chega
+    page.locator('#comentarios-resultados > li', has_text='Comentário 2950 ').click()
+    expect(page.locator('#comentarios-lista-recentes > li[data-id="c2950"]')).to_be_in_viewport()
+    page.wait_for_timeout(1800)
+    for _ in range(4):  # até o fim do que já foi lido
+        page.evaluate("() => { const r = document.querySelector('#comentarios-rolagem'); r.scrollTop = r.scrollHeight; }")
+        page.wait_for_timeout(100)
+    parte(3000, 3040)
+    expect(page.locator('#comentarios-lista-recentes > li[data-id="c3000"]')).to_have_count(1)
+    # De volta à lupa: a mesma busca, já com o que chegou; no fim da leitura, a ordem de sempre, sem perder o lugar
+    parte(3040, 6748)
+    page.click('#comentarios-lupa')
+    expect(detalhe).to_have_text('67 resultados · lidos 6.748 de 6.748')
+    expect(parar).to_be_hidden()
+    rolar(1500)
+    page.wait_for_timeout(100)
+    visto = page.evaluate("() => { const f = document.querySelector('#comentarios-rolagem').getBoundingClientRect().top; const l = [...document.querySelectorAll('#comentarios-resultados > li')].find((e) => e.getBoundingClientRect().bottom > f); return Number(l.querySelector('.comentario-autor').textContent.replace('@pessoa', '')); }")
+    y = y_de(visto)
+    chamar('ldComentariosTodos', dict(id=ID, estado='ok', total=-1, falhas=0, proxima='', detalhe=''))
+    expect(faixa).to_be_hidden()
+    expect(linha).to_have_text('67 resultados')
+    assert ids() == sorted(ids(), reverse=True), ids()
+    assert abs(y_de(visto) - y) < 1.5, (y_de(visto), y)
+
+    # Com a IA: um lote de 200 assim que enche; a sobra só ao parar; ao continuar, nada vai de novo
+    page.evaluate("localStorage.setItem('ld.chaveGemini', JSON.stringify({ chave: 'AIzaTeste', ok: true, testadaEm: 1 }))")
+    vistos = []
+
+    def gemini(route):
+        texto = json.dumps(json.loads(route.request.post_data), ensure_ascii=False)
+        achados = []
+        for n, i, resto in re.findall(r'\[(\d+)\] Comentário (\d+) ([^\[\\]*)', texto):
+            vistos.append(int(i))
+            if 'lar' in resto.split():
+                achados.append(dict(n=int(n), trecho='sobre o meu lar', tipo='relacionado', nota=3))
+        route.fulfill(status=200, content_type='application/json', headers={'access-control-allow-origin': '*'},
+                      body=json.dumps(dict(steps=[dict(type='model_output', content=[dict(type='text', text=json.dumps(dict(achados=achados)))])])))
+
+    def ia_viu(n, msg):
+        esperar(lambda: page.wait_for_timeout(20) or len(vistos) >= n, msg=msg)  # os pedidos são atendidos na espera do Playwright
+        page.wait_for_timeout(150)
+        assert len(vistos) == n, (msg, len(vistos))
+
+    page.route('https://generativelanguage.googleapis.com/**', gemini)
+    abrir()
+    parte(0, 1100)
+    buscar('casa')
+    ia_viu(1000, 'cinco lotes cheios')
+    expect(detalhe).to_have_text('12 resultados · lidos 1.100 de 6.748')  # 11 pela palavra e 1 pela IA
+    parte(1100, 1250)
+    ia_viu(1200, 'mais um lote')
+    parar.click()
+    ia_viu(1250, 'a sobra')
+    expect(faixa).to_be_hidden()
+    page.click('#comentarios-busca-aviso-botao')
+    parte(1250, 1500)
+    ia_viu(1450, 'seguiu de onde a IA parou')
+    chamar('ldComentariosTodos', dict(id=ID, estado='ok', total=1500, falhas=0, proxima='', detalhe=''))
+    ia_viu(1500, 'a sobra do fim')
+    assert sorted(vistos) == list(range(1500)), 'comentário repetido ou pulado na IA'
+    expect(faixa).to_be_hidden()
+    expect(linha).to_have_text('17 resultados')
+    foto('fim-com-ia')
+    # Busca nova no meio dos pedidos: os achados da antiga não entram
+    buscar('casa')
+    buscar('foguete')
+    expect(linha).to_have_text('2 resultados')  # só os dois da IA de mentira, que responde o mesmo a qualquer busca
+    assert sorted(ids()) == [7, 1007], ids()
+    assert not erros, erros
+    ctx.close()
+
+
 def main():
     srv, porta = subir_servidor()
     base = f'http://localhost:{porta}/'
@@ -4167,6 +4317,7 @@ def main():
         t_comentarios_do_short(browser, base, en, pt)
         t_qualidade(browser, base, en, pt)
         t_leitura_completa(browser, base, en, pt)
+        t_resultados_durante_a_leitura(browser, base, en, pt)
         browser.close()
     srv.shutdown()
     shutil.rmtree(pasta, ignore_errors=True)

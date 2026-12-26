@@ -29,8 +29,8 @@ import { lerFormato, sobraDoVideo } from './tela-cheia.js';
 import { lerQualidades, opcaoQueVale, rotuloAutomatico } from './qualidade.js';
 import {
   abreviarNumero, textoEstadoComentarios, dataCurta, inicialAutor, corAutor,
-  buscarSimples, trechoComDestaque, lotesBusca, juntarAchados, ordenarAchados,
-  textoLendo, textoLido, textoLeituraParada, leituraBate,
+  buscarSimples, trechoComDestaque, lotesNovos, juntarAchados, ordenarAchados, somarOrdem,
+  textoLendo, textoLendoBusca, textoLido, textoLeituraParada, leituraBate,
   proximaCurtida, textoCurtidas, textoInicialResposta, podeEnviarComentario, textoErroAcao,
 } from './comentarios.js';
 import {
@@ -3134,7 +3134,7 @@ const APK_COMENTARIOS_RECENTES = 33; // P21: ordem "Mais recentes"
 const APK_COMENTARIOS_TODOS = 33; // P21: leitura em lote (comentariosTodos), base da busca
 const APK_LEITURA_COMPLETA = 49; // P44: por "Mais recentes", em partes, até o fim da lista
 const LIMITE_BUSCA = 5000; // app antes do 49: comentários lidos para a busca, contando as respostas
-const PARAR_LEITURA_MIN = 1000; // com mais que isto por ler, aparece "Parar e pesquisar"
+const PARAR_LEITURA_MIN = 1000; // com mais que isto por ler, aparece "Parar"
 const LOTE_ROLAGEM = 20; // comentários já lidos postos na aba a cada chegada ao fim da rolagem
 const RESULTADOS_TELA = 100; // resultados da busca desenhados de cada vez; a rolagem traz os outros
 const IA_PAUSA_MS = 30000; // limite por minuto da chave: espera antes de seguir a busca
@@ -3162,9 +3162,13 @@ function novoLoteComentarios() {
   return { estado: '', lidos: 0, total: -1, lista: [], porId: new Map(), completo: false, parou: '', proxima: '', falhas: 0, pedidoEm: 0 };
 }
 
-/** P23: busca atual. achados = posição no lote → nível (0 frase igual, 1 iguais, 2 relacionados). */
+/**
+ * P23: busca atual. achados = posição no lote → nível (0 frase igual, 1 iguais, 2 relacionados).
+ * P45: vistos = quantos do lote já foram procurados; ordem = posições na ordem da tela; itens = posição → li já
+ * montado; ia = andamento dos pedidos à IA (procurarComIA).
+ */
 function novaBuscaComentarios() {
-  return { texto: '', achados: new Map(), ctl: null, procurando: false, falhas: 0, aviso: '', rolagem: 0, mostrar: RESULTADOS_TELA };
+  return { texto: '', achados: new Map(), vistos: 0, ordem: [], itens: new Map(), ia: null, aviso: '', rolagem: 0, mostrar: RESULTADOS_TELA };
 }
 
 // abas: estado de cada lista. primeiras: fila das abas que pediram a 1ª página (pagina vazia nas duas; o app
@@ -3189,7 +3193,7 @@ const acharNaLista = (ul, id) => [...ul.children].find((li) => li.dataset.id ===
 function iniciarComentarios(id) {
   fecharComentarios(false);
   if (COM.lote.estado === 'lendo') mandarAoApp({ acao: 'comentariosTodos', cancelar: true });
-  COM.busca.ctl?.abort();
+  COM.busca.ia?.ctl.abort();
   Object.assign(COM, {
     id: id || '', total: -1, aba: 'principais', abas: { principais: novaAbaComentarios(), recentes: novaAbaComentarios() },
     primeiras: [], fichas: new Map(), respostas: new Map(),
@@ -3949,18 +3953,20 @@ function leituraPodeContinuar() {
   return L.estado === 'ok' && !L.completo && !!L.proxima;
 }
 
-/** P44: "Parar e pesquisar": fica com o que já foi lido; "Continuar lendo" segue da mesma página. */
+/** P44: "Parar": fica com o que já foi lido; "Continuar lendo" segue da mesma página. */
 function pararLeituraComentarios() {
   const L = COM.lote;
   if (L.estado !== 'lendo' || !L.lista.length) return;
   mandarAoApp({ acao: 'comentariosTodos', cancelar: true });
   Object.assign(L, { estado: 'ok', completo: false, parou: 'pedido' });
-  aoTerminarLeitura();
+  aoCrescerLote();
 }
 
-function aoTerminarLeitura() {
-  if (COM.busca.texto) rodarBuscaComentarios(COM.busca.texto); // busca feita enquanto lia
-  else desenharBuscaComentarios();
+/** Chegou uma parte, ou a leitura acabou ou parou: a busca feita enquanto lia segue com o que chegou (P45). */
+function aoCrescerLote() {
+  procurarNoLote();
+  desenharBuscaComentarios();
+  if (COM.abas.recentes.doLote >= 0) conferirFimComentarios(); // aba aberta por um resultado, à espera do que vem depois
 }
 
 /** P44: total mais certo do vídeo: o da leitura ou, sem ele, o da janela. */
@@ -3984,7 +3990,7 @@ window.ldComentariosTodos = (json) => {
     L.lidos = L.lista.length;
     L.proxima = r.proxima || '';
     L.pedidoEm = Date.now();
-    desenharBuscaComentarios();
+    aoCrescerLote();
     return;
   }
   if (r.progresso !== undefined) {
@@ -4003,94 +4009,129 @@ window.ldComentariosTodos = (json) => {
     else if (L.lista.length) Object.assign(L, { estado: 'ok', completo: false, parou: r.estado || 'erro', proxima: r.proxima || L.proxima });
     else L.estado = r.estado || 'erro';
   }
-  aoTerminarLeitura();
+  aoCrescerLote();
 };
 
 /**
- * P23: procura no lote. A busca simples (palavras, sem acento) sai na hora; com a chave "Pronto", a IA procura
+ * P23: começa uma busca. A busca simples (palavras, sem acento) sai na hora; com a chave "Pronto", a IA procura
  * pelo sentido em lotes de até 200 comentários (2 pedidos ao mesmo tempo) e os achados entram conforme cada
  * lote volta. Sem chave, chave recusada ou falha da IA: fica a busca simples, com o aviso do motivo.
  * P32: cada achado da IA só entra se o trecho que ela copiou estiver no comentário (buscarComentariosIA).
+ * P45: não espera a leitura acabar: procura no que já chegou, e procurarNoLote segue com cada parte nova.
  */
-async function rodarBuscaComentarios(texto) {
+function rodarBuscaComentarios(texto) {
   const B = COM.busca;
-  B.ctl?.abort();
-  Object.assign(B, { texto, achados: new Map(), ctl: null, procurando: false, falhas: 0, aviso: '', rolagem: 0, mostrar: RESULTADOS_TELA });
+  B.ia?.ctl.abort();
+  Object.assign(B, novaBuscaComentarios(), { texto });
   $('#comentarios-rolagem').scrollTop = 0;
-  if (!texto || COM.lote.estado !== 'ok') { // sem busca, ou o lote ainda não chegou (a busca roda quando chegar)
-    if (texto) pedirLoteComentarios();
-    desenharBuscaComentarios();
-    return;
+  if (texto) {
+    pedirLoteComentarios();
+    procurarNoLote();
   }
+  desenharBuscaComentarios();
+}
+
+/** P45: procura nos comentários do lote que esta busca ainda não viu (cada um é visto uma vez só). */
+function procurarNoLote() {
+  const B = COM.busca;
   const lista = COM.lote.lista;
-  for (const { i, nivel } of buscarSimples(lista, texto)) juntarAchados(B.achados, [i], nivel === 0 ? 0 : 1);
+  if (!B.texto || !lista.length) return;
+  const desde = B.vistos;
+  B.vistos = lista.length;
+  for (const { i, nivel } of buscarSimples(lista.slice(desde), B.texto)) juntarAchados(B.achados, [desde + i], nivel === 0 ? 0 : 1);
+  procurarComIA();
+}
+
+/** Manda à IA os lotes que já encheram; com a leitura parada ou terminada, também a sobra. */
+function procurarComIA() {
+  const B = COM.busca;
+  if (B.ia?.parou) return;
   const chave = carregarChaveIA();
   if (!chave?.ok) {
     B.aviso = chave ? 'chave' : 'semChave';
-    desenharBuscaComentarios();
     return;
   }
-  const lotes = lotesBusca(lista);
-  const ctl = new AbortController();
-  B.ctl = ctl;
-  const pedidos = lotes.length;
-  B.procurando = pedidos > 0;
-  desenharBuscaComentarios();
-  let parou = null; // falha que vale para todos os lotes (chave recusada, cota): não adianta seguir
-  let respondidos = 0;
-  let pausas = 0;
-  let pausa = null; // P44: espera do limite por minuto, a mesma para os pedidos que correm juntos
-  const trabalhar = async () => {
-    while (lotes.length && !parou) {
-      if (pausa) await pausa;
-      if (ctl.signal.aborted) return;
-      const lote = lotes.shift();
-      if (!lote) return;
+  B.aviso = '';
+  // parou = falha que vale para todos os lotes (chave recusada, cota): não adianta seguir.
+  // pausa (P44) = espera do limite por minuto, a mesma para os pedidos que correm juntos.
+  const ia = (B.ia ||= {
+    ctl: new AbortController(), chave: chave.chave, texto: B.texto, lotes: [], vistos: 0, pedidos: 0, ativos: 0,
+    falhas: 0, respondidos: 0, pausas: 0, pausa: null, parou: null,
+  });
+  const { lotes, ate } = lotesNovos(COM.lote.lista, ia.vistos, COM.lote.estado !== 'lendo');
+  ia.vistos = ate;
+  ia.pedidos += lotes.length;
+  ia.lotes.push(...lotes);
+  for (let k = Math.min(IA_JUNTAS - ia.ativos, ia.lotes.length); k > 0; k--) trabalharIA(ia);
+  terminarBuscaIA(ia);
+}
+
+/** Pede os lotes da fila, um de cada vez, até ela esvaziar (a próxima parte da leitura chama de novo). */
+async function trabalharIA(ia) {
+  const { signal } = ia.ctl;
+  ia.ativos++;
+  try {
+    while (ia.lotes.length && !ia.parou) {
+      if (ia.pausa) await ia.pausa;
+      if (signal.aborted) return;
+      const lote = ia.lotes.shift();
+      if (!lote) break;
       let r;
-      try { r = await buscarComentariosIA(chave.chave, texto, lote, ctl.signal); } catch { return; } // cancelada
-      if (ctl.signal.aborted) return;
+      try { r = await buscarComentariosIA(ia.chave, ia.texto, lote, signal); } catch { return; } // cancelada
+      if (signal.aborted) return;
       // Cota depois de a IA já ter respondido é quase sempre o limite por minuto: espera e repete este lote.
-      if (r.motivo === 'cota' && respondidos && (pausa || pausas < IA_PAUSAS)) {
-        lotes.unshift(lote);
-        if (!pausa) {
-          pausas++;
-          pausa = new Promise((ok) => setTimeout(ok, IA_PAUSA_MS)).then(() => { pausa = null; });
+      if (r.motivo === 'cota' && ia.respondidos && (ia.pausa || ia.pausas < IA_PAUSAS)) {
+        ia.lotes.unshift(lote);
+        if (!ia.pausa) {
+          ia.pausas++;
+          ia.pausa = new Promise((ok) => setTimeout(ok, IA_PAUSA_MS)).then(() => { ia.pausa = null; });
         }
         continue;
       }
       if (r.ok) {
-        respondidos++;
-        for (const a of r.achados) juntarAchados(B.achados, [a.i], a.nivel); // P32: 1 = igual; 2 e 3 = relacionado
+        ia.respondidos++;
+        for (const a of r.achados) juntarAchados(COM.busca.achados, [a.i], a.nivel); // P32: 1 = igual; 2 e 3 = relacionado
       } else if (r.motivo === 'chave' || r.motivo === 'cota') {
-        parou = r;
+        ia.parou = r;
       } else {
-        B.falhas++;
+        ia.falhas++;
       }
       desenharBuscaComentarios();
     }
-  };
-  await Promise.all(Array.from({ length: Math.min(IA_JUNTAS, lotes.length) }, trabalhar));
-  if (ctl.signal.aborted || B.ctl !== ctl) return;
-  B.procurando = false;
-  B.ctl = null;
-  if (parou?.motivo === 'chave') {
-    salvarChaveIA(chave.chave, false); // o selo vira "Indisponível" até testar uma chave nova (como no P11)
+  } finally {
+    ia.ativos--;
+  }
+  terminarBuscaIA(ia);
+  desenharBuscaComentarios();
+}
+
+/** Fila vazia e nenhum pedido no ar: guarda o aviso do que falhou (na leitura ainda no meio, só o que parou a IA). */
+function terminarBuscaIA(ia) {
+  const B = COM.busca;
+  if (B.ia !== ia || ia.ativos) return;
+  if (ia.parou?.motivo === 'chave') {
+    salvarChaveIA(ia.chave, false); // o selo vira "Indisponível" até testar uma chave nova (como no P11)
     atualizarCartoesIA();
     B.aviso = 'chave';
-  } else if (parou) {
+  } else if (ia.parou) {
     B.aviso = 'cota';
-  } else if (B.falhas) {
-    B.aviso = B.falhas >= pedidos ? (navigator.onLine === false ? 'semInternet' : 'falhou') : 'parcial';
+  } else if (ia.falhas && COM.lote.estado !== 'lendo') {
+    B.aviso = ia.falhas >= ia.pedidos ? (navigator.onLine === false ? 'semInternet' : 'falhou') : 'parcial';
   }
-  desenharBuscaComentarios();
+}
+
+/** P44: leitura grande no meio, já com o que pesquisar: vale oferecer parar. */
+function leituraPodeParar() {
+  const L = COM.lote;
+  return L.estado === 'lendo' && L.lista.length > 0 && totalDaLeitura() - L.lidos > PARAR_LEITURA_MIN;
 }
 
 /** Aviso acima dos resultados: [texto, rótulo do botão, ação do botão]. */
 function avisoBuscaComentarios() {
   const L = COM.lote;
   const B = COM.busca;
-  if (L.estado === 'lendo' && APK >= APK_LEITURA_COMPLETA && L.lidos && totalDaLeitura() - L.lidos > PARAR_LEITURA_MIN) {
-    return ['A leitura completa pode levar alguns minutos. Se preferir, pesquise só nos que já foram lidos.', 'Parar e pesquisar', 'parar'];
+  if (!B.texto && leituraPodeParar()) {
+    return ['A leitura completa pode levar alguns minutos, mas já dá para pesquisar: os resultados aparecem conforme ela avança.', '', ''];
   }
   if (leituraPodeContinuar()) {
     const n = B.texto ? ` Resultados só dos ${numeroPt(L.lidos)} lidos${totalDaLeitura() > L.lidos ? `, de ${numeroPt(totalDaLeitura())}` : ''}.` : '';
@@ -4104,7 +4145,7 @@ function avisoBuscaComentarios() {
     const texto = L.estado === 'erro' ? 'Não foi possível ler os comentários para a busca.' : textoEstadoComentarios(L.estado);
     return [texto, pode ? 'Tentar de novo' : '', 'lote'];
   }
-  if (!B.texto || L.estado !== 'ok') return ['', '', ''];
+  if (!B.texto || !['ok', 'lendo'].includes(L.estado)) return ['', '', ''];
   return {
     semChave: ['Busca simples, só pelas palavras. Para buscar também pelo sentido, configure o Tradutor com IA.', 'Configurar', 'chave'],
     chave: ['O Tradutor com IA está sem uma chave aceita pelo Google: busca simples, só pelas palavras.', 'Trocar chave', 'chave'],
@@ -4119,7 +4160,6 @@ function acaoAvisoBusca(acao) {
   if (acao === 'chave') abrirJanelaChave();
   else if (acao === 'repetir') rodarBuscaComentarios(COM.busca.texto);
   else if (acao === 'lote') { pedirLoteComentarios(true); desenharBuscaComentarios(); }
-  else if (acao === 'parar') pararLeituraComentarios();
 }
 
 /** Chave salva pela janela aberta no aviso da busca: procura de novo, agora com a IA. */
@@ -4137,6 +4177,7 @@ function desenharBuscaComentarios() {
   const L = COM.lote;
   const B = COM.busca;
   const n = B.achados.size;
+  const segurar = segurarResultado();
   const resultados = n === 1 ? '1 resultado' : `${numeroPt(n)} resultados`;
   let estado = '';
   let roda = false;
@@ -4144,19 +4185,20 @@ function desenharBuscaComentarios() {
     estado = 'Para pesquisar nos comentários, instale a versão nova do app.';
   } else if (L.estado === 'lendo') {
     roda = true;
-    estado = textoLendo(L.lidos, totalDaLeitura());
+    estado = B.texto && L.lista.length ? textoLendoBusca(n, L.lidos, totalDaLeitura()) : textoLendo(L.lidos, totalDaLeitura());
   } else if (L.estado === 'ok' && !B.texto) {
     estado = textoLido({ lidos: L.lidos, total: totalDaLeitura(), completo: L.completo, falhas: L.falhas });
-  } else if (L.estado === 'ok' && B.procurando) {
+  } else if (L.estado === 'ok' && B.ia?.ativos) {
     roda = true;
     estado = n ? `${resultados} · procurando com a IA…` : 'Procurando com a IA…';
   } else if (L.estado === 'ok') {
     estado = n ? resultados : 'Nenhum comentário encontrado.';
   }
-  // P38: carregando = bloco no meio (compacto quando já há resultados na tela); parado = linha de estado.
+  // P38: carregando = bloco no meio; P45: com resultados na tela, faixa presa no alto. Parado = linha de estado.
   const carregando = $('#comentarios-busca-carregando');
   carregando.hidden = !roda;
-  carregando.classList.toggle('inteiro', !n || L.estado !== 'ok');
+  carregando.classList.toggle('inteiro', !n);
+  $('#comentarios-busca-parar').hidden = !leituraPodeParar();
   $('#comentarios-busca-detalhe').textContent = roda ? estado : '';
   $('#comentarios-busca-estado').textContent = roda ? '' : estado;
   $('#comentarios-busca-estado').hidden = roda || !estado;
@@ -4167,12 +4209,41 @@ function desenharBuscaComentarios() {
   b.hidden = !botao;
   b.textContent = botao;
   b.dataset.acao = acao;
-  const ul = $('#comentarios-resultados');
-  const frag = document.createDocumentFragment();
   // P44: do app 49 em diante a lista vem por data: no mesmo nível, os mais curtidos primeiro.
+  // P45: com a leitura no meio, achado novo entra no fim, para nada sair do lugar debaixo do dedo.
   const peso = APK >= APK_LEITURA_COMPLETA ? (i) => Number(L.lista[i].curtidas) || 0 : undefined;
-  if (L.estado === 'ok' && B.texto) for (const i of ordenarAchados(B.achados, peso).slice(0, B.mostrar)) frag.append(elementoResultado(i, B.texto));
-  ul.replaceChildren(frag);
+  B.ordem = L.estado === 'lendo' ? somarOrdem(B.ordem, B.achados, peso) : ordenarAchados(B.achados, peso);
+  if (segurar) B.mostrar = Math.max(B.mostrar, B.ordem.indexOf(segurar.i) + LOTE_ROLAGEM); // o que está na tela não some
+  const lis = B.ordem.slice(0, B.mostrar).map((i) => {
+    if (!B.itens.has(i)) B.itens.set(i, elementoResultado(i, B.texto));
+    return B.itens.get(i);
+  });
+  const ul = $('#comentarios-resultados');
+  const iguais = Math.min(ul.children.length, lis.length);
+  if (lis.slice(0, iguais).every((li, k) => li === ul.children[k])) { // só cresceu (ou nada mudou)
+    while (ul.children.length > lis.length) ul.lastElementChild.remove();
+    ul.append(...lis.slice(iguais));
+  } else {
+    ul.replaceChildren(...lis);
+  }
+  segurar?.soltar();
+}
+
+/**
+ * P45: com a lista rolada, guarda o resultado do alto da tela; soltar() o põe de volta no mesmo lugar depois de a
+ * lista mudar de ordem ou de o aviso de cima mudar de altura. null = lista no começo (ou vazia): nada a segurar.
+ */
+function segurarResultado() {
+  const r = $('#comentarios-rolagem');
+  if (r.scrollTop <= 0) return null;
+  const topo = r.getBoundingClientRect().top;
+  const li = [...$('#comentarios-resultados').children].find((x) => x.getBoundingClientRect().bottom > topo);
+  if (!li || !li.previousElementSibling) return null;
+  const y = li.getBoundingClientRect().top;
+  return {
+    i: Number(li.dataset.i),
+    soltar() { if (li.isConnected) r.scrollTop += li.getBoundingClientRect().top - y; },
+  };
 }
 
 /** P44: perto do fim dos resultados desenhados, desenha mais (vídeo grande pode ter milhares). */
@@ -6862,6 +6933,7 @@ function ligarEventos() {
     if (!ev.target.value.trim() && COM.busca.texto) rodarBuscaComentarios('');
   });
   $('#comentarios-busca-aviso-botao').addEventListener('click', (ev) => acaoAvisoBusca(ev.currentTarget.dataset.acao));
+  $('#comentarios-busca-parar').addEventListener('click', pararLeituraComentarios);
   $('#comentarios-resultados').addEventListener('click', (ev) => {
     const li = ev.target.closest?.('.comentario-resultado');
     if (li) irParaComentario(Number(li.dataset.i));

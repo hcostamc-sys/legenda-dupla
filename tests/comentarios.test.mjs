@@ -349,3 +349,36 @@ test('P44: textos da leitura completa', async () => {
   assert.match(textoLeituraParada('recusado'), /Espere alguns minutos/);
   assert.match(textoLeituraParada('outra coisa'), /continuar de onde parou/);
 });
+
+// ---------------------------------------------------------------- P45: resultados durante a leitura
+
+test('lotesNovos: segura o lote incompleto até a leitura acabar, sem repetir nem pular comentário', async () => {
+  const { lotesNovos } = await import('../js/comentarios.js');
+  const lim = { maxItens: 3, maxCar: 1000, corte: 99 };
+  const lista = Array.from({ length: 5 }, (_, i) => ({ texto: `t${i}` }));
+  let r = lotesNovos(lista, 0, false, lim);
+  assert.deepEqual([r.lotes.map((l) => l.map((x) => x.i)), r.ate], [[[0, 1, 2]], 3]);
+  assert.deepEqual(lotesNovos(lista, 3, false, lim), { lotes: [], ate: 3 });
+  lista.push({ texto: '' }, { texto: 't6' }, { texto: 't7' });
+  r = lotesNovos(lista, 3, false, lim); // o vazio não conta
+  assert.deepEqual([r.lotes.map((l) => l.map((x) => x.i)), r.ate], [[[3, 4, 6]], 7]);
+  r = lotesNovos(lista, r.ate, true, lim);
+  assert.deepEqual([r.lotes, r.ate], [[[{ i: 7, t: 't7' }]], 8]);
+  assert.deepEqual(lotesNovos(lista, 8, true, lim), { lotes: [], ate: 8 });
+  assert.deepEqual(lotesNovos([], 0, false, lim), { lotes: [], ate: 0 });
+});
+
+test('somarOrdem: o que está na tela fica no lugar e os novos vão para o fim, já ordenados', async () => {
+  const { somarOrdem } = await import('../js/comentarios.js');
+  const m = new Map([[4, 1], [2, 0], [9, 0], [7, 0]]);
+  assert.deepEqual(somarOrdem([], m, (i) => i), [9, 7, 2, 4]);
+  assert.deepEqual(somarOrdem([4, 2], m, (i) => i), [4, 2, 9, 7]);
+  assert.deepEqual(somarOrdem([4, 2, 9, 7], m), [4, 2, 9, 7]);
+});
+
+test('textoLendoBusca: achados até agora e andamento da leitura', async () => {
+  const { textoLendoBusca } = await import('../js/comentarios.js');
+  assert.equal(textoLendoBusca(0, 2273, 6748), 'Nenhum resultado até agora · lidos 2.273 de 6.748');
+  assert.equal(textoLendoBusca(1, 2273, 6748), '1 resultado · lidos 2.273 de 6.748');
+  assert.equal(textoLendoBusca(1200, 2273, -1), '1.200 resultados · lidos 2.273');
+});
