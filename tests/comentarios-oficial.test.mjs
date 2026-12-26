@@ -1,8 +1,8 @@
-// P48: via oficial do YouTube — erros do Google, teste da chave e medição, com fetch falso (sem rede).
+// P48: via oficial do YouTube — erros do Google, teste da chave e leitura (P49), com fetch falso (sem rede).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  lerErroYoutube, pedirYoutube, testarChaveYoutube, medirLeituraOficial, compararBusca, palavrasParaMedir, textoMedida,
+  lerErroYoutube, pedirYoutube, testarChaveYoutube, lerPelaChave, itemDaApi, FICHA_CHAVE,
 } from '../js/comentarios-oficial.js';
 
 const erro = (motivo, novo = '') => ({ error: { message: 'x', errors: [{ reason: motivo }], details: novo ? [{ reason: novo }] : [] } });
@@ -60,65 +60,91 @@ test('teste da chave: aceita, recusada, cota, falha passageira', async () => {
   assert.equal((await testarChaveYoutube('  ')).motivo, 'vazia');
 });
 
-// Vídeo falso: 250 conversas; a conversa 0 tem 7 respostas (a API manda 5), a 1 tem 2 (vêm todas).
-const comentario = (id, texto) => ({ id, snippet: { textOriginal: texto } });
-const conversas = Array.from({ length: 250 }, (_, i) => {
-  const respostas = Array.from({ length: i === 0 ? 7 : i === 1 ? 2 : 0 }, (_, k) => comentario(`c${i}.r${k}`, k === 6 ? 'o Hunter apareceu' : 'resposta'));
-  return { id: `c${i}`, respostas, texto: i % 50 === 0 && i ? 'Hunter é bom' : `comentário tanque ${i}` };
+// Vídeo falso: 250 conversas; a c0 tem 7 respostas (a conversa traz 5; o contador diz 8), a c1 tem 2 (vêm todas).
+const comentario = (id, texto, dia = 1) => ({
+  id, snippet: { textOriginal: texto, authorDisplayName: '@ana', likeCount: 3, publishedAt: `2026-01-0${dia}T00:00:00Z`, authorChannelId: { value: 'A' }, channelId: 'DONO' },
 });
+const conversas = Array.from({ length: 250 }, (_, i) => ({
+  id: `c${i}`, texto: `comentário ${i}`, quantas: i === 0 ? 8 : i === 1 ? 2 : 0,
+  // da mais nova à mais antiga, com uma repetida na c0
+  respostas: Array.from({ length: i === 0 ? 7 : i === 1 ? 2 : 0 }, (_x, k) => comentario(`c${i}.r${k}`, 'resposta', 9 - k)),
+}));
 
-function apiFalsa(pedidos, { pararEm = Infinity } = {}) {
+function apiFalsa(pedidos, falha = () => null) {
   return async (url) => {
     const u = new URL(url);
     const p = Object.fromEntries(u.searchParams);
     const recurso = u.pathname.split('/').pop();
     pedidos.push({ recurso, ...p });
-    if (pedidos.length > pararEm) return resposta(erro('quotaExceeded'), 403);
+    const f = falha?.({ recurso, ...p }, pedidos.length);
+    if (f) return f;
     if (recurso === 'videos') return resposta({ items: [{ statistics: { commentCount: '259' } }] });
-    if (recurso === 'comments') return resposta({ items: conversas.find((c) => c.id === p.parentId).respostas });
-    // searchTerms falso: só olha o comentário principal
-    const lista = p.searchTerms ? conversas.filter((c) => c.texto.toLowerCase().includes(p.searchTerms)) : conversas;
+    if (recurso === 'comments') {
+      const r = conversas.find((c) => c.id === p.parentId).respostas;
+      return resposta({ items: [...r, r[0]] });
+    }
     const de = Number(p.pageToken || 0);
     return resposta({
-      nextPageToken: de + 100 < lista.length ? String(de + 100) : undefined,
-      items: lista.slice(de, de + 100).map((c) => ({
-        id: c.id,
-        snippet: { topLevelComment: comentario(c.id, c.texto), totalReplyCount: c.respostas.length },
+      nextPageToken: de + 100 < conversas.length ? String(de + 100) : undefined,
+      items: conversas.slice(de, de + 100).map((c) => ({
+        id: c.id, snippet: { topLevelComment: comentario(c.id, c.texto), totalReplyCount: c.quantas },
         ...(c.respostas.length ? { replies: { comments: c.respostas.slice(0, 5) } } : {}),
       })),
     });
   };
 }
-
-test('medição: lê tudo, busca as respostas que faltam, conta os pedidos e compara', async () => {
+const ler = async (falha, op = {}) => {
   const pedidos = [];
-  const guardada = [{ id: 'c0' }, { id: 'c0.r6' }, { id: 'sumiu' }];
-  const m = await comFetch(apiFalsa(pedidos), () => medirLeituraOficial('k', { guardada }));
-  assert.equal(m.lidos, 259);
-  assert.equal(m.total, 259);
-  assert.deepEqual([m.pedidos.video, m.pedidos.conversas, m.pedidos.respostas], [1, 3, 1]);
-  assert.deepEqual([m.faltamRespostas, m.repetidos, m.parou], [0, 0, '']);
-  assert.deepEqual(m.app, { lidos: 3, iguais: 2 });
-  const hunter = m.buscas[0];
-  assert.deepEqual([hunter.palavra, hunter.youtube, hunter.nossas, hunter.soResposta, hunter.faltaram, hunter.faltaramSoResposta, hunter.aMais],
-    ['hunter', 4, 5, 1, 1, 1, 0]);
-  assert.equal(pedidos.length, Object.values(m.pedidos).reduce((a, b) => a + b, 0));
-  const texto = textoMedida(m);
-  assert.match(texto, /259 lidos de 259/);
-  assert.match(texto, /Iguais aos do app: 2 de 3/);
-  assert.match(texto, /Busca “hunter”: YouTube 4, leitura 5 \(1 só em resposta\)/);
+  const partes = [];
+  const fim = await comFetch(apiFalsa(pedidos, falha), () => lerPelaChave('k', 'v', { espera: 1, aoChegar: (p) => partes.push(p), ...op }));
+  return { pedidos, partes, fim, lista: partes.flatMap((p) => p.comentarios) };
+};
+
+test('leitura pela chave: tudo, sem repetir, respostas em ordem depois da conversa', async () => {
+  const { pedidos, partes, fim, lista } = await ler();
+  assert.deepEqual(fim, { estado: 'ok', falhas: 0 });
+  assert.equal(lista.length, 259);
+  assert.equal(new Set(lista.map((c) => c.id)).size, 259);
+  assert.deepEqual(pedidos.map((p) => p.recurso), ['videos', 'commentThreads', 'comments', 'commentThreads', 'commentThreads']);
+  assert.deepEqual(partes.map((p) => p.proxima), [`${FICHA_CHAVE}100`, `${FICHA_CHAVE}200`, '']);
+  assert.equal(partes[0].total, 259);
+  assert.deepEqual(lista.slice(0, 9).map((c) => c.id), ['c0', 'c0.r6', 'c0.r5', 'c0.r4', 'c0.r3', 'c0.r2', 'c0.r1', 'c0.r0', 'c1']);
+  assert.deepEqual([lista[0].respostas, lista[0].respostasNoLote, lista[1].paiId], [7, true, 'c0']);
+  assert.deepEqual([lista[20].respostas, lista[20].respostasNoLote], [0, false]);
 });
 
-test('medição parada pela cota: diz o motivo, mostra o que mediu e não compara a busca', async () => {
-  const m = await comFetch(apiFalsa([], { pararEm: 2 }), () => medirLeituraOficial('k', {}));
-  assert.equal(m.lidos, 102); // 1ª página: 100 conversas e as 2 respostas da 2ª (as da 1ª estão incompletas: viriam depois)
-  assert.equal(m.buscas.length, 0);
-  assert.match(textoMedida(m), /Parou antes do fim: cota/);
+test('leitura pela chave: para na cota com a ficha da página que faltou, e continua dela', async () => {
+  const cota = () => resposta(erro('quotaExceeded'), 403);
+  const a = await ler((p) => (p.pageToken === '200' ? cota() : null));
+  assert.deepEqual([a.fim.motivo, a.fim.proxima, a.lista.length], ['cota', `${FICHA_CHAVE}200`, 209]);
+  const b = await ler(undefined, { pagina: a.fim.proxima });
+  assert.deepEqual([b.lista.length, b.pedidos.length, b.fim.estado], [50, 1, 'ok']);
+  // Cota no meio das respostas: a página não sai pela metade
+  const c = await ler((p) => (p.recurso === 'comments' ? cota() : null));
+  assert.deepEqual([c.lista.length, c.fim.motivo, c.fim.proxima], [0, 'cota', '']);
+  // A ficha do app não vai à API
+  const d = await ler(undefined, { pagina: 'FICHA-DO-APP' });
+  assert.equal(d.pedidos[1].pageToken, undefined);
 });
 
-test('comparação e palavras da medição', () => {
-  const lista = [{ id: 'a', texto: 'Tanque' }, { id: 'a.1', paiId: 'a', texto: 'tanque' }, { id: 'b', texto: 'nada' }];
-  const r = compararBusca(lista, 'tanque', new Set(['b']));
-  assert.deepEqual([r.nossas, r.soResposta, r.faltaram, r.aMais], [1, 0, 1, 1]);
-  assert.deepEqual(palavrasParaMedir([]), ['hunter']);
+test('leitura pela chave: respostas de uma conversa que falham contam; passageira repete; desativados', async () => {
+  const a = await ler((p) => (p.recurso === 'comments' ? resposta(erro('commentNotFound'), 404) : null));
+  assert.deepEqual([a.fim, a.lista.length, a.lista[0].respostas], [{ estado: 'ok', falhas: 1 }, 257, 8]);
+  const b = await ler((_p, n) => (n === 2 ? resposta(null, 503) : null));
+  assert.deepEqual([b.fim.estado, b.lista.length, b.pedidos.length], ['ok', 259, 6]);
+  const c = await ler((p) => (p.recurso === 'commentThreads' ? resposta(erro('commentsDisabled'), 403) : null));
+  assert.equal(c.fim.estado, 'desativados');
+});
+
+test('leitura pela chave cancelada: lança e não entrega mais nada', async () => {
+  const ctl = new AbortController();
+  const partes = [];
+  await assert.rejects(comFetch(apiFalsa([]), () => lerPelaChave('k', 'v', { sinal: ctl.signal, aoChegar: (p) => { partes.push(p); ctl.abort(); } })), { name: 'AbortError' });
+  assert.equal(partes.length, 1);
+});
+
+test('item da API no formato do app', () => {
+  const c = itemDaApi({ ...comentario('x', 'oi'), snippet: { ...comentario('x', 'oi').snippet, channelId: 'A' } }, 'pai');
+  assert.deepEqual([c.id, c.paiId, c.autor, c.texto, c.curtidas, c.em, c.dono], ['x', 'pai', '@ana', 'oi', 3, Date.UTC(2026, 0, 1), true]);
+  assert.equal(itemDaApi(null).em, 0);
 });

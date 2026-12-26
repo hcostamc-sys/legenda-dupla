@@ -50,7 +50,7 @@
 | P46 | Pesquisa nos comentários: a IA começa pelo que interessa e mostra o andamento (página) | 3º pedido de 26/12 | 4 | Opus alto | P45 | testar |
 | P47 | Leitura dos comentários: não provocar a pausa do YouTube e guardar o que já leu (página) | 3º pedido de 26/12 | 4 | Opus alto | P44 | testar |
 | P48 | Comentários pela via oficial do Google — parte A: chave grátis, tutorial, teste e medição (página) | 3º pedido de 26/12 | 3 | Opus alto | nada | concluído |
-| P49 | Comentários pela via oficial — parte B: leitura e pesquisa pela chave (página) | 3º pedido de 26/12 | 4 | Opus alto | P48 e o resultado da medição | em andamento |
+| P49 | Comentários pela via oficial — parte B: leitura e pesquisa pela chave (página) | 3º pedido de 26/12 | 4 | Opus alto | P48 e o resultado da medição | testar |
 
 ## Lista normalizada (log de 28/11/2026)
 1. Folga: opções 0,18 / 0,3 / 0,45, padrão 0,3 → P01
@@ -158,3 +158,6 @@ Dividido em dois blocos porque o P39 mexe no APK e é bem maior.
 ## Pedido de 26/12/2026 (depois do P45, com um print)
 - A IA junto com a procura da palavra igual ("Hunter" em 3.747 comentários, sem nada na tela) → P46. As duas já corriam juntas; faltavam ordem e andamento.
 - Pensar fora da caixa para a pausa pedida pelo YouTube → P47 (ler devagar, parar 1 h na recusa e não reler) e P48 (via oficial, depende de uma chave nova).
+
+## Pedido de 26/12/2026 (depois do P48, com um print)
+- "Running" achou 2 resultados em 310 lidos de 6.778 e o YouTube pediu pausa → P49 (leitura pela chave) e, junto, o aviso da IA que ficava escondido atrás do aviso da pausa.

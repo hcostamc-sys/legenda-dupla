@@ -407,6 +407,8 @@ export function textoLeituraParada(motivo, minutos = 0) {
     pedido: 'A leitura foi parada antes do fim.',
     recusado: 'O YouTube pediu uma pausa na leitura. Espere alguns minutos e continue de onde parou.',
     semInternet: 'A conexão falhou no meio da leitura. Dá para continuar de onde parou.',
+    cotaYoutube: 'A cota grátis de hoje da chave do YouTube acabou; ela volta de madrugada.', // P49
+    chaveYoutube: 'O Google recusou a chave do YouTube: confira em Ajustes → Legenda e tradução.',
   }[motivo] || 'A leitura falhou no meio. Dá para continuar de onde parou.';
 }
 

@@ -4031,7 +4031,7 @@ def t_leitura_completa(browser, base, en, pt):
     chamar('ldComentariosTodos', dict(id=ID, estado='recusado', total=TOTAL, falhas=0, proxima='FICHA4000', detalhe='HTTP 403'))
     expect(aviso).to_contain_text('O YouTube pediu uma pausa')
     expect(page.locator('#comentarios-resultados > li')).to_have_count(4)
-    expect(botao).to_be_hidden()  # P47: trava de 1 h
+    expect(botao).to_have_text('Configurar')  # P47: trava de 1 h  # o da IA (P49); nada para insistir na leitura
     foto('recusado')
     page.evaluate("localStorage.removeItem('ld.pausaYoutube')")
     page.fill('#comentarios-busca-campo', 'foguete')
@@ -4402,7 +4402,7 @@ def t_leitura_guardada(browser, base, en, pt):
     # Recusado: 1 h sem pedir nada, nem pesquisando, nem reabrindo, nem em outro momento
     fim('recusado', 'F1200')
     expect(aviso).to_contain_text('a leitura fica parada por 1 h. Resultados só dos 1.200 lidos, de 3.000.')
-    expect(botao).to_be_hidden()
+    expect(botao).to_have_text('Configurar')  # o da IA (P49); nada para insistir na leitura
     foto_comentarios(page, 'p47-pausa')
     n = len(pedidos())
     buscar('vídeo')
@@ -4458,7 +4458,7 @@ def t_leitura_guardada(browser, base, en, pt):
     ctx.close()
 
 
-@caso('34. Chave do YouTube nos Ajustes: tutorial, colar, erros do Google, teste, medição e a chave do Tradutor intacta (P48)')
+@caso('34. Chave do YouTube nos Ajustes: tutorial, colar, erros do Google, teste e a chave do Tradutor intacta (P48)')
 def t_chave_youtube(browser, base, en, pt):
     os.makedirs(CAPTURAS, exist_ok=True)
     ctx, page, erros = abrir_para_comentarios(browser, base, en, pt)
@@ -4522,7 +4522,6 @@ def t_chave_youtube(browser, base, en, pt):
     campo, resultado = page.locator('#chave-ia-campo'), page.locator('#chave-ia-resultado')
     expect(page.locator('#chave-ia-titulo')).to_have_text('Chave do YouTube')
     expect(campo).to_have_value('')
-    expect(page.locator('#medir-yt')).to_be_hidden()
     campo.fill('CHAVE-YT')
     for erro, texto in [((400, 'badRequest', 'API_KEY_INVALID'), 'não reconheceu esta chave'),
                         ((403, 'accessNotConfigured', 'SERVICE_DISABLED'), 'falta ativar a “YouTube Data API v3”'),
@@ -4537,22 +4536,12 @@ def t_chave_youtube(browser, base, en, pt):
     expect(resultado).to_have_text('✓ Chave funcionando. Pronto!')
     assert all('CHAVE-YT' not in str(q) for _, q, _ in vistos) and vistos[-1][2] == 'CHAVE-YT', vistos[-1]
     expect(cartao.locator('.pm-estado')).to_have_text('Pronto')
-    # Medição provisória, com copiar
-    page.click('#medir-yt-comecar')
-    expect(page.locator('#medir-yt-copiar')).to_be_visible()
-    expect(page.locator('#medir-yt-resultado')).to_contain_text('120 lidos de 120')
-    expect(page.locator('#medir-yt-resultado')).to_contain_text('Busca “hunter”: YouTube 3, leitura 3')
-    page.locator('#medir-yt-copiar').scroll_into_view_if_needed()
-    page.wait_for_timeout(500)  # fim da animação e da rolagem
-    page.screenshot(path=os.path.join(CAPTURAS, 'p48-medida.png'))
-    page.click('#medir-yt-copiar')
-    assert 'Medição P48' in page.evaluate('navigator.clipboard.readText()')
+    expect(cartao.locator('.pm-texto')).to_contain_text('lê o vídeo inteiro por esta chave')
     page.click('#chave-ia-fechar')
     # A do Tradutor continua igual, na mesma janela
     page.locator('#painel-ajustes .cartao-ia:not(.cartao-youtube) .ia-inserir').click()
     expect(page.locator('#chave-ia-titulo')).to_have_text('Chave do Tradutor com IA')
     expect(campo).to_have_value('GEMINI')
-    expect(page.locator('#medir-yt')).to_be_hidden()
     page.click('#chave-ia-como')
     expect(page.locator('#tela-tutorial-ia')).to_be_visible()
     page.click('#tutorial-ia-fechar')
@@ -4565,6 +4554,162 @@ def t_chave_youtube(browser, base, en, pt):
     expect(cartao.locator('.pm-estado')).to_have_text('Indisponível')
     assert 'GEMINI' in page.evaluate("localStorage.getItem('ld.chaveGemini')")
     assert not erros, erros
+    ctx.close()
+
+
+@caso('35. Leitura pela chave do YouTube: inteira, sem descanso nem trava, respostas, cota no meio, reserva do app e aviso da IA (P49)')
+def t_leitura_pela_chave(browser, base, en, pt):
+    os.makedirs(CAPTURAS, exist_ok=True)
+    ctx, page, erros = abrir_para_comentarios(browser, base, en, pt)
+    N, vistos, modo = 2400, [], {'falha': None, 'segurar': None, 'novos': 0}
+    data = lambda k: time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(1766000000 - k * 60))
+    com = lambda id_, texto, k: dict(id=id_, snippet=dict(textOriginal=texto, authorDisplayName=f'@p{id_}', likeCount=k % 7, publishedAt=data(k)))
+    texto = lambda i: f'Comentário {i} sobre ' + ('gatos' if i % 100 == 0 else 'o vídeo')
+    cab = {'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*'}
+
+    def conversa(i):  # a c1200 tem 7 respostas; a conversa só traz 5
+        n = 7 if i == 1200 else 0
+        r = [com(f'c{i}.r{k}', 'resposta com zebra' if k == 6 else 'resposta', i) for k in range(n)]
+        return r, dict(id=f'c{i}', snippet=dict(totalReplyCount=n, topLevelComment=com(f'c{i}', texto(i), i)), **({'replies': dict(comments=r[:5])} if n else {}))
+
+    def api(route):
+        if route.request.method == 'OPTIONS':
+            return route.fulfill(status=200, headers=cab)
+        u = urlparse(route.request.url)
+        q = {k: v[0] for k, v in parse_qs(u.query).items()}
+        recurso = u.path.split('/')[-1]
+        vistos.append((recurso, q.get('pageToken', '')))
+        if modo['falha'] and modo['falha'](recurso, q):
+            return route.fulfill(status=403, headers=cab, content_type='application/json', body=json.dumps({'error': {'errors': [{'reason': modo['motivo']}]}}))
+        if recurso == 'videos':
+            corpo = {'items': [{'statistics': {'commentCount': str(N + 7 + modo['novos'])}}]}
+        elif recurso == 'comments':
+            corpo = {'items': conversa(int(q['parentId'][1:]))[0]}
+        else:
+            de = int(q.get('pageToken', 0))
+            ordem = [*range(9000, 9000 + modo['novos']), *range(N)]
+            corpo = {'items': [conversa(i)[1] for i in ordem[de:de + 100]], **({'nextPageToken': str(de + 100)} if de + 100 < len(ordem) else {})}
+        route.fulfill(status=200, headers=cab, content_type='application/json', body=json.dumps(corpo))
+
+    page.route('https://youtube.googleapis.com/**', api)
+    pedidos = lambda: [m for m in page.evaluate('window.__msgs') if m.get('acao') == 'comentariosTodos']
+    aviso, botao = page.locator('#comentarios-busca-aviso-texto'), page.locator('#comentarios-busca-aviso-botao')
+    linha, itens = page.locator('#comentarios-busca-estado'), page.locator('#comentarios-resultados > li')
+    por_chave = lambda ok=True: page.evaluate("(ok) => localStorage.setItem('ld.chaveYoutube', JSON.stringify({ chave: 'K', ok, testadaEm: '' }))", ok)
+    limpar = lambda: page.evaluate("new Promise((ok) => { const r = indexedDB.deleteDatabase('ld-leituras'); r.onsuccess = r.onerror = r.onblocked = ok; })")
+
+    def buscar(t):
+        page.fill('#comentarios-busca-campo', t)
+        page.press('#comentarios-busca-campo', 'Enter')
+
+    # Trava do app em vigor (a print do Heric) e descanso ligado: pela chave, lê tudo direto
+    por_chave()
+    page.evaluate("localStorage.setItem('ld.pausaYoutube', JSON.stringify({ ate: Date.now() + 3600000, recusas: [Date.now()] }))")
+    abrir_lupa(page, base, N, '&descansoMs=60000')
+    expect(linha).to_contain_text('Todos os 2.407 comentários lidos', timeout=15000)
+    assert not pedidos(), pedidos()
+    assert len(vistos) == 26, len(vistos)  # número do vídeo, 24 páginas e as respostas da c1200
+    buscar('gatos')
+    expect(itens).to_have_count(24)
+    expect(aviso).to_contain_text('Busca simples')
+    foto_comentarios(page, 'p49-lido')
+    # Resultado que é uma resposta: abre a conversa, com as respostas do lote, sem pedir nada ao app
+    buscar('zebra')
+    expect(itens).to_have_count(1)
+    itens.first.click()
+    achada = page.locator('#comentarios-lista-recentes li[data-id="c1200.r6"]')
+    expect(achada).to_be_in_viewport()
+    expect(page.locator('#comentarios-lista-recentes > li[data-id="c1200"] .comentario-respostas > li')).to_have_count(7)
+    foto_comentarios(page, 'p49-resposta')
+    ver = page.locator('#comentarios-lista-recentes > li[data-id="c1200"] .comentario-ver-respostas')
+    ver.click()
+    expect(achada).to_be_hidden()
+    ver.click()
+    expect(achada).to_be_visible()
+    # Conversa aberta pelo botão, sem vir de um resultado
+    page.click('#comentarios-lupa')
+    buscar('Comentário 1201 ')
+    itens.first.click()
+    # Guardada: na hora, sem pedido; "Buscar novos" também vai pela chave e para nos conhecidos
+    page.wait_for_timeout(300)
+    page.evaluate("""new Promise((ok) => { const r = indexedDB.open('ld-leituras', 1); r.onsuccess = () => { const t = r.result.transaction('leituras', 'readwrite'); const s = t.objectStore('leituras');
+        const g = s.getAll(); g.onsuccess = () => s.put({ ...g.result[0], em: Date.now() - 3 * 3600000 }); t.oncomplete = () => { r.result.close(); ok(); }; }; })""")
+    vistos.clear()
+    modo['novos'] = 30
+    abrir_lupa(page, base, N)
+    expect(botao).to_have_text('Buscar novos')
+    assert not vistos, vistos
+    botao.click()
+    expect(linha).to_contain_text('Todos os 2.437 comentários lidos')
+    assert [r for r, _ in vistos] == ['videos', 'commentThreads'] and not pedidos(), (vistos, pedidos())
+    modo['novos'] = 0
+    # Cota acabou no meio: para, diz o motivo e não perde o que leu; a IA sem chave aparece junto
+    limpar()
+    modo.update(falha=lambda r, q: q.get('pageToken') == '1000', motivo='quotaExceeded')
+    abrir_lupa(page, base, N)
+    buscar('gatos')
+    expect(aviso).to_contain_text('A cota grátis de hoje da chave do YouTube acabou; ela volta de madrugada. Resultados só dos 1.000 lidos, de 2.407. Busca simples', timeout=15000)
+    expect(botao).to_have_text('Configurar')
+    expect(itens).to_have_count(10)
+    assert not pedidos(), pedidos()
+    foto_comentarios(page, 'p49-cota-no-meio')
+    # A cota voltou: continua da página que faltou
+    modo['falha'] = None
+    page.wait_for_timeout(300)
+    vistos.clear()
+    abrir_lupa(page, base, N)
+    expect(linha).to_contain_text('Todos os 2.407 comentários lidos', timeout=15000)
+    assert vistos[0] == ('commentThreads', '1000'), vistos[0]
+    # Cota acabada desde o começo: a leitura do app, com o motivo
+    limpar()
+    page.evaluate("localStorage.removeItem('ld.pausaYoutube')")
+    modo['falha'] = lambda r, q: True
+    abrir_lupa(page, base, N)
+    esperar(lambda: pedidos(), msg='a leitura do app')
+    assert pedidos()[-1]['pagina'] == '', pedidos()
+    chamar_pagina(page, 'ldComentariosTodos', dict(id=ID, parte=True, total=2407, comentarios=[dict(id=f'c{i}', paiId='', autor='@a', curtidas=0, texto=texto(i)) for i in range(300)], proxima='FAPP'))
+    expect(aviso).to_contain_text('A cota grátis de hoje da chave do YouTube acabou; ela volta de madrugada. A leitura vai devagar')
+    foto_comentarios(page, 'p49-reserva')
+    # Recusa do app com a chave fora: a trava vale, e o aviso da IA não some atrás dela
+    chamar_pagina(page, 'ldComentariosTodos', dict(id=ID, estado='recusado', total=-1, falhas=0, proxima='FAPP', detalhe=''))
+    buscar('gatos')
+    expect(aviso).to_contain_text('a leitura fica parada por 1 h. Resultados só dos 300 lidos, de 2.407. Busca simples')
+    foto_comentarios(page, 'p49-pausa-e-ia')
+    # Com a chave de volta, a leitura pela metade do app dá lugar à inteira, apesar da trava
+    modo['falha'] = None
+    page.wait_for_timeout(300)
+    abrir_lupa(page, base, N)
+    expect(linha).to_contain_text('Todos os 2.407 comentários lidos', timeout=15000)
+    assert not pedidos(), pedidos()
+    # Chave recusada: o cartão volta a "Indisponível" e o app assume
+    limpar()
+    page.evaluate("localStorage.removeItem('ld.pausaYoutube')")
+    modo.update(falha=lambda r, q: True, motivo='keyInvalid')
+    abrir_lupa(page, base, N)
+    esperar(lambda: pedidos(), msg='o app assumiu')
+    expect(aviso).to_contain_text('O Google recusou a chave do YouTube')
+    assert page.evaluate("JSON.parse(localStorage.getItem('ld.chaveYoutube')).ok") is False
+    # Falha da internet no meio, com a aba "Mais recentes" no fim do que foi lido: sem laço de pedidos
+    limpar()
+    por_chave()
+    modo['falha'] = None
+    page.unroute('https://youtube.googleapis.com/**')
+    page.route('https://youtube.googleapis.com/**', lambda r: r.abort() if 'pageToken=100' in r.request.url else api(r))
+    abrir_lupa(page, base, N)
+    expect(botao).to_have_text('Continuar lendo', timeout=15000)
+    buscar('Comentário 99 ')
+    itens.first.click()
+    page.wait_for_timeout(800)
+    page.evaluate("(() => { const r = document.querySelector('#comentarios-rolagem'); r.scrollTop = r.scrollHeight; })()")
+    expect(page.locator('#comentarios-tentar')).to_be_visible()
+    vistos.clear()
+    page.wait_for_timeout(1500)
+    assert not vistos, vistos
+    page.unroute('https://youtube.googleapis.com/**')
+    page.route('https://youtube.googleapis.com/**', api)
+    page.click('#comentarios-tentar')
+    expect(page.locator('#comentarios-lista-recentes > li[data-id="c105"]')).to_be_attached(timeout=15000)
+    assert not pedidos() and not erros, (pedidos(), erros)
     ctx.close()
 
 
@@ -4634,6 +4779,7 @@ def main():
         t_ia_por_onde_interessa(browser, base, en, pt)
         t_leitura_guardada(browser, base, en, pt)
         t_chave_youtube(browser, base, en, pt)
+        t_leitura_pela_chave(browser, base, en, pt)
         browser.close()
     srv.shutdown()
     shutil.rmtree(pasta, ignore_errors=True)

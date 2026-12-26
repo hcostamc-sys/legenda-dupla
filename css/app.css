@@ -2094,13 +2094,9 @@ html[data-troca="volta"]::view-transition-old(root) { animation-name: vt-recua-d
 .chave-ia-resultado.testando { display: flex; align-items: center; gap: 10px; }
 .roda.roda-mini { width: 20px; height: 20px; margin: 0; border-width: 3px; flex: none; }
 #tela-chave-ia .dialogo-botoes .btn[hidden] { display: none; }
-/* P48: chave do YouTube (tutorial com os links nos passos e medição provisória) */
+/* P48: chave do YouTube (tutorial com os links nos passos) */
 .caixa-chave-ia { max-height: calc(100dvh - 32px); overflow-y: auto; }
 .passos-ia .tutorial-ia-abrir { margin-top: 8px; border-color: var(--ambar); color: var(--ambar); }
-.medir-yt { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--borda); }
-.medir-yt .btn { width: 100%; }
-.medir-yt .btn[hidden], .medir-yt[hidden] { display: none; }
-.medir-yt-resultado { margin: 10px 0; padding: 8px 10px; border-radius: 10px; background: var(--fundo-3); font: inherit; font-size: 13px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
 .link-ia { display: block; margin: 12px auto 0; background: none; border: 0; color: var(--ambar); text-decoration: underline; font-size: 15px; min-height: 40px; cursor: pointer; }
 .passos-ia { padding-left: 24px; margin: 8px 0 14px; font-size: 16px; line-height: 1.5; }
 .passos-ia li { margin: 0 0 10px; }

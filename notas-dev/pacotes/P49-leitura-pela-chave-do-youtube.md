@@ -1,5 +1,5 @@
 # P49 — Comentários pela via oficial do Google — parte B: leitura e pesquisa pela chave
-Status: em andamento
+Status: testar (26/12/2026; página `ld-v86`)
 Modelo: Opus alto
 Depende de: P48 concluído e o resultado da medição
 
@@ -40,3 +40,8 @@ Com a chave do YouTube aceita, a janela de comentários lê o vídeo inteiro pel
 
 ## Ao terminar
 Regra 9 do CLAUDE.md (sem APK).
+
+## Resultado (26/12/2026)
+- `node --test`: 196 de 197 (o de desempenho falha neste Windows, como antes). Suíte de tela: 49 de 50 (o caso 29, do P43, já falhava). Caso novo 35: leitura inteira com a trava em vigor, respostas, buscar novos, cota no meio, reserva do app, chave recusada, internet caindo.
+- Aviso da pausa e aviso da IA aparecem juntos (item 6).
+- Só no celular: a leitura com a chave de verdade dentro da janela de comentários e os relacionados pela IA em 6.781 comentários.

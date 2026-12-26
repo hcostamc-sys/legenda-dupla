@@ -2,14 +2,12 @@
 // pessoa (P48). A chave fica só no celular e vai no cabeçalho x-goog-api-key, nunca no endereço nem em log.
 // Documentação consultada em 26/12/2026: developers.google.com/youtube/v3/docs/commentThreads/list, /comments/list,
 // /errors e /determine_quota_cost. Cota grátis: 10.000 unidades por dia; cada pedido daqui custa 1.
-// Parte 1: teste da chave e medição. A leitura da janela de comentários ainda não passa por aqui.
+// P49: com a chave aceita, a leitura para a pesquisa nos comentários passa por aqui (lerComChave em app.js).
 import { limparChave } from './traducao.js';
-import { buscarSimples, palavrasBusca } from './comentarios.js';
 
 const URL_YOUTUBE = 'https://youtube.googleapis.com/youtube/v3/';
 const TEMPO_MS = 20000;
-export const VIDEO_MEDIDA = '4GMTBVa3p3c'; // o vídeo do pedido do Heric (6.762 comentários)
-const MEDIDA_MAX_PEDIDOS = 1500; // teto da medição: 15% da cota do dia
+const VIDEO_TESTE = '4GMTBVa3p3c'; // vídeo público usado no teste da chave
 
 const semRede = () => typeof navigator !== 'undefined' && navigator.onLine === false;
 
@@ -63,10 +61,10 @@ export function lerErroYoutube(status, corpo) {
  * Devolve { ok: true, dados } ou { ok: false, motivo, texto }. Cancelado por `sinal`: lança AbortError.
  */
 export async function pedirYoutube(chave, recurso, params, { sinal, tempo = TEMPO_MS } = {}) {
+  if (sinal?.aborted) throw new DOMException('cancelado', 'AbortError');
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), tempo);
   const aoCancelar = () => ctl.abort();
-  if (sinal?.aborted) ctl.abort();
   sinal?.addEventListener('abort', aoCancelar, { once: true });
   try {
     const resp = await fetch(`${URL_YOUTUBE}${recurso}?${new URLSearchParams(params)}`, {
@@ -111,140 +109,103 @@ async function pedirComCalma(chave, recurso, params, { sinal, espera = 1500 } = 
  */
 export async function testarChaveYoutube(chave, sinal, { espera = 1500 } = {}) {
   if (!limparChave(chave)) return { ok: false, motivo: 'vazia', texto: 'Cole a chave antes de salvar.' };
-  const r = await pedirComCalma(chave, 'commentThreads', { part: 'id', videoId: VIDEO_MEDIDA, maxResults: 1 }, { sinal, espera });
+  const r = await pedirComCalma(chave, 'commentThreads', { part: 'id', videoId: VIDEO_TESTE, maxResults: 1 }, { sinal, espera });
   if (r.ok || ['desativados', 'indisponivel', 'ritmo'].includes(r.motivo)) return { ok: true, texto: 'Chave funcionando.' };
   if (r.motivo === 'cota') return { ok: true, cota: true, texto: 'Chave funcionando, mas a cota grátis de hoje acabou. Volta a funcionar amanhã de madrugada.' };
   return r;
 }
 
-// ============================================================ medição (provisória: sai na parte 2 do P48)
-// Responde, com números do celular do Heric, o que a documentação não diz: quantos pedidos gasta a leitura inteira,
-// se vem tudo, se os ids são os mesmos do app e se searchTerms acha tudo o que a busca simples acha.
+// ============================================================ leitura do vídeo inteiro (P49)
+// Medido no celular do Heric em 26/12/2026 (vídeo de 6.781 comentários): vieram todos, com 128 pedidos em 39 s, um de
+// cada vez, e com os mesmos ids da leitura do app.
 
-const paraItem = (c, paiId = '') => ({ id: c?.id || '', paiId, texto: String(c?.snippet?.textOriginal ?? c?.snippet?.textDisplay ?? '') });
+/** Começo das fichas daqui: as da leitura do app (P44) são outras, e uma não serve no lugar da outra. */
+export const FICHA_CHAVE = 'yt:';
+const RESPOSTAS_JUNTAS = 4; // conversas com as respostas pedidas ao mesmo tempo
+const PARAM_TODOS = ['cota', 'chave', 'desligada', 'limite', 'ritmo', 'rede', 'demora', 'servidor']; // vale para todos os pedidos
 
-/** Palavras para testar searchTerms: a do pedido (hunter), uma comum e uma rara, tiradas dos próprios comentários. */
-export function palavrasParaMedir(lista) {
-  const vezes = new Map();
-  for (const c of lista) {
-    for (const p of new Set(palavrasBusca(c.texto))) if (/^[a-z]{5,12}$/.test(p)) vezes.set(p, (vezes.get(p) || 0) + 1);
-  }
-  const perto = (alvo) => [...vezes].filter(([p]) => p !== 'hunter')
-    .sort((a, b) => Math.abs(a[1] - alvo) - Math.abs(b[1] - alvo) || (a[0] < b[0] ? -1 : 1))[0]?.[0];
-  return [...new Set(['hunter', perto(60), perto(6)].filter(Boolean))];
-}
-
-/**
- * Compara o que searchTerms trouxe (ids das conversas) com a busca simples na leitura inteira.
- * nossas = conversas com a palavra; soResposta = as que só a têm numa resposta; faltaram = o YouTube não trouxe;
- * aMais = o YouTube trouxe e a busca simples não acha.
- */
-export function compararBusca(lista, palavra, idsYoutube) {
-  const principal = new Set();
-  const todas = new Set();
-  for (const { i } of buscarSimples(lista, palavra)) {
-    const c = lista[i];
-    todas.add(c.paiId || c.id);
-    if (!c.paiId) principal.add(c.id);
-  }
-  const soResposta = [...todas].filter((id) => !principal.has(id));
+/** Comentário da API no formato do app (ComentariosTexto.Item). A API não diz fixado, coração nem verificado. */
+export function itemDaApi(c, paiId = '') {
+  const s = c?.snippet || {};
+  const canal = s.authorChannelId?.value;
   return {
-    palavra, youtube: idsYoutube.size, nossas: todas.size, soResposta: soResposta.length,
-    faltaram: [...todas].filter((id) => !idsYoutube.has(id)).length,
-    faltaramSoResposta: soResposta.filter((id) => !idsYoutube.has(id)).length,
-    aMais: [...idsYoutube].filter((id) => !todas.has(id)).length,
+    id: c?.id || '', paiId, autor: s.authorDisplayName || '', texto: String(s.textOriginal ?? s.textDisplay ?? ''),
+    curtidas: Number(s.likeCount) || 0, em: Date.parse(s.publishedAt) || 0, respostas: 0, respostasPagina: '',
+    dono: !!canal && canal === s.channelId,
   };
 }
+
+/** Todas as respostas de uma conversa. { ok, lista } ou a falha do pedido. */
+async function respostasDaConversa(chave, id, op) {
+  const lista = [];
+  let pageToken = '';
+  do {
+    const r = await pedirComCalma(chave, 'comments',
+      { part: 'snippet', parentId: id, maxResults: 100, textFormat: 'plainText', ...(pageToken && { pageToken }) }, op);
+    if (!r.ok) return r;
+    lista.push(...(r.dados.items || []));
+    pageToken = r.dados.nextPageToken || '';
+  } while (pageToken);
+  return { ok: true, lista };
+}
+
+const ESTADO_DO_MOTIVO = { desativados: 'desativados', indisponivel: 'indisponivel' };
 
 /**
- * Lê o vídeo inteiro pela API, um pedido de cada vez, e devolve os números. guardada: lista da leitura do app
- * (P47) ou null. aoAndar(lidos, pedidos) a cada resposta. Parou no meio: parou = texto do motivo, com o que já mediu.
+ * Lê os comentários do vídeo, do mais novo ao mais antigo, cada conversa seguida das respostas (da mais antiga à mais
+ * nova). aoChegar({ comentarios, proxima, total }) a cada página; pagina = ficha de onde continuar.
+ * Devolve { estado: 'ok', falhas } ou { estado, motivo, texto, falhas, proxima }: a página interrompida não sai, e a
+ * ficha dela volta em proxima. falhas = conversas cujas respostas não vieram. Cancelado por `sinal`: AbortError.
  */
-export async function medirLeituraOficial(chave, { video = VIDEO_MEDIDA, guardada = null, sinal, aoAndar = () => {}, espera = 1500 } = {}) {
-  const m = {
-    video, total: -1, lidos: 0, conversas: 0, pedidos: { video: 0, conversas: 0, respostas: 0, busca: 0 },
-    msLeitura: 0, repetidos: 0, faltamRespostas: 0, app: null, buscas: [], parou: '',
-  };
-  const lista = [];
-  const ids = new Set();
-  const por = (c, paiId) => {
-    const item = paraItem(c, paiId);
-    if (ids.has(item.id)) { m.repetidos++; return; }
-    ids.add(item.id);
-    lista.push(item);
-  };
-  const pedir = async (tipo, recurso, params) => {
-    const p = m.pedidos;
-    if (p.video + p.conversas + p.respostas + p.busca >= MEDIDA_MAX_PEDIDOS) { m.parou = `teto de ${MEDIDA_MAX_PEDIDOS} pedidos`; return null; }
-    p[tipo]++;
-    const r = await pedirComCalma(chave, recurso, params, { sinal, espera });
-    if (!r.ok) { m.parou = `${r.motivo}: ${r.texto}`; return null; }
-    aoAndar(lista.length, p.video + p.conversas + p.respostas + p.busca);
-    return r.dados;
-  };
-  /** Todas as páginas de uma lista. false = parou antes do fim. */
-  const paginas = async (tipo, recurso, params, cada) => {
-    let pageToken = '';
-    do {
-      const d = await pedir(tipo, recurso, pageToken ? { ...params, pageToken } : params);
-      if (!d) return false;
-      for (const item of d.items || []) cada(item);
-      pageToken = d.nextPageToken || '';
-    } while (pageToken);
-    return true;
-  };
-
-  const v = await pedir('video', 'videos', { part: 'statistics', id: video });
-  if (!v) return m;
-  m.total = Number(v.items?.[0]?.statistics?.commentCount ?? -1);
-  const inicio = Date.now();
-  const incompletas = [];
-  let inteira = await paginas('conversas', 'commentThreads',
-    { part: 'snippet,replies', videoId: video, order: 'time', maxResults: 100, textFormat: 'plainText' }, (t) => {
-      m.conversas++;
-      por(t?.snippet?.topLevelComment, '');
-      const vieram = t?.replies?.comments || [];
-      const quantas = Number(t?.snippet?.totalReplyCount) || 0;
-      if (vieram.length >= quantas) for (const c of vieram) por(c, t.id);
-      else incompletas.push({ id: t.id, quantas });
-    });
-  for (const { id, quantas } of incompletas) {
-    if (!inteira) break;
-    const antes = lista.length;
-    inteira = await paginas('respostas', 'comments', { part: 'snippet', parentId: id, maxResults: 100, textFormat: 'plainText' }, (c) => por(c, id));
-    m.faltamRespostas += Math.max(0, quantas - (lista.length - antes));
+export async function lerPelaChave(chave, video, { pagina = '', sinal, aoChegar = () => {}, espera = 1500 } = {}) {
+  const op = { sinal, espera };
+  let ficha = pagina.startsWith(FICHA_CHAVE) ? pagina.slice(FICHA_CHAVE.length) : '';
+  let falhas = 0;
+  let total = -1;
+  const parar = (r) => ({
+    estado: ESTADO_DO_MOTIVO[r.motivo] || (semRede() ? 'semInternet' : 'erro'),
+    motivo: r.motivo, texto: r.texto, falhas, proxima: ficha && FICHA_CHAVE + ficha,
+  });
+  if (!ficha) { // o número do vídeo; sem ele, a leitura segue e vale o da janela
+    const r = await pedirComCalma(chave, 'videos', { part: 'statistics', id: video }, op);
+    if (r.ok) total = Number(r.dados.items?.[0]?.statistics?.commentCount ?? -1);
+    else if (PARAM_TODOS.includes(r.motivo)) return parar(r);
   }
-  m.msLeitura = Date.now() - inicio;
-  m.lidos = lista.length;
-  if (guardada?.length) {
-    const doApp = guardada.map((c) => c?.id).filter(Boolean);
-    m.app = { lidos: doApp.length, iguais: doApp.filter((id) => ids.has(id)).length };
-  }
-  if (!inteira) return m; // sem a lista inteira, comparar a busca não prova nada
-  for (const palavra of palavrasParaMedir(lista)) {
-    const achadas = new Set();
-    const antes = m.pedidos.busca;
-    if (!await paginas('busca', 'commentThreads', { part: 'id', videoId: video, order: 'time', maxResults: 100, searchTerms: palavra }, (t) => achadas.add(t.id))) break;
-    m.buscas.push({ ...compararBusca(lista, palavra, achadas), pedidos: m.pedidos.busca - antes });
-  }
-  return m;
-}
-
-/** O resultado em texto, para a tela e para copiar. Sem a chave e sem o texto dos comentários. */
-export function textoMedida(m) {
-  const n = (x) => Number(x).toLocaleString('pt-BR');
-  const p = m.pedidos;
-  const l = [
-    `Medição P48 · vídeo ${m.video}`,
-    `Comentários: ${n(m.lidos)} lidos de ${m.total >= 0 ? n(m.total) : '?'} (${n(m.conversas)} conversas)`,
-    `Pedidos: ${n(p.video + p.conversas + p.respostas + p.busca)} (conversas ${n(p.conversas)}, respostas ${n(p.respostas)}, busca ${n(p.busca)})`,
-    `Tempo da leitura: ${n(Math.round(m.msLeitura / 1000))} s`,
-    `Respostas que não vieram: ${n(m.faltamRespostas)} · repetidos: ${n(m.repetidos)}`,
-    m.app ? `Iguais aos do app: ${n(m.app.iguais)} de ${n(m.app.lidos)}` : 'Iguais aos do app: sem leitura guardada para comparar',
-  ];
-  for (const b of m.buscas) {
-    l.push(`Busca “${b.palavra}”: YouTube ${n(b.youtube)}, leitura ${n(b.nossas)} (${n(b.soResposta)} só em resposta); faltaram ${n(b.faltaram)} (${n(b.faltaramSoResposta)} só em resposta), a mais ${n(b.aMais)}; ${n(b.pedidos)} ${b.pedidos === 1 ? 'pedido' : 'pedidos'}`);
-  }
-  if (m.parou) l.push(`Parou antes do fim: ${m.parou}`);
-  return l.join('\n');
+  do {
+    const r = await pedirComCalma(chave, 'commentThreads', {
+      part: 'snippet,replies', videoId: video, order: 'time', maxResults: 100, textFormat: 'plainText', ...(ficha && { pageToken: ficha }),
+    }, op);
+    if (!r.ok) return parar(r);
+    const conversas = (r.dados.items || []).map((t) => ({
+      id: t.id, principal: itemDaApi(t.snippet?.topLevelComment), quantas: Number(t.snippet?.totalReplyCount) || 0, respostas: t.replies?.comments || [],
+    }));
+    // A conversa traz só as primeiras respostas: as que têm mais são pedidas à parte.
+    const fila = conversas.filter((c) => c.respostas.length < c.quantas);
+    let parou = null;
+    const trabalhar = async () => {
+      while (fila.length && !parou) {
+        const c = fila.shift();
+        const x = await respostasDaConversa(chave, c.id, op);
+        if (x.ok) c.respostas = x.lista;
+        else if (PARAM_TODOS.includes(x.motivo)) parou = x;
+        else { falhas++; c.faltou = true; }
+      }
+    };
+    await Promise.all(Array.from({ length: RESPOSTAS_JUNTAS }, trabalhar));
+    if (parou) return parar(parou);
+    const comentarios = [];
+    for (const c of conversas) {
+      const ids = new Set();
+      const respostas = c.respostas.map((x) => itemDaApi(x, c.id)).filter((x) => x.id && !ids.has(x.id) && ids.add(x.id));
+      respostas.sort((a, b) => a.em - b.em);
+      // O contador do YouTube passa do que ele entrega (medição): na tela, vale o que veio.
+      Object.assign(c.principal, { respostas: c.faltou ? c.quantas : respostas.length, respostasNoLote: respostas.length > 0 });
+      comentarios.push(c.principal, ...respostas);
+    }
+    const seguinte = r.dados.nextPageToken || '';
+    if (seguinte && seguinte === ficha) return { ...parar({ motivo: 'pedido', texto: 'O YouTube repetiu a mesma página.' }), proxima: '' };
+    ficha = seguinte;
+    aoChegar({ comentarios, proxima: ficha && FICHA_CHAVE + ficha, total });
+  } while (ficha);
+  return { estado: 'ok', falhas };
 }
