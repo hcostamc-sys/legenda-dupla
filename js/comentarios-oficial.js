@@ -2,7 +2,7 @@
 // pessoa (P48). A chave fica só no celular e vai no cabeçalho x-goog-api-key, nunca no endereço nem em log.
 // Documentação consultada em 26/12/2026: developers.google.com/youtube/v3/docs/commentThreads/list, /comments/list,
 // /errors e /determine_quota_cost. Cota grátis: 10.000 unidades por dia; cada pedido daqui custa 1.
-// P49: com a chave aceita, a leitura para a pesquisa nos comentários passa por aqui (lerComChave em app.js).
+// P49: a leitura para a pesquisa nos comentários passa por aqui (lerComChave em app.js); P52: e só por aqui.
 import { limparChave } from './traducao.js';
 
 const URL_YOUTUBE = 'https://youtube.googleapis.com/youtube/v3/';
@@ -85,6 +85,18 @@ export async function pedirYoutube(chave, recurso, params, { sinal, tempo = TEMP
     clearTimeout(timer);
     sinal?.removeEventListener('abort', aoCancelar);
   }
+}
+
+/** P52: quando a cota do dia recomeça (ms): a próxima meia-noite do Pacífico, a do Google. */
+export function voltaDaCota(agora = Date.now()) {
+  const relogio = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', hourCycle: 'h23', hour: 'numeric', minute: 'numeric', second: 'numeric' });
+  const doDia = (ms) => {
+    const p = Object.fromEntries(relogio.formatToParts(ms).map((x) => [x.type, Number(x.value)]));
+    return ((p.hour * 60 + p.minute) * 60 + p.second) * 1000;
+  };
+  const volta = Math.floor(agora / 1000) * 1000 - doDia(agora) + 86400000;
+  const sobra = doDia(volta); // no dia em que o relógio de lá muda, a conta erra 1 h
+  return volta + (sobra > 43200000 ? 86400000 - sobra : -sobra);
 }
 
 const PASSAGEIRO = ['rede', 'demora', 'servidor'];

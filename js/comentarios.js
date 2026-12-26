@@ -56,7 +56,7 @@ export function textoEstadoComentarios(estado) {
     indisponivel: 'Os comentários deste vídeo não estão disponíveis.',
     semInternet: 'Sem internet. Tente de novo quando a conexão voltar.',
     erro: 'Não foi possível carregar os comentários.',
-    recusado: 'O YouTube pediu uma pausa na leitura. Espere alguns minutos e tente de novo.', // P44
+    recusado: 'O YouTube está recusando a sua internet por agora, e os comentários voltam quando ele liberar. Pelos dados móveis pode funcionar.', // P52
   }[estado] || '';
 }
 
@@ -385,24 +385,6 @@ export function textoLido({ lidos, total, completo, falhas = 0 }) {
   return `${lidos === 1 ? '1 comentário lido' : `Todos os ${n} comentários lidos`}. ${pedir}`;
 }
 
-/**
- * P47: trava depois de uma recusa do YouTube: { ate, recusas }. A recusa vale para a internet da casa e atinge até o app
- * oficial, então a leitura em lote fica parada, em todos os vídeos, por 1 h; outra recusa em 24 h = 3 h, depois 6 h.
- */
-export function novaTrava(anterior, agora = Date.now()) {
-  const antes = (Array.isArray(anterior?.recusas) ? anterior.recusas : []).filter((q) => agora - q < 24 * 3600000);
-  const horas = [1, 3, 6][Math.min(antes.length, 2)];
-  return { ate: agora + horas * 3600000, recusas: [...antes, agora].slice(-3) };
-}
-
-/** Espera em palavras: "12 min", "1 h", "2 h 05 min". */
-export function textoEspera(minutos) {
-  const h = Math.floor(minutos / 60);
-  const m = minutos % 60;
-  if (!h) return `${m} min`;
-  return m ? `${h} h ${String(m).padStart(2, '0')} min` : `${h} h`;
-}
-
 /** P47: idade de uma leitura guardada: "agora há pouco", "há 20 min", "há 3 h", "ontem", "há 2 dias". */
 export function textoHaQuanto(em, agora = Date.now()) {
   const min = Math.floor((agora - em) / 60000);
@@ -413,15 +395,21 @@ export function textoHaQuanto(em, agora = Date.now()) {
   return h < 48 ? 'ontem' : `há ${Math.floor(h / 24)} dias`;
 }
 
-/** Por que a leitura parou antes do fim. minutos > 0 (P47) = o que falta da trava. */
-export function textoLeituraParada(motivo, minutos = 0) {
-  if (motivo === 'recusado' && minutos > 0) return `O YouTube pediu uma pausa. Para não atrapalhar o seu YouTube, a leitura fica parada por ${textoEspera(minutos)}.`;
+/** P52: a hora da volta em palavras: "às 05:00" ou "amanhã às 05:00", no relógio do celular. */
+export function textoVolta(volta, agora = Date.now()) {
+  const d = new Date(volta);
+  const hora = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  return `${d.toDateString() === new Date(agora).toDateString() ? '' : 'amanhã '}às ${hora}`;
+}
+
+/** Por que a leitura parou, ou nem começou. volta (P52) = quando a cota da chave do YouTube recomeça, em ms. */
+export function textoLeituraParada(motivo, volta = 0, agora = Date.now()) {
   return {
     pedido: 'A leitura foi parada antes do fim.',
-    recusado: 'O YouTube pediu uma pausa na leitura. Espere alguns minutos e continue de onde parou.',
     semInternet: 'A conexão falhou no meio da leitura. Dá para continuar de onde parou.',
-    cotaYoutube: 'A cota grátis de hoje da chave do YouTube acabou; ela volta de madrugada.', // P49
-    chaveYoutube: 'O Google recusou a chave do YouTube: confira em Ajustes → Legenda e tradução.',
+    cotaYoutube: `A cota grátis de hoje da chave do YouTube acabou; ela volta ${volta ? textoVolta(volta, agora) : 'de madrugada'}.`, // P49
+    chaveYoutube: 'O Google não está aceitando a chave do YouTube.',
+    semChaveYoutube: 'Para pesquisar, o app lê todos os comentários do vídeo com uma chave grátis do YouTube, configurada uma vez só.', // P52
   }[motivo] || 'A leitura falhou no meio. Dá para continuar de onde parou.';
 }
 

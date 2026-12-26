@@ -3613,7 +3613,7 @@ def t_carregando_comentarios(browser, base, en, pt):
     page.click('#btn-abrir')
     expect(page.locator('#tela-assistir')).to_be_visible()
     time.sleep(0.5)
-    page.goto(base + '?mock=1&app=android&apk=43')
+    page.goto(base + '?mock=1&app=android&apk=49')
     page.evaluate(f"window.ldAbrirDoYoutube('https://m.youtube.com/watch?v={ID}')")
     expect(page.locator('#tela-assistir')).to_be_visible()
     esperar(lambda: estado(page) == 1, msg='vídeo tocando')
@@ -3654,16 +3654,17 @@ def t_carregando_comentarios(browser, base, en, pt):
     chamar('ldComentarios', dict(id=ID, pagina='P2', estado='ok', total=40, proxima='', comentarios=[com(i) for i in range(12, 20)]))
     expect(lista).to_be_hidden()
     # Pesquisa: lendo o lote, no meio, com o andamento embaixo
+    chave_parada(page)
     page.click('#comentarios-lupa')
     expect(busca).to_be_visible()
-    chamar('ldComentariosTodos', dict(id=ID, progresso=1240))
     expect(busca).to_contain_text('Carregando')
-    expect(page.locator('#comentarios-busca-detalhe')).to_have_text('Lendo comentários… 1.240')
+    expect(page.locator('#comentarios-busca-detalhe')).to_have_text('Lendo 40 comentários…')
     expect(linha).to_be_hidden()
     foto('pesquisa')
     no_meio('#comentarios-busca-carregando', '#comentarios-rolagem')
     # Chegou: some, e a linha de estado volta
-    chamar('ldComentariosTodos', dict(id=ID, estado='ok', total=20, limite=5000, completo=True, comentarios=[com(i) for i in range(20)]))
+    chamar('ldComentariosTodos', dict(id=ID, parte=True, total=20, proxima='', comentarios=[com(i) for i in range(20)]))
+    chamar('ldComentariosTodos', dict(id=ID, estado='ok', total=-1, falhas=0, proxima=''))
     expect(busca).to_be_hidden()
     expect(linha).to_have_text('Todos os 20 comentários lidos. Pesquise uma palavra, frase ou assunto.')
     # IA procurando: com resultados na tela, acima deles; sem nenhum, no meio
@@ -3980,13 +3981,15 @@ def t_leitura_completa(browser, base, en, pt):
         page.click('#comentarios-lupa')
 
     chamar = lambda fn, d: page.evaluate('([f, j]) => window[f](j)', [fn, json.dumps(d)])
-    pedidos = lambda acao='comentariosTodos': [m for m in page.evaluate('window.__msgs') if m.get('acao') == acao]
+    lidos = chave_parada(page)
+    pedidos = lambda acao: [m for m in page.evaluate('window.__msgs') if m.get('acao') == acao]
+    pediu = lambda *p: esperar(lambda: page.wait_for_timeout(20) or p in lidos, msg=f'pedido {p} à API')
     com = lambda i, **k: dict(dict(id=f'c{i}', paiId='', autor=f'@pessoa{i}', texto=f'Comentário número {i} sobre gatos' + (' e foguete' if i % 1000 == 7 else ''), curtidas=i % 50), **k)
 
     def parte(de, ate, proxima):
         """Uma mensagem por página de 20, como o app; a 1ª de cada página tem uma resposta."""
         page.evaluate("""([id, total, lista, fim, ult]) => { for (let i = 0; i < lista.length; i += 21) window.ldComentariosTodos(JSON.stringify(
-            { id, parte: true, total, comentarios: lista.slice(i, i + 21), proxima: i + 21 < lista.length ? 'F' + i : ult })); }""",
+            { id, parte: true, total, comentarios: lista.slice(i, i + 21), proxima: i + 21 < lista.length ? 'yt:F' + i : ult })); }""",
             [ID, TOTAL, [x for i in range(de, ate) for x in ([com(i), dict(com(i), id=f'c{i}.r', paiId=f'c{i}', texto='Uma resposta')] if i % 20 == 0 else [com(i)])], ate, proxima])
 
     busca, linha = page.locator('#comentarios-busca-carregando'), page.locator('#comentarios-busca-estado')
@@ -3999,22 +4002,20 @@ def t_leitura_completa(browser, base, en, pt):
         page.screenshot(path=os.path.join(CAPTURAS, f'p44-{nome}-360.png'))
 
     abrir(49)
-    esperar(lambda: pedidos(), msg='pediu a leitura')
-    assert pedidos()[-1]['pagina'] == '' and 'limite' not in pedidos()[-1], pedidos()
+    pediu('videos', '')
     expect(detalhe).to_have_text('Lendo 6.746 comentários…')
-    parte(0, 2000, 'FICHA2000')
+    parte(0, 2000, 'yt:FICHA2000')
     expect(detalhe).to_have_text('Lendo comentários… 2.100 de 6.746')
     expect(parar).to_have_text('Parar')
-    expect(aviso).to_contain_text('Já dá para pesquisar')
+    expect(aviso).to_be_hidden()
     expect(botao).to_be_hidden()
     foto('lendo')
     # Parar: fica com o que leu, sem dizer que leu tudo; parte atrasada não entra
     parar.click()
-    assert pedidos()[-1].get('cancelar') is True
     expect(busca).to_be_hidden()
     expect(linha).to_have_text('Lidos 2.100 de 6.746 comentários. Pesquise uma palavra, frase ou assunto.')
     expect(botao).to_have_text('Continuar lendo')
-    parte(2000, 2020, 'ATRASADA')
+    parte(2000, 2020, 'yt:ATRASADA')
     expect(linha).to_contain_text('Lidos 2.100 de')
     foto('parado')
     page.fill('#comentarios-busca-campo', 'foguete')
@@ -4024,20 +4025,15 @@ def t_leitura_completa(browser, base, en, pt):
     foto('parado-com-resultados')
     # Continuar: da mesma ficha, com a busca seguindo (P45); página repetida não duplica
     botao.click()
-    assert pedidos()[-1] == dict(acao='comentariosTodos', id=ID, pagina='FICHA2000'), pedidos()[-1]
-    parte(1980, 4000, 'FICHA4000')
+    pediu('commentThreads', 'FICHA2000')
+    parte(1980, 4000, 'yt:FICHA4000')
     expect(detalhe).to_have_text('4 resultados · lidos 4.200 de 6.746')
-    # O YouTube recusou no meio: o motivo e o mesmo botão
-    chamar('ldComentariosTodos', dict(id=ID, estado='recusado', total=TOTAL, falhas=0, proxima='FICHA4000', detalhe='HTTP 403'))
-    expect(aviso).to_contain_text('O YouTube pediu uma pausa')
+    # A leitura falhou no meio: o motivo e o mesmo botão
+    chamar('ldComentariosTodos', dict(id=ID, estado='erro', total=TOTAL, falhas=0, proxima='yt:FICHA4000'))
+    expect(aviso).to_contain_text('A leitura falhou no meio. Dá para continuar de onde parou. Resultados só dos 4.200 lidos')
     expect(page.locator('#comentarios-resultados > li')).to_have_count(4)
-    expect(botao).to_have_text('Configurar')  # P47: trava de 1 h  # o da IA (P49); nada para insistir na leitura
-    foto('recusado')
-    page.evaluate("localStorage.removeItem('ld.pausaYoutube')")
-    page.fill('#comentarios-busca-campo', 'foguete')
-    page.press('#comentarios-busca-campo', 'Enter')
     botao.click()
-    assert pedidos()[-1]['pagina'] == 'FICHA4000'
+    pediu('commentThreads', 'FICHA4000')
     parte(4000, 6420, '')
     chamar('ldComentariosTodos', dict(id=ID, estado='ok', total=-1, falhas=0, proxima='', detalhe=''))
     expect(page.locator('#comentarios-resultados > li')).to_have_count(7)
@@ -4092,28 +4088,23 @@ def t_leitura_completa(browser, base, en, pt):
     expect(page.locator('#comentarios-resultados > li')).to_have_count(100)
     page.evaluate("() => { const r = document.querySelector('#comentarios-rolagem'); r.scrollTop = r.scrollHeight; }")
     expect(page.locator('#comentarios-resultados > li')).to_have_count(200)
-    # App antigo: a lista acaba cedo; diz quanto leu e pede a versão nova
+    assert not pedidos('comentariosTodos'), 'leitura em lote pelo app'  # P52
+    # App antes do 49: pede a versão nova, sem pedido em lote
+    lidos.clear()
     abrir(48)
-    esperar(lambda: pedidos(), msg='pediu a leitura (app antigo)')
-    assert pedidos()[-1]['limite'] == 5000
-    chamar('ldComentariosTodos', dict(id=ID, estado='ok', total=TOTAL, limite=5000, completo=True, comentarios=[com(i) for i in range(2102)], detalhe=''))
-    expect(linha).to_contain_text('Lidos 2.102 de 6.746 comentários')
-    expect(aviso).to_have_text('Para ler todos os comentários, instale a versão nova do app.')
+    expect(linha).to_have_text('Para pesquisar nos comentários, instale a versão nova do app.')
     foto('app-antigo')
-    # Recusado antes de ler qualquer coisa: dá para tentar de novo
+    assert not pedidos('comentariosTodos') and not lidos, lidos
+    # Falhou antes de ler qualquer coisa: dá para tentar de novo
+    page.evaluate("new Promise((ok) => { const r = indexedDB.deleteDatabase('ld-leituras'); r.onsuccess = r.onerror = r.onblocked = ok; })")
     abrir(49)
-    chamar('ldComentariosTodos', dict(id=ID, estado='recusado', total=-1, falhas=0, proxima='', detalhe=''))
-    expect(aviso).to_contain_text('O YouTube pediu uma pausa')
-    expect(botao).to_be_hidden()
-    page.evaluate("localStorage.removeItem('ld.pausaYoutube')")
-    page.fill('#comentarios-busca-campo', 'foguete')
-    page.press('#comentarios-busca-campo', 'Enter')
-    expect(botao).to_be_hidden()  # pesquisar já pediu de novo
-    chamar('ldComentariosTodos', dict(id=ID, estado='erro', total=-1, falhas=0, proxima='', detalhe=''))
+    pediu('videos', '')
+    chamar('ldComentariosTodos', dict(id=ID, estado='erro', total=-1, falhas=0, proxima=''))
+    expect(aviso).to_have_text('Não foi possível ler os comentários para a busca.')
     expect(botao).to_have_text('Tentar de novo')
-    n = len(pedidos())
+    lidos.clear()
     botao.click()
-    esperar(lambda: len(pedidos()) == n + 1, msg='pediu de novo')
+    pediu('videos', '')
     assert not erros, erros
     ctx.close()
 
@@ -4133,6 +4124,7 @@ def t_resultados_durante_a_leitura(browser, base, en, pt):
     expect(page.locator('#tela-assistir')).to_be_visible()
     time.sleep(0.5)
     TOTAL = 6748
+    chave_parada(page)
     chamar = lambda fn, d: page.evaluate('([f, j]) => window[f](j)', [fn, json.dumps(d)])
     # "casa" a cada 100; "lar" (só a IA liga a casa) a cada 1000; os mais antigos têm mais curtidas
     com = lambda i: dict(id=f'c{i}', paiId='', autor=f'@pessoa{i}', curtidas=i,
@@ -4150,7 +4142,7 @@ def t_resultados_durante_a_leitura(browser, base, en, pt):
 
     def parte(de, ate):
         page.evaluate("""([id, total, lista]) => { for (let i = 0; i < lista.length; i += 20) window.ldComentariosTodos(JSON.stringify(
-            { id, parte: true, total, comentarios: lista.slice(i, i + 20), proxima: 'F' + lista[Math.min(i + 20, lista.length - 1)].id })); }""",
+            { id, parte: true, total, comentarios: lista.slice(i, i + 20), proxima: 'yt:F' + lista[Math.min(i + 20, lista.length - 1)].id })); }""",
             [ID, TOTAL, [com(i) for i in range(de, ate)]])
 
     def buscar(texto):
@@ -4268,6 +4260,22 @@ def t_resultados_durante_a_leitura(browser, base, en, pt):
     ctx.close()
 
 
+def chave_parada(page):
+    """Chave do YouTube aceita, com a API sem responder: quem entrega as partes é o teste. Devolve os pedidos [(recurso, ficha)]."""
+    page.evaluate("localStorage.setItem('ld.chaveYoutube', JSON.stringify({ chave: 'K', ok: true, testadaEm: '' }))")
+    lidos = []
+
+    def api(route):
+        if route.request.method == 'OPTIONS':
+            route.fulfill(status=200, headers={'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*'})
+            return
+        u = urlparse(route.request.url)
+        lidos.append((u.path.split('/')[-1], parse_qs(u.query).get('pageToken', [''])[0]))
+
+    page.route('https://youtube.googleapis.com/**', api)
+    return lidos
+
+
 def abrir_para_comentarios(browser, base, en, pt):
     """Página no papel do app 49, com o vídeo já na biblioteca. Devolve (ctx, page, erros)."""
     ctx = browser.new_context(locale='pt-BR', viewport={'width': 360, 'height': 640}, device_scale_factor=2, has_touch=True, is_mobile=True)
@@ -4332,9 +4340,10 @@ def t_ia_por_onde_interessa(browser, base, en, pt):
             page.wait_for_timeout(30)
 
     page.route('https://generativelanguage.googleapis.com/**', gemini)
+    lidos = chave_parada(page)
     abrir_lupa(page, base, 6762, '&iaMinuto=6')
-    esperar(lambda: [m for m in page.evaluate('window.__msgs') if m.get('acao') == 'comentariosTodos'], msg='pediu a leitura')
-    chamar_pagina(page, 'ldComentariosTodos', dict(id=ID, parte=True, total=6762, comentarios=[com(i) for i in range(N)], proxima='F'))
+    esperar(lambda: page.wait_for_timeout(20) or lidos, msg='pediu a leitura')
+    chamar_pagina(page, 'ldComentariosTodos', dict(id=ID, parte=True, total=6762, comentarios=[com(i) for i in range(N)], proxima='yt:F'))
     page.click('#comentarios-busca-parar')
     page.fill('#comentarios-busca-campo', 'Hunter')
     page.press('#comentarios-busca-campo', 'Enter')
@@ -4372,12 +4381,17 @@ def t_ia_por_onde_interessa(browser, base, en, pt):
     ctx.close()
 
 
-@caso('33. Leitura com descanso e trava depois da recusa; leitura guardada no celular, buscar novos e ficha vencida (P47)')
+@caso('33. Leitura guardada no celular: continuar, ficha vencida e buscar novos (P47)')
 def t_leitura_guardada(browser, base, en, pt):
     os.makedirs(CAPTURAS, exist_ok=True)
     ctx, page, erros = abrir_para_comentarios(browser, base, en, pt)
     com = lambda i: dict(id=f'c{i}', paiId='', autor=f'@pessoa{i}', curtidas=0, texto=f'Comentário {i} sobre ' + ('gatos' if i % 100 == 0 else 'o vídeo'))
-    pedidos = lambda: [m for m in page.evaluate('window.__msgs') if m.get('acao') == 'comentariosTodos']
+    lidos = chave_parada(page)
+
+    def pediu(*p):
+        esperar(lambda: page.wait_for_timeout(20) or p in lidos, msg=f'pedido {p} à API')
+        lidos.clear()
+
     parte = lambda ids, proxima, total=3000: chamar_pagina(page, 'ldComentariosTodos', dict(id=ID, parte=True, total=total, comentarios=[com(i) for i in ids], proxima=proxima))
     fim = lambda estado_, proxima='': chamar_pagina(page, 'ldComentariosTodos', dict(id=ID, estado=estado_, total=-1, falhas=0, proxima=proxima, detalhe=''))
     aviso, botao = page.locator('#comentarios-busca-aviso-texto'), page.locator('#comentarios-busca-aviso-botao')
@@ -4387,44 +4401,23 @@ def t_leitura_guardada(browser, base, en, pt):
         page.fill('#comentarios-busca-campo', texto)
         page.press('#comentarios-busca-campo', 'Enter')
 
-    # Descanso: a cada 600 lidos para o app e só pede o resto depois; pesquisar no meio funciona
-    destravar = lambda: page.evaluate("localStorage.removeItem('ld.pausaYoutube')")
-    abrir_lupa(page, base, 3000, '&descansoMs=700')
-    esperar(lambda: len(pedidos()) == 1, msg='pediu a leitura')
-    parte(range(0, 700), 'F700')
-    assert pedidos()[-1].get('cancelar') is True, pedidos()[-1]
+    # Leitura no meio e o vídeo reaberto: o que foi lido já está lá, e a leitura segue da ficha
+    abrir_lupa(page, base, 3000)
+    pediu('videos', '')
+    parte(range(0, 700), 'yt:F700')
     buscar('gatos')
     expect(itens).to_have_count(7)
-    assert len(pedidos()) == 2, 'não esperou o descanso'
-    esperar(lambda: len(pedidos()) == 3, msg='seguiu depois do descanso')
-    assert pedidos()[-1]['pagina'] == 'F700', pedidos()[-1]
-    parte(range(700, 1200), 'F1200')
-    # Recusado: 1 h sem pedir nada, nem pesquisando, nem reabrindo, nem em outro momento
-    fim('recusado', 'F1200')
-    expect(aviso).to_contain_text('a leitura fica parada por 1 h. Resultados só dos 1.200 lidos, de 3.000.')
-    expect(botao).to_have_text('Configurar')  # o da IA (P49); nada para insistir na leitura
-    foto_comentarios(page, 'p47-pausa')
-    n = len(pedidos())
-    buscar('vídeo')
-    buscar('gatos')
-    assert len(pedidos()) == n, 'insistiu na recusa'
+    parte(range(700, 1200), 'yt:F1200')
+    fim('erro', 'yt:F1200')
     page.wait_for_timeout(300)
     abrir_lupa(page, base, 3000)
-    expect(aviso).to_contain_text('a leitura fica parada por')
-    buscar('gatos')
-    expect(itens).to_have_count(12)
-    assert not pedidos(), pedidos()
-    # Passou a trava: o que foi lido já está lá, e a leitura segue da ficha
-    destravar()
-    abrir_lupa(page, base, 3000)
-    esperar(lambda: pedidos(), msg='continuou')
-    assert pedidos()[-1]['pagina'] == 'F1200', pedidos()
+    pediu('commentThreads', 'F1200')
     buscar('gatos')
     expect(itens).to_have_count(12)
     # A ficha venceu: lê do começo, sem repetir
-    fim('erro', 'F1200')
-    esperar(lambda: pedidos()[-1]['pagina'] == '', msg='do começo')
-    parte(range(0, 1500), 'G1')
+    fim('erro', 'yt:F1200')
+    pediu('videos', '')
+    parte(range(0, 1500), 'yt:G1')
     parte(range(1500, 3000), '')
     fim('ok')
     expect(itens).to_have_count(30)
@@ -4434,17 +4427,17 @@ def t_leitura_guardada(browser, base, en, pt):
         const g = s.getAll(); g.onsuccess = () => s.put({ ...g.result[0], em: Date.now() - 3 * 3600000 }); t.oncomplete = () => { r.result.close(); ok(); }; }; })""")
     abrir_lupa(page, base, 3000)
     expect(linha).to_contain_text('Todos os 3.000 comentários lidos')
-    assert not pedidos(), pedidos()
+    page.wait_for_timeout(200)
+    assert not lidos, lidos
     expect(aviso).to_have_text('Comentários lidos há 3 h.')
     expect(botao).to_have_text('Buscar novos')
     foto_comentarios(page, 'p47-guardada')
     # Buscar novos: o fixado (já conhecido) vem primeiro e não engana; para ao chegar aos conhecidos
     botao.click()
-    assert pedidos()[-1]['pagina'] == ''
-    parte([50, *range(9000, 9019)], 'N1', 3021)
+    pediu('videos', '')
+    parte([50, *range(9000, 9019)], 'yt:N1', 3021)
     expect(page.locator('#comentarios-busca-carregando')).to_be_visible()
-    parte([9100, 9101, *range(0, 18)], 'N2', 3021)
-    assert pedidos()[-1].get('cancelar') is True, pedidos()[-1]
+    parte([9100, 9101, *range(0, 18)], 'yt:N2', 3021)
     expect(linha).to_contain_text('Todos os 3.021 comentários lidos')
     buscar('gatos')
     expect(itens).to_have_count(32)  # 9000 e 9100 são dos novos
@@ -4454,7 +4447,8 @@ def t_leitura_guardada(browser, base, en, pt):
     page.wait_for_timeout(300)
     abrir_lupa(page, base, 3021)
     expect(linha).to_contain_text('Todos os 3.021 comentários lidos')
-    assert not pedidos() and not erros, (pedidos(), erros)
+    page.wait_for_timeout(200)
+    assert not lidos and not erros, (lidos, erros)
     ctx.close()
 
 
@@ -4557,7 +4551,7 @@ def t_chave_youtube(browser, base, en, pt):
     ctx.close()
 
 
-@caso('35. Leitura pela chave do YouTube: inteira, sem descanso nem trava, respostas, cota no meio, reserva do app e aviso da IA (P49)')
+@caso('35. Leitura só pela chave do YouTube: inteira, respostas, cota no meio, chave recusada ou nenhuma, e aviso da IA (P49, P52)')
 def t_leitura_pela_chave(browser, base, en, pt):
     os.makedirs(CAPTURAS, exist_ok=True)
     ctx, page, erros = abrir_para_comentarios(browser, base, en, pt)
@@ -4602,10 +4596,9 @@ def t_leitura_pela_chave(browser, base, en, pt):
         page.fill('#comentarios-busca-campo', t)
         page.press('#comentarios-busca-campo', 'Enter')
 
-    # Trava do app em vigor (a print do Heric) e descanso ligado: pela chave, lê tudo direto
+    # Pela chave, lê tudo direto
     por_chave()
-    page.evaluate("localStorage.setItem('ld.pausaYoutube', JSON.stringify({ ate: Date.now() + 3600000, recusas: [Date.now()] }))")
-    abrir_lupa(page, base, N, '&descansoMs=60000')
+    abrir_lupa(page, base, N)
     expect(linha).to_contain_text('Todos os 2.407 comentários lidos', timeout=15000)
     assert not pedidos(), pedidos()
     assert len(vistos) == 26, len(vistos)  # número do vídeo, 24 páginas e as respostas da c1200
@@ -4648,7 +4641,7 @@ def t_leitura_pela_chave(browser, base, en, pt):
     modo.update(falha=lambda r, q: q.get('pageToken') == '1000', motivo='quotaExceeded')
     abrir_lupa(page, base, N)
     buscar('gatos')
-    expect(aviso).to_contain_text('A cota grátis de hoje da chave do YouTube acabou; ela volta de madrugada. Resultados só dos 1.000 lidos, de 2.407. Busca simples', timeout=15000)
+    expect(aviso).to_contain_text(re.compile(r'A cota grátis de hoje da chave do YouTube acabou; ela volta (amanhã )?às \d\d:\d\d\. Resultados só dos 1\.000 lidos, de 2\.407\. Busca simples'), timeout=15000)
     expect(botao).to_have_text('Configurar')
     expect(itens).to_have_count(10)
     assert not pedidos(), pedidos()
@@ -4660,35 +4653,53 @@ def t_leitura_pela_chave(browser, base, en, pt):
     abrir_lupa(page, base, N)
     expect(linha).to_contain_text('Todos os 2.407 comentários lidos', timeout=15000)
     assert vistos[0] == ('commentThreads', '1000'), vistos[0]
-    # Cota acabada desde o começo: a leitura do app, com o motivo
+    # Cota acabada desde o começo, com uma leitura antiga do app pela metade: a pesquisa vale nela, e nada vai pelo app
     limpar()
-    page.evaluate("localStorage.removeItem('ld.pausaYoutube')")
+    page.evaluate("""([id, lista]) => new Promise((ok) => { const r = indexedDB.open('ld-leituras', 1);
+        r.onupgradeneeded = () => r.result.createObjectStore('leituras', { keyPath: 'id' });
+        r.onsuccess = () => { const t = r.result.transaction('leituras', 'readwrite');
+          t.objectStore('leituras').put({ id, em: Date.now(), total: 2407, completo: false, proxima: 'FAPP', falhas: 0, lista });
+          t.oncomplete = () => { r.result.close(); ok(); }; }; })""", [ID, [dict(id=f'c{i}', paiId='', autor='@a', curtidas=0, texto=texto(i)) for i in range(300)]])
     modo['falha'] = lambda r, q: True
     abrir_lupa(page, base, N)
-    esperar(lambda: pedidos(), msg='a leitura do app')
-    assert pedidos()[-1]['pagina'] == '', pedidos()
-    chamar_pagina(page, 'ldComentariosTodos', dict(id=ID, parte=True, total=2407, comentarios=[dict(id=f'c{i}', paiId='', autor='@a', curtidas=0, texto=texto(i)) for i in range(300)], proxima='FAPP'))
-    expect(aviso).to_contain_text('A cota grátis de hoje da chave do YouTube acabou; ela volta de madrugada. A leitura vai devagar')
-    foto_comentarios(page, 'p49-reserva')
-    # Recusa do app com a chave fora: a trava vale, e o aviso da IA não some atrás dela
-    chamar_pagina(page, 'ldComentariosTodos', dict(id=ID, estado='recusado', total=-1, falhas=0, proxima='FAPP', detalhe=''))
     buscar('gatos')
-    expect(aviso).to_contain_text('a leitura fica parada por 1 h. Resultados só dos 300 lidos, de 2.407. Busca simples')
-    foto_comentarios(page, 'p49-pausa-e-ia')
-    # Com a chave de volta, a leitura pela metade do app dá lugar à inteira, apesar da trava
-    modo['falha'] = None
-    page.wait_for_timeout(300)
-    abrir_lupa(page, base, N)
-    expect(linha).to_contain_text('Todos os 2.407 comentários lidos', timeout=15000)
-    assert not pedidos(), pedidos()
-    # Chave recusada: o cartão volta a "Indisponível" e o app assume
+    expect(aviso).to_contain_text(re.compile(r'acabou; ela volta (amanhã )?às \d\d:\d\d\. Resultados só dos 300 lidos, de 2\.407\. Busca simples'), timeout=15000)
+    expect(itens).to_have_count(3)
+    foto_comentarios(page, 'p52-cota')
+    # Sem nada lido: só o motivo, sem botão que não resolve
     limpar()
-    page.evaluate("localStorage.removeItem('ld.pausaYoutube')")
-    modo.update(falha=lambda r, q: True, motivo='keyInvalid')
     abrir_lupa(page, base, N)
-    esperar(lambda: pedidos(), msg='o app assumiu')
-    expect(aviso).to_contain_text('O Google recusou a chave do YouTube')
+    expect(aviso).to_have_text(re.compile(r'^A cota grátis de hoje da chave do YouTube acabou; ela volta (amanhã )?às \d\d:\d\d\.$'), timeout=15000)
+    expect(botao).to_be_hidden()
+    # Chave recusada: o cartão volta a "Indisponível", e o botão abre a janela dela; aceita ali, a leitura começa
+    modo['motivo'] = 'keyInvalid'
+    por_chave()
+    abrir_lupa(page, base, N)
+    expect(aviso).to_have_text('O Google não está aceitando a chave do YouTube.', timeout=15000)
+    expect(botao).to_have_text('Conferir a chave')
+    foto_comentarios(page, 'p52-chave-recusada')
     assert page.evaluate("JSON.parse(localStorage.getItem('ld.chaveYoutube')).ok") is False
+    modo['falha'] = None
+    buscar('gatos')
+    botao.click()
+    expect(page.locator('#chave-ia-titulo')).to_have_text('Chave do YouTube')
+    page.fill('#chave-ia-campo', 'BOA')
+    page.click('#chave-ia-salvar')
+    expect(page.locator('#chave-ia-resultado')).to_contain_text('Chave funcionando')
+    page.click('#chave-ia-fechar')
+    expect(itens).to_have_count(24, timeout=15000)
+    # Sem chave nenhuma: o convite, e nenhum pedido
+    limpar()
+    page.evaluate("localStorage.removeItem('ld.chaveYoutube')")
+    vistos.clear()
+    abrir_lupa(page, base, N)
+    expect(aviso).to_have_text('Para pesquisar, o app lê todos os comentários do vídeo com uma chave grátis do YouTube, configurada uma vez só.')
+    expect(botao).to_have_text('Configurar')
+    buscar('gatos')
+    expect(botao).to_have_text('Configurar')
+    page.wait_for_timeout(300)
+    foto_comentarios(page, 'p52-sem-chave')
+    assert not vistos and not pedidos(), (vistos, pedidos())
     # Falha da internet no meio, com a aba "Mais recentes" no fim do que foi lido: sem laço de pedidos
     limpar()
     por_chave()
@@ -4727,8 +4738,10 @@ def t_palavra_inteira(browser, base, en, pt):
         'Two cars and a scar',
     ]
     com = [dict(id=f'c{i}', paiId='', autor=f'@pessoa{i}', curtidas=0, texto=t) for i, t in enumerate(textos)]
+    chave_parada(page)
     abrir_lupa(page, base, len(com))
-    chamar_pagina(page, 'ldComentariosTodos', dict(id=ID, estado='ok', total=len(com), falhas=0, proxima='', detalhe='', comentarios=com))
+    chamar_pagina(page, 'ldComentariosTodos', dict(id=ID, parte=True, total=len(com), proxima='', comentarios=com))
+    chamar_pagina(page, 'ldComentariosTodos', dict(id=ID, estado='ok', total=-1, falhas=0, proxima=''))
     itens = page.locator('#comentarios-resultados > li')
 
     def procurar(t):
@@ -4748,6 +4761,93 @@ def t_palavra_inteira(browser, base, en, pt):
     expect(itens).to_have_count(1)  # "every"
     assert not erros, erros
     ctx.close()
+
+
+@caso('37. O YouTube recusa a internet: aviso com o motivo, sem insistir, e "Tentar de novo" (P52)')
+def t_recusa_do_youtube(browser, base, en, pt):
+    os.makedirs(CAPTURAS, exist_ok=True)
+    ctx, page, erros = abrir_para_comentarios(browser, base, en, pt)
+    janela, titulo, corpo = page.locator('#tela-carregando'), page.locator('#carregando-titulo'), page.locator('#carregando-texto')
+    pedidos = lambda acao: [m for m in page.evaluate('window.__msgs') if m.get('acao') == acao]
+    diag = lambda: page.evaluate('window.__ld.textoDiagnostico()')
+
+    def abrir(video, recusa=True, p=page):
+        p.goto(base + '?mock=1&app=android&apk=49' + ('&mockRecusa=1' if recusa else ''))
+        p.evaluate(f"window.ldAbrirDoYoutube('https://m.youtube.com/watch?v={video}')")
+        expect(p.locator('#tela-assistir')).to_be_visible()
+
+    canal = lambda video, estado_, detalhe='': chamar_pagina(page, 'ldCanal', dict(video=video, estado=estado_, nome='Canal' if estado_ == 'ok' else '', detalhe=detalhe))
+    SORRY = 'HTTP 403: <html><head><title>Sorry...</title>'
+
+    # Numa segunda aba, para esperar junto com o resto: sem a confirmação do canal, leva 20 s e não afirma o motivo
+    outra = ctx.new_page()
+    outra.on('pageerror', lambda e: erros.append(str(e)))
+    abrir('SEMRESPOSTA', p=outra)
+    chamar_pagina(outra, 'ldCanal', dict(video='SEMRESPOSTA', estado='ok', nome='Canal', detalhe=''))
+    outra.wait_for_timeout(5000)
+    expect(outra.locator('#carregando-titulo')).to_have_text('Carregando a legenda…')
+    page.bring_to_front()
+
+    # Vídeo novo, com a recusa confirmada pelo canal: o motivo em poucos segundos
+    abrir('RECUSADO001')
+    canal('RECUSADO001', 'erro', SORRY)
+    expect(titulo).to_have_text('O YouTube recusou a sua internet', timeout=7000)
+    expect(corpo).to_contain_text('troque o Wi-Fi pelos dados móveis')
+    expect(page.locator('#carregando-roda')).to_be_hidden()
+    expect(page.locator('#carregando-sem')).to_be_hidden()
+    expect(page.locator('#carregando-diag')).to_be_visible()
+    assert 'Recusa do YouTube: sim' in diag(), diag()
+    page.wait_for_timeout(300)
+    page.screenshot(path=os.path.join(CAPTURAS, 'p52-recusa-360.png'))
+    n = len(pedidos('canal'))
+    page.wait_for_timeout(4000)  # a repetição automática do canal sairia em 3 s
+    assert len(pedidos('canal')) == n, 'repetiu o pedido recusado'
+    # Tentar de novo, ainda recusado: abre o vídeo outra vez, e o aviso volta
+    page.click('#carregando-tentar')
+    expect(titulo).to_have_text('Carregando a legenda…')
+    esperar(lambda: len(pedidos('canal')) == n + 1, msg='pediu o canal de novo')
+    canal('RECUSADO001', 'erro', SORRY)
+    expect(titulo).to_have_text('O YouTube recusou a sua internet', timeout=7000)
+    # Liberou: segue para a escolha do idioma
+    page.evaluate("history.replaceState(null, '', location.href.replace('&mockRecusa=1', ''))")
+    page.click('#carregando-tentar')
+    expect(page.locator('#tela-idioma')).to_be_visible(timeout=6000)
+    expect(janela).to_be_hidden()
+
+    # Vídeo salvo: o mesmo aviso, sem cutucar nem recarregar o player
+    abrir(ID)
+    canal(ID, 'erro', SORRY)
+    expect(titulo).to_have_text('O YouTube recusou a sua internet', timeout=7000)
+    expect(page.locator('#aviso-rede')).to_be_hidden()
+    page.wait_for_timeout(1500)
+    assert 'pedindo o trecho de novo' not in diag(), diag()
+    # Os comentários dizem o mesmo motivo
+    page.evaluate("document.querySelector('#btn-comentarios').click()")
+    chamar_pagina(page, 'ldComentarios', dict(id=ID, pagina='', estado='erro', total=-1, proxima='', comentarios=[]))
+    expect(page.locator('#comentarios-aviso')).to_contain_text('O YouTube está recusando a sua internet')
+    page.evaluate('window.ldVoltar()')
+    # A internet caiu e voltou (trocou para os dados móveis): tenta sozinho uma vez
+    page.evaluate("history.replaceState(null, '', location.href.replace('&mockRecusa=1', ''))")
+    page.evaluate("window.ldRede('0')")
+    page.evaluate("window.ldRede('1')")
+    esperar(lambda: estado(page) == 1, msg='tocou depois de trocar de internet')
+    expect(janela).to_be_hidden()
+
+    # Vídeo que carrega, com o canal recusado: nada de aviso
+    abrir(ID, recusa=False)
+    canal(ID, 'erro', SORRY)
+    esperar(lambda: estado(page) == 1, msg='tocando')
+    page.wait_for_timeout(4000)
+    expect(janela).to_be_hidden()
+    outra.bring_to_front()
+    expect(outra.locator('#carregando-titulo')).to_have_text('O YouTube não entregou o vídeo', timeout=20000)
+    expect(outra.locator('#carregando-texto')).to_contain_text('Pode ser uma recusa')
+    outra.screenshot(path=os.path.join(CAPTURAS, 'p52-sem-resposta-360.png'))
+    outra.click('#carregando-voltar')
+    expect(outra.locator('#tela-assistir')).to_be_hidden()
+    assert not erros, erros
+    ctx.close()
+
 
 
 def main():
@@ -4818,6 +4918,7 @@ def main():
         t_chave_youtube(browser, base, en, pt)
         t_leitura_pela_chave(browser, base, en, pt)
         t_palavra_inteira(browser, base, en, pt)
+        t_recusa_do_youtube(browser, base, en, pt)
         browser.close()
     srv.shutdown()
     shutil.rmtree(pasta, ignore_errors=True)

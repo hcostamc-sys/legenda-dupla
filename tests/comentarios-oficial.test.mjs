@@ -2,10 +2,20 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  lerErroYoutube, pedirYoutube, testarChaveYoutube, lerPelaChave, itemDaApi, FICHA_CHAVE,
+  lerErroYoutube, pedirYoutube, testarChaveYoutube, lerPelaChave, itemDaApi, FICHA_CHAVE, voltaDaCota,
 } from '../js/comentarios-oficial.js';
 
 const erro = (motivo, novo = '') => ({ error: { message: 'x', errors: [{ reason: motivo }], details: novo ? [{ reason: novo }] : [] } });
+test('P52: a cota recomeça na meia-noite do Pacífico, também nos dias em que o relógio de lá muda', () => {
+  const volta = (t) => new Date(voltaDaCota(Date.parse(t))).toISOString();
+  assert.equal(volta('2026-12-26T18:00:00Z'), '2026-12-27T08:00:00.000Z'); // inverno: 5:00 em Brasília
+  assert.equal(volta('2026-12-27T07:59:59.500Z'), '2026-12-27T08:00:00.000Z');
+  assert.equal(volta('2026-12-27T08:00:00Z'), '2026-12-28T08:00:00.000Z');
+  assert.equal(volta('2026-07-10T12:00:00Z'), '2026-07-11T07:00:00.000Z'); // verão
+  assert.equal(volta('2026-03-08T09:00:00Z'), '2026-03-09T07:00:00.000Z'); // o dia que tem 23 h
+  assert.equal(volta('2026-11-01T08:00:00Z'), '2026-11-02T08:00:00.000Z'); // o dia que tem 25 h
+});
+
 const resposta = (corpo, status = 200) => new Response(JSON.stringify(corpo), { status });
 
 async function comFetch(falso, fn) {

@@ -27,6 +27,8 @@ export function lerCanal(json, video) {
     inscrito: typeof r.inscrito === 'boolean' ? r.inscrito : null,
     curtida: lerCurtida(r.curtida),
     conta: String(r.conta || ''),
+    // P52: o YouTube recusou o pedido (não é erro do vídeo nem falta de internet)
+    recusa: r.estado !== 'ok' && /^HTTP (403|429)\b/.test(String(r.detalhe || '')),
   };
 }
 

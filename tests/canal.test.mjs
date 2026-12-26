@@ -17,7 +17,7 @@ test('P31: resposta do canal: só a deste vídeo, só endereços https, inscrito
     id: 'UCx', inscritos: 10, inscrito: false, conta: 'sim', detalhe: '',
   };
   assert.deepEqual(lerCanal(JSON.stringify(base), 'v1'), {
-    estado: 'ok', nome: 'TED', foto: base.foto, url: base.url, id: 'UCx', inscrito: false, curtida: null, conta: 'sim',
+    estado: 'ok', nome: 'TED', foto: base.foto, url: base.url, id: 'UCx', inscrito: false, curtida: null, conta: 'sim', recusa: false,
   });
   assert.equal(lerCanal(JSON.stringify(base), 'v2'), null);
   assert.equal(lerCanal(JSON.stringify(base), ''), null);
@@ -27,6 +27,13 @@ test('P31: resposta do canal: só a deste vídeo, só endereços https, inscrito
   assert.equal(lerCanal({ ...base, inscrito: 'true' }, 'v1').inscrito, null);
   assert.equal(lerCanal({ ...base, foto: 'javascript:alert(1)' }, 'v1').foto, '');
   assert.equal(lerCanal({ ...base, url: '' }, 'v1').url, '');
+  // P52: recusa do YouTube só com o 403/429 do pedido que valia
+  const recusa = (o) => lerCanal({ ...base, ...o }, 'v1').recusa;
+  assert.equal(recusa({ estado: 'erro', detalhe: 'HTTP 403: <html><head><title>Sorry...</title>' }), true);
+  assert.equal(recusa({ estado: 'erro', detalhe: 'HTTP 429 (o YouTube pediu verificação)' }), true);
+  assert.equal(recusa({ estado: 'ok', detalhe: 'com a conta: HTTP 403: x' }), false);
+  assert.equal(recusa({ estado: 'erro', detalhe: 'HTTP 500' }), false);
+  assert.equal(recusa({ estado: 'semInternet', detalhe: 'UnknownHostException' }), false);
   assert.equal(lerCanal({ video: 'v1' }, 'v1').estado, 'erro');
 });
 

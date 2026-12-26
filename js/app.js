@@ -30,10 +30,10 @@ import { lerQualidades, opcaoQueVale, rotuloAutomatico } from './qualidade.js';
 import {
   abreviarNumero, textoEstadoComentarios, dataCurta, inicialAutor, corAutor,
   buscarSimples, trechoComDestaque, lotesNovos, primeirosDaFila, juntarAchados, ordenarAchados, somarOrdem, textoBuscaIA,
-  textoLendo, textoLendoBusca, textoLido, textoLeituraParada, leituraBate, novaTrava, textoHaQuanto,
+  textoLendo, textoLendoBusca, textoLido, textoLeituraParada, leituraBate, textoHaQuanto,
   proximaCurtida, textoCurtidas, textoInicialResposta, podeEnviarComentario, textoErroAcao,
 } from './comentarios.js';
-import { testarChaveYoutube, lerPelaChave, FICHA_CHAVE } from './comentarios-oficial.js';
+import { testarChaveYoutube, lerPelaChave, voltaDaCota, FICHA_CHAVE } from './comentarios-oficial.js';
 import {
   carregarAjustes, salvarAjustes, salvarVideo, AJUSTES_PADRAO, obterVideo, listarVideos,
   apagarVideo, montarBackup, importarBackup, estaSoNaMemoria, carregarChaveIA, salvarChaveIA, apagarChaveIA,
@@ -1543,7 +1543,8 @@ async function esperarFaixas(p, vale) {
       if (semConfirmado >= 1500 || tocandoSemLegenda >= 12000) return { faixas: [], traducoes: [], doGancho: 0, daApi: 0 };
     } else {
       parado += 500;
-      if (parado % 3000 === 0) { p.silenciar?.(true); p.tocar(); } // insiste: o player pode ter ignorado
+      if (youtubeRecusou(est, parado)) { mostrarRecusa(); return null; }
+      if (parado % 3000 === 0 && !CANAL.recusa) { p.silenciar?.(true); p.tocar(); } // insiste: o player pode ter ignorado
       if (parado >= 20000) {
         S.yt.fase = 'parado';
         S.yt.estado = 'erro';
@@ -1553,6 +1554,41 @@ async function esperarFaixas(p, vale) {
       }
     }
   }
+}
+
+// P52: recusa do YouTube à internet da pessoa. O player fica carregando em 0,0 s, sem a resposta que traz o vídeo e a
+// legenda. A certeza vem do canal, que o app pede ao abrir o vídeo e volta com 403/429 (lerCanal); sem ela, só se diz
+// que o YouTube não respondeu, e depois de mais tempo.
+const RECUSA_CERTA_MS = 3000;
+const RECUSA_PROVAVEL_MS = 20000;
+
+/** O gancho está no player deste vídeo, e o YouTube não mandou a resposta dele. */
+function playerSemResposta() {
+  const g = S.yt.gancho;
+  return !!g && !!S.registro && g.video === S.registro.id && !g.temResposta;
+}
+
+/** parado = ms com o vídeo querendo começar sem andar; est = estado do player (3 = carregando). */
+function youtubeRecusou(est, parado) {
+  if (!S.rede.online || !playerSemResposta()) return false;
+  return CANAL.recusa ? parado >= RECUSA_CERTA_MS : est === 3 && parado >= RECUSA_PROVAVEL_MS;
+}
+
+/** Diz o motivo e para de insistir: pedido repetido pode prolongar a recusa. */
+function mostrarRecusa() {
+  diag(CANAL.recusa ? 'o YouTube recusou esta internet (403/429)' : 'o YouTube não respondeu ao player');
+  S.yt.fase = 'recusado';
+  if (!S.registro?.estudo) S.yt.estado = 'erro';
+  Object.assign(S.rede, { travadoDesde: 0, abrindoDesde: 0, querTocar: false, recarregar: false, cutucadas: 0 });
+  atualizarAvisoRede();
+  atualizarCarregandoVideo();
+  atualizarAviso();
+  mostrarCarregando();
+}
+
+/** "Tentar de novo" (ou a internet voltou): o player recusado não se recupera, então abre o vídeo outra vez. */
+function reabrirRecusado() {
+  if (S.registro) abrirVideo(S.registro, S.player?.tempo() || S.inicio);
 }
 
 /** Fim da espera: o vídeo volta ao ponto de antes, com som; tocando se for o caso. */
@@ -1618,6 +1654,11 @@ function mostrarCarregando() {
   } else if (f === 'parado') {
     titulo = 'O vídeo não começou';
     texto = 'O YouTube não começou o vídeo, por isso a legenda não carregou. Toque em Tentar de novo.';
+  } else if (f === 'recusado') {
+    titulo = CANAL.recusa ? 'O YouTube recusou a sua internet' : 'O YouTube não entregou o vídeo';
+    texto = CANAL.recusa
+      ? 'O vídeo e a legenda estão normais: o YouTube está barrando esta internet por um tempo, e depois libera sozinho. Para assistir agora, troque o Wi-Fi pelos dados móveis (ou o contrário) e toque em Tentar de novo.'
+      : 'Ele não respondeu ao pedido do vídeo. Pode ser uma recusa passageira a esta internet. Toque em Tentar de novo ou troque o Wi-Fi pelos dados móveis (ou o contrário).';
   } else if (f === 'pontuando') {
     const m = S.modelo;
     titulo = 'Pontuando a legenda…';
@@ -1631,8 +1672,8 @@ function mostrarCarregando() {
   $('#carregando-roda').hidden = !esperando;
   $('#carregando-pular').hidden = !(esperando && a.ativo && a.pulavel);
   $('#carregando-sem').hidden = f !== 'sem' || S.yt.trocando;
-  $('#carregando-tentar').hidden = !(f === 'erro' || f === 'parado' || (f === 'sem' && !S.yt.trocando));
-  $('#carregando-diag').hidden = !(f === 'sem' || f === 'erro' || f === 'parado');
+  $('#carregando-tentar').hidden = !(f === 'erro' || f === 'parado' || f === 'recusado' || (f === 'sem' && !S.yt.trocando));
+  $('#carregando-diag').hidden = !(f === 'sem' || f === 'erro' || f === 'parado' || f === 'recusado');
   $('#carregando-voltar').textContent = S.yt.trocando ? 'Cancelar' : APP_NOVO ? 'Voltar ao YouTube' : 'Voltar';
   $('#carregando-voltar').hidden = f === 'pontuando';
   $('#carregando-simples').hidden = f !== 'pontuando';
@@ -1896,6 +1937,7 @@ function textoDiagnostico() {
     `App: versão ${APK || '?'}; vídeo: ${S.registro?.id || '?'}`,
     `Faixas pela API do iframe: ${api}`,
     g ? `Gancho v${g.versao}: vídeo ${g.video || '?'}, ${g.faixas.length} faixas (${g.faixas.map((f) => `${f.languageCode}${f.kind === 'asr' ? '/asr' : ''}`).join(', ') || '—'}), fontes ${g.fontes || '—'}, resposta do player ${g.temResposta ? g.status || 'sim' : 'não'}, getPlayerResponse ${g.getPlayerResponse ? 'sim' : 'não'}${g.semCaptions ? ', resposta SEM legendas' : ''}` : 'Gancho: não respondeu',
+    `Recusa do YouTube: ${CANAL.recusa ? 'sim, com HTTP 403 ou 429 no pedido do canal' : playerSemResposta() ? 'sem confirmação (o player ficou sem resposta)' : 'não'}`,
     `Downloads diretos: ${S.yt.baixou.join(' | ') || 'nenhum'}`,
     `Legendas capturadas: ${[...S.yt.capturas.keys()].join(', ') || 'nenhuma'}`,
     'Linha do tempo:',
@@ -2699,6 +2741,11 @@ function conferirRede(st, t) {
   const r = S.rede;
   const p = S.player;
   if (!p) return;
+  if (S.yt.fase === 'recusado') { // P52: a janela do motivo está na tela; só sai se o vídeo começar mesmo assim
+    if (st !== 1 || !S.registro?.estudo) return;
+    S.yt.fase = null;
+    mostrarCarregando();
+  }
   const agora = performance.now();
   // Quer tocar: tocando, ou carregando depois de tocar. Pausa, fim e anúncio não contam. P04: o vídeo pedido
   // para começar e ainda parado (abertura) também conta; durante um anúncio, a espera da abertura recomeça.
@@ -2731,6 +2778,7 @@ function conferirRede(st, t) {
     r.travadoDesde = r.naAbertura ? r.abrindoDesde : agora;
     r.aposSalto = agora - S.saltoEm < REDE_SALTO_RECENTE_MS;
   }
+  if (youtubeRecusou(st, agora - r.travadoDesde)) { mostrarRecusa(); return; }
   r.querTocar = true;
   atualizarAvisoRede();
   atualizarCarregandoVideo();
@@ -2791,6 +2839,7 @@ function recuperarRede() {
   const r = S.rede;
   const reg = S.registro;
   if (!reg || !r.online) { atualizarAvisoRede(); return; }
+  if (S.yt.fase === 'recusado') { reabrirRecusado(); return; } // P52: pode ser outra internet (dados móveis)
   if (r.reabrir && r.reabrir.reg === reg) {
     const { inicio } = r.reabrir;
     r.reabrir = null;
@@ -3133,20 +3182,13 @@ function fecharTempoAssistido() {
 // P44: a leitura vai até o fim da lista do YouTube, sem limite fixo; chega em partes, e dá para parar e continuar.
 const COMENTARIOS_DEMORA_MS = 25000; // pedido sem resposta depois disso pode ser feito de novo
 const APK_COMENTARIOS_RECENTES = 33; // P21: ordem "Mais recentes"
-const APK_COMENTARIOS_TODOS = 33; // P21: leitura em lote (comentariosTodos), base da busca
-const APK_LEITURA_COMPLETA = 49; // P44: por "Mais recentes", em partes, até o fim da lista
-const LIMITE_BUSCA = 5000; // app antes do 49: comentários lidos para a busca, contando as respostas
+const APK_LEITURA_COMPLETA = 49; // pesquisa nos comentários (P52: só pela chave do YouTube) e "Mais recentes" em volta de um comentário antigo (P44)
 const PARAR_LEITURA_MIN = 1000; // com mais que isto por ler, aparece "Parar"
 const LOTE_ROLAGEM = 20; // comentários já lidos postos na aba a cada chegada ao fim da rolagem
 const RESULTADOS_TELA = 100; // resultados da busca desenhados de cada vez; a rolagem traz os outros
 const IA_PAUSA_MS = 30000; // limite por minuto da chave: espera antes de seguir a busca
 const IA_PAUSAS = 4;
 const GUARDAR_CADA = 1000; // P47: comentários novos entre uma gravação da leitura e outra
-// P47: a leitura descansa a cada tantos comentários, somando todos os vídeos. Sem descanso (P44), leituras seguidas
-// fizeram o YouTube recusar a internet da casa, até a pesquisa do app oficial. O valor é cautela, não medida.
-const DESCANSO_CADA = 600;
-const DESCANSO_MS = MOCK ? Number(new URLSearchParams(location.search).get('descansoMs')) || 0 : 45000;
-const ritmoLeitura = { lidos: 0, ate: 0 }; // lidos desde o último descanso; hora em que ele acaba
 const LOTE_DEMORA_MS = 180000; // leitura em lote sem notícia depois disso pode ser pedida de novo
 const IA_JUNTAS = 2; // pedidos ao Gemini ao mesmo tempo (limite grátis por minuto da chave)
 // P46: pedidos da busca em 60 s, somando todas as buscas. O limite grátis do modelo fica perto de 15 por minuto (o
@@ -3167,18 +3209,17 @@ function novaAbaComentarios() {
 }
 
 /**
- * P23: lote lido para a busca (estado: '', 'lendo', 'ok', 'appAntigo' ou o estado de erro do app).
- * P44: total = número do YouTube; 'ok' com completo false = parou no meio (parou = 'pedido' ou o estado do app);
+ * P23: lote lido para a busca (estado: '', 'lendo', 'ok', 'appAntigo', o erro da leitura ou, desde o P52, um de FALTA_CHAVE).
+ * P44: total = número do YouTube; 'ok' com completo false = parou no meio (parou = 'pedido', o erro ou FALTA_CHAVE);
  * proxima = ficha de onde continuar; falhas = comentários cujas respostas não vieram.
  * P47: em = hora em que a leitura começou (o que veio depois é novo); guardados = quantos já estão gravados no celular; daGuardada = a ficha em uso veio de uma
- * leitura gravada (pode ter vencido); novos = lista de "Buscar novos" no meio (null = não é isso que se lê);
- * timer = o do descanso da leitura (0 = não está descansando).
- * P49: ctl = AbortController da leitura pela chave do YouTube (null = quem lê é o app).
+ * leitura gravada (pode ter vencido); novos = lista de "Buscar novos" no meio (null = não é isso que se lê).
+ * P49: ctl = AbortController da leitura pela chave do YouTube.
  */
 function novoLoteComentarios() {
   return {
     estado: '', lidos: 0, total: -1, lista: [], porId: new Map(), completo: false, parou: '', proxima: '', falhas: 0, pedidoEm: 0,
-    em: 0, guardados: 0, daGuardada: false, novos: null, timer: 0, ctl: null,
+    em: 0, guardados: 0, daGuardada: false, novos: null, ctl: null,
   };
 }
 
@@ -3214,7 +3255,6 @@ function iniciarComentarios(id) {
   fecharComentarios(false);
   if (COM.lote.estado === 'lendo') cancelarLeitura(COM.lote);
   guardarLote();
-  clearTimeout(COM.lote.timer);
   COM.busca.ia?.ctl.abort();
   Object.assign(COM, {
     id: id || '', total: -1, aba: 'principais', abas: { principais: novaAbaComentarios(), recentes: novaAbaComentarios() },
@@ -3800,6 +3840,7 @@ function medirTextosComentarios(raiz) {
 function desenharEstadoComentarios() {
   $('#comentarios-total').textContent = COM.total >= 0 ? abreviarNumero(COM.total) : '';
   const A = COM.abas[COM.aba];
+  const recusado = CANAL.recusa && CANAL.video === COM.id; // P52
   const pedindo = A.pedindo !== null;
   $('#comentarios-carregando').hidden = !pedindo;
   $('#comentarios-carregando').classList.toggle('inteiro', !listaComentarios(COM.aba).childElementCount); // 1ª página: no meio da área (P38)
@@ -3809,10 +3850,10 @@ function desenharEstadoComentarios() {
     aviso = 'Para ver os mais recentes, instale a versão nova do app.';
   } else if (!pedindo) {
     if (A.estado && A.estado !== 'ok') {
-      aviso = textoEstadoComentarios(A.estado);
+      aviso = textoEstadoComentarios(A.estado === 'erro' && recusado ? 'recusado' : A.estado);
       tentar = A.estado === 'semInternet' || A.estado === 'erro';
     } else if (A.erroMais) {
-      aviso = A.erroMais === 'semInternet' ? textoEstadoComentarios('semInternet') : 'Não foi possível carregar mais comentários.';
+      aviso = A.erroMais === 'semInternet' || recusado ? textoEstadoComentarios(A.erroMais === 'semInternet' ? 'semInternet' : 'recusado') : 'Não foi possível carregar mais comentários.';
       tentar = true;
     } else if (A.estado === 'ok' && !A.qtd && !A.proxima) {
       aviso = 'Ainda não há comentários neste vídeo.';
@@ -3984,44 +4025,51 @@ function fecharBuscaComentarios() {
 }
 
 /**
- * P23: pede ao app o lote para a busca (uma vez por vídeo; de novo só se falhou ou ficou sem notícia).
+ * P23: pede o lote para a busca (uma vez por vídeo; de novo só se falhou ou ficou sem notícia).
  * P44: com deNovo, a leitura que parou no meio continua da ficha guardada, com o que já foi lido.
  */
 function pedirLoteComentarios(deNovo = false) {
   const L = COM.lote;
   const continuar = deNovo && leituraPodeContinuar();
   if (!COM.id || (L.estado === 'ok' && !continuar) || ['desativados', 'aoVivo', 'indisponivel'].includes(L.estado)) return;
-  if (APK < APK_COMENTARIOS_TODOS) { L.estado = 'appAntigo'; return; }
+  if (APK < APK_LEITURA_COMPLETA) { L.estado = 'appAntigo'; return; }
   if (L.estado === 'lendo' && !deNovo && Date.now() - L.pedidoEm < LOTE_DEMORA_MS) return;
   if (L.novos) { Object.assign(L, { estado: 'ok', novos: null }); return; } // "Buscar novos" ficou sem resposta
   const primeira = L.estado === '';
-  clearTimeout(L.timer);
-  Object.assign(L, { estado: 'lendo', lidos: L.lista.length, parou: '', pedidoEm: Date.now(), timer: 0 });
-  if (APK >= APK_LEITURA_COMPLETA) {
-    if (primeira) usarLeituraGuardada(L);
-    else pedirLeitura(L);
-  } else mandarAoApp({ acao: 'comentariosTodos', id: COM.id, limite: LIMITE_BUSCA });
+  Object.assign(L, { estado: 'lendo', lidos: L.lista.length, parou: '', pedidoEm: Date.now() });
+  if (primeira) usarLeituraGuardada(L);
+  else pedirLeitura(L);
 }
 
 // P49: chave do YouTube que falhou numa leitura: { motivo, ate }. Até lá, lê-se sem ela.
 let chaveFora = null;
 const CHAVE_FORA_MS = 3600000;
 
-/** P49: a chave do YouTube com que ler, ou null (nenhuma, recusada ou sem cota): aí quem lê é o app. */
+/** P49: a chave do YouTube com que ler, ou null (nenhuma, recusada ou sem cota). */
 function chaveDaLeitura() {
-  if (APK < APK_LEITURA_COMPLETA || (chaveFora && Date.now() < chaveFora.ate)) return null;
+  if (chaveFora && Date.now() < chaveFora.ate) return null;
   const c = carregarChaveYoutube();
   return c?.ok ? c.chave : null;
 }
 
-/** Para a leitura em andamento, seja pela chave ou pelo app. */
+// P52: a leitura em lote só vai pela chave. Pelo app, sem ela, eram centenas de pedidos ao YouTube, que recusava a
+// internet da casa inteira, até para tocar os vídeos. Sem chave, a pesquisa vale no que já foi lido.
+const FALTA_CHAVE = ['semChaveYoutube', 'chaveYoutube', 'cotaYoutube'];
+
+function motivoSemChave() {
+  if (chaveFora && Date.now() < chaveFora.ate) return chaveFora.motivo;
+  return carregarChaveYoutube() ? 'chaveYoutube' : 'semChaveYoutube';
+}
+
+/** Para a leitura em andamento. */
 function cancelarLeitura(L) {
-  if (L.ctl) { L.ctl.abort(); L.ctl = null; } else mandarAoApp({ acao: 'comentariosTodos', cancelar: true });
+  L.ctl?.abort();
+  L.ctl = null;
 }
 
 /**
- * P49: lê pela API do YouTube e entrega as partes a ldComentariosTodos, como o app. Chave recusada ou sem cota com
- * nada lido: passa para a leitura do app. Com parte já lida, para e diz o motivo.
+ * P49: lê pela API do YouTube e entrega as partes a ldComentariosTodos. Chave recusada ou sem cota com nada lido: fica a
+ * leitura guardada, se houver uma (P52). Com parte já lida, para e diz o motivo.
  */
 async function lerComChave(L, chave, pagina) {
   const id = COM.id;
@@ -4053,38 +4101,33 @@ async function lerComChave(L, chave, pagina) {
   if (L.ctl === ctl) L.ctl = null;
 }
 
-/** Pede a leitura a partir da ficha do lote. P49: com a chave do YouTube, por ela. P47: no app, com a trava, não pede; no descanso, pede quando ele acabar. */
+/** Pede a leitura a partir da ficha do lote. P52: sem a chave do YouTube, fica com o que já foi lido e diz o motivo. */
 function pedirLeitura(L) {
   const chave = chaveDaLeitura();
+  if (!chave) {
+    const motivo = motivoSemChave();
+    Object.assign(L, L.lista.length ? { estado: 'ok', completo: false, parou: motivo } : { estado: motivo });
+    return;
+  }
+  L.pedidoEm = Date.now();
   const daChave = L.proxima.startsWith(FICHA_CHAVE);
-  if (chave) {
-    L.pedidoEm = Date.now();
-    lerComChave(L, chave, daChave ? L.proxima : '');
-    return;
-  }
-  if (minutosDaTrava()) {
-    Object.assign(L, L.lista.length ? { estado: 'ok', completo: false, parou: 'recusado' } : { estado: 'recusado' });
-    return;
-  }
-  const espera = ritmoLeitura.ate - Date.now();
-  L.pedidoEm = Date.now() + Math.max(0, espera);
-  if (espera > 0) {
-    L.timer = setTimeout(() => {
-      L.timer = 0;
-      if (L !== COM.lote || L.estado !== 'lendo') return;
-      pedirLeitura(L);
-      desenharBuscaComentarios();
-    }, espera);
-    return;
-  }
-  mandarAoApp({ acao: 'comentariosTodos', id: COM.id, pagina: daChave ? '' : L.proxima }); // ficha da chave: do começo, sem repetir (porId)
+  if (L.proxima && !daChave) recomecarLote(L); // leitura do app antigo pela metade: a ordem e a ficha são outras
+  lerComChave(L, chave, daChave ? L.proxima : '');
+}
+
+/** Esvazia o lote para ler do mais novo; a busca aberta recomeça (os achados são posições nele). */
+function recomecarLote(L) {
+  Object.assign(L, { lista: [], porId: new Map(), lidos: 0, guardados: 0, proxima: '', daGuardada: false, em: 0 });
+  Object.assign(COM.abas.recentes, { doLote: -1, antesLote: 0 });
+  COM.busca.ia?.ctl.abort();
+  Object.assign(COM.busca, novaBuscaComentarios(), { texto: COM.busca.texto });
 }
 
 /** P47: o vídeo já foi lido há pouco: usa a leitura guardada na hora e, se ela ficou no meio, continua da ficha. */
 async function usarLeituraGuardada(L) {
   let g = await obterLeitura(COM.id).catch(() => null);
   if (L !== COM.lote || L.estado !== 'lendo') return; // outro vídeo, ou o app já respondeu
-  // P49: leitura do app pela metade: a da chave recomeça do mais novo em menos de 1 min, com a lista em ordem.
+  // Leitura do app antigo pela metade: a da chave recomeça do mais novo em menos de 1 min, com a lista em ordem (P49).
   if (g && !g.completo && chaveDaLeitura() && !g.proxima?.startsWith(FICHA_CHAVE)) g = null;
   if (g) {
     Object.assign(L, {
@@ -4098,49 +4141,21 @@ async function usarLeituraGuardada(L) {
   aoCrescerLote();
 }
 
-/** P47: conta o que chegou e, a cada DESCANSO_CADA, para o app e só pede o resto depois do descanso. */
-function descansarLeitura(L, chegaram) {
-  if (!L.ctl) ritmoLeitura.lidos += chegaram; // P49: pela chave não há descanso
-  if (!DESCANSO_MS || L.ctl || !L.proxima || L.timer || ritmoLeitura.lidos < DESCANSO_CADA) return;
-  Object.assign(ritmoLeitura, { lidos: 0, ate: Date.now() + DESCANSO_MS });
-  mandarAoApp({ acao: 'comentariosTodos', cancelar: true });
-  pedirLeitura(L);
-}
-
 /** P47: grava o que foi lido (se há algo novo), para não ler de novo ao voltar ao vídeo. */
 function guardarLote() {
   const L = COM.lote;
-  if (APK < APK_LEITURA_COMPLETA || L.lista.length <= L.guardados) return;
+  if (L.lista.length <= L.guardados) return;
   L.guardados = L.lista.length;
   guardarLeitura({ id: COM.id, em: L.em || Date.now(), total: L.total, completo: L.completo, proxima: L.proxima, falhas: L.falhas, lista: L.lista });
-}
-
-// P47: trava da leitura em lote depois de uma recusa do YouTube (novaTrava), guardada no celular: vale para todos os
-// vídeos e continua valendo se o app fechar.
-const CHAVE_TRAVA = 'ld.pausaYoutube';
-
-function lerTrava() {
-  try { return JSON.parse(localStorage.getItem(CHAVE_TRAVA)) || {}; } catch { return {}; }
-}
-
-/** Minutos que faltam da trava (0 = livre). P49: ela é da leitura do app; pela chave, não há trava. */
-function minutosDaTrava() {
-  if (chaveDaLeitura()) return 0;
-  return Math.max(0, Math.ceil(((Number(lerTrava().ate) || 0) - Date.now()) / 60000));
-}
-
-function travarLeitura() {
-  try { localStorage.setItem(CHAVE_TRAVA, JSON.stringify(novaTrava(lerTrava()))); } catch { /* sem armazenamento */ }
 }
 
 /** P47: "Buscar novos": lê do mais novo até o primeiro que a leitura guardada já tem. */
 function buscarComentariosNovos() {
   const L = COM.lote;
-  if (L.estado !== 'ok' || !L.completo || minutosDaTrava()) return;
-  Object.assign(L, { estado: 'lendo', novos: [], pedidoEm: Date.now() });
   const chave = chaveDaLeitura();
-  if (chave) lerComChave(L, chave, '');
-  else mandarAoApp({ acao: 'comentariosTodos', id: COM.id, pagina: '' });
+  if (L.estado !== 'ok' || !L.completo || !chave) return;
+  Object.assign(L, { estado: 'lendo', novos: [], pedidoEm: Date.now() });
+  lerComChave(L, chave, '');
 }
 
 /** Uma página de "Buscar novos". Chegou aos conhecidos quando o último comentário principal dela já estava lido. */
@@ -4174,7 +4189,7 @@ function juntarNovos(L) {
   else desenharBuscaComentarios();
 }
 
-/** P44: a leitura parou antes do fim e o app sabe de onde seguir. */
+/** P44: a leitura parou antes do fim e se sabe de onde seguir. */
 function leituraPodeContinuar() {
   const L = COM.lote;
   return L.estado === 'ok' && !L.completo && !!L.proxima;
@@ -4185,8 +4200,7 @@ function pararLeituraComentarios() {
   const L = COM.lote;
   if (L.estado !== 'lendo' || !L.lista.length) return;
   cancelarLeitura(L);
-  clearTimeout(L.timer);
-  Object.assign(L, { estado: 'ok', completo: false, parou: 'pedido', timer: 0 });
+  Object.assign(L, { estado: 'ok', completo: false, parou: 'pedido' });
   guardarLote();
   aoCrescerLote();
 }
@@ -4201,9 +4215,8 @@ function aoCrescerLote() {
 /** P44: total mais certo do vídeo: o da leitura ou, sem ele, o da janela. */
 const totalDaLeitura = () => (COM.lote.total >= 0 ? COM.lote.total : COM.total);
 
-// P44 (app 49+): uma mensagem por página {id, parte, total, comentarios, proxima} e, no fim, {id, estado, total,
-// falhas, proxima, detalhe}. App 33 a 48 (P21): a cada página {id, progresso}; no fim {id, estado, total, limite,
-// completo, comentarios, detalhe}.
+// P52: quem chama é lerComChave (o app não lê mais em lote): uma mensagem por página {id, parte, total, comentarios,
+// proxima} e, no fim, {id, estado, total, falhas, proxima}.
 window.ldComentariosTodos = (json) => {
   let r;
   try { r = typeof json === 'string' ? JSON.parse(json) : json; } catch { return; }
@@ -4223,25 +4236,13 @@ window.ldComentariosTodos = (json) => {
     L.pedidoEm = Date.now();
     if (L.lista.length > antes) Object.assign(L, { daGuardada: false, em: L.em || Date.now() });
     if (L.lista.length >= L.guardados + GUARDAR_CADA) guardarLote();
-    descansarLeitura(L, r.comentarios?.length || 0);
     aoCrescerLote();
     return;
   }
-  if (r.estado === 'recusado') travarLeitura();
-  if (r.progresso !== undefined) {
-    L.lidos = Number(r.progresso) || 0;
-    L.pedidoEm = Date.now();
-    desenharBuscaComentarios();
-    return;
-  }
-  if (r.estado === 'ok' && Array.isArray(r.comentarios)) { // app 33 a 48: tudo de uma vez
-    L.lista = r.comentarios.filter((c) => c && typeof c === 'object');
-    L.porId = new Map(L.lista.filter((c) => c.id).map((c) => [c.id, c]));
-    Object.assign(L, { estado: 'ok', completo: !!r.completo, lidos: L.lista.length });
-  } else if (L.novos) {
+  if (L.novos) {
     if (r.estado === 'ok') { juntarNovos(L); return; }
     Object.assign(L, { estado: 'ok', novos: null }); // fica com a leitura guardada
-    toast(r.estado === 'recusado' ? 'O YouTube pediu uma pausa. Tente de novo em alguns minutos.' : 'Não foi possível buscar os novos agora.', 3200);
+    toast(FALTA_CHAVE.includes(r.estado) ? textoLeituraParada(r.estado, voltaDaCota()) : 'Não foi possível buscar os novos agora.', 3200);
   } else if (L.daGuardada && (r.estado === 'erro' || (r.estado === 'ok' && !leituraBate(L.lidos, totalDaLeitura())))) {
     // A ficha guardada venceu: lê do começo; o que já se conhece não entra de novo.
     Object.assign(L, { daGuardada: false, proxima: '', em: 0 });
@@ -4406,39 +4407,26 @@ function leituraPodeParar() {
 function avisoBuscaComentarios() {
   const L = COM.lote;
   const B = COM.busca;
-  // P49: por que a leitura vai sem a chave do YouTube
-  const semAChave = L.estado === 'lendo' && !L.ctl && chaveFora && Date.now() < chaveFora.ate ? `${textoLeituraParada(chaveFora.motivo)} ` : '';
-  if (!B.texto && leituraPodeParar() && !L.ctl) {
-    // 600 comentários: perto de 16 s de pedidos no ritmo do app (P44) e o descanso
-    const min = Math.ceil((((totalDaLeitura() - L.lidos) / DESCANSO_CADA) * (16000 + DESCANSO_MS)) / 60000);
-    return [`${semAChave}A leitura vai devagar de propósito, para o YouTube não recusar: faltam cerca de ${min} min. Já dá para pesquisar: os resultados aparecem conforme ela avança.`, '', ''];
-  }
+  const falta = !chaveDaLeitura();
+  const porChave = (motivo, texto) => (motivo === 'cotaYoutube' ? [texto, '', ''] : [texto, motivo === 'chaveYoutube' ? 'Conferir a chave' : 'Configurar', 'chaveYoutube']);
   if (leituraPodeContinuar()) {
     const n = B.texto ? ` Resultados só dos ${numeroPt(L.lidos)} lidos${totalDaLeitura() > L.lidos ? `, de ${numeroPt(totalDaLeitura())}` : ''}.` : '';
-    const min = minutosDaTrava();
-    // Sem a chave por agora: "Continuar" recomeçaria devagar pelo app; ele volta quando ela puder ser usada.
-    const daChave = ['cotaYoutube', 'chaveYoutube'].includes(L.parou); // o motivo certo, mesmo com a trava do app em vigor
-    const espera = min || (daChave && !chaveDaLeitura());
     const [daIA, botao, acao] = B.texto ? avisoDaIA() : ['', '', '']; // P49: a pausa não esconde o que houve com a IA
-    const texto = textoLeituraParada(min && !daChave ? 'recusado' : L.parou, min) + n + (daIA && ` ${daIA}`);
-    return espera ? [texto, botao, acao] : [texto, 'Continuar lendo', 'lote'];
+    const texto = textoLeituraParada(L.parou, voltaDaCota()) + n + (daIA && ` ${daIA}`);
+    if (!falta || !FALTA_CHAVE.includes(L.parou)) return [texto, 'Continuar lendo', 'lote'];
+    return L.parou === 'cotaYoutube' ? [texto, botao, acao] : porChave(L.parou, texto);
   }
-  if (L.estado === 'ok' && APK < APK_LEITURA_COMPLETA && !leituraBate(L.lidos, totalDaLeitura())) {
-    return ['Para ler todos os comentários, instale a versão nova do app.', '', ''];
+  if (FALTA_CHAVE.includes(L.estado)) {
+    return falta ? porChave(L.estado, textoLeituraParada(L.estado, voltaDaCota())) : ['A chave do YouTube já pode ser usada.', 'Ler os comentários', 'lote'];
   }
   if (L.estado && !['ok', 'lendo', 'appAntigo'].includes(L.estado)) {
-    const pode = ['semInternet', 'erro', 'recusado'].includes(L.estado);
-    const min = L.estado === 'recusado' ? minutosDaTrava() : 0;
-    const texto = min ? textoLeituraParada('recusado', min)
-      : L.estado === 'erro' ? 'Não foi possível ler os comentários para a busca.' : textoEstadoComentarios(L.estado);
-    return [texto, pode && !min ? 'Tentar de novo' : '', 'lote'];
+    const texto = L.estado === 'erro' ? 'Não foi possível ler os comentários para a busca.' : textoEstadoComentarios(L.estado);
+    return [texto, ['semInternet', 'erro'].includes(L.estado) ? 'Tentar de novo' : '', 'lote'];
   }
-  if (!B.texto && L.estado === 'ok' && L.completo && L.em && Date.now() - L.em > 5 * 60000 && !minutosDaTrava()) {
-    return [`Comentários lidos ${textoHaQuanto(L.em)}.`, 'Buscar novos', 'novos'];
+  if (!B.texto && L.estado === 'ok' && L.completo && L.em && Date.now() - L.em > 5 * 60000) {
+    return [`Comentários lidos ${textoHaQuanto(L.em)}.`, falta ? '' : 'Buscar novos', 'novos'];
   }
-  if (!B.texto || !['ok', 'lendo'].includes(L.estado)) return [semAChave.trim(), '', ''];
-  const [daIA, botao, acao] = avisoDaIA();
-  return [(semAChave + daIA).trim(), botao, acao];
+  return B.texto && ['ok', 'lendo'].includes(L.estado) ? avisoDaIA() : ['', '', ''];
 }
 
 /** O que houve com a IA na busca atual: [texto, rótulo do botão, ação do botão]. */
@@ -4455,16 +4443,22 @@ function avisoDaIA() {
 
 function acaoAvisoBusca(acao) {
   if (acao === 'chave') abrirJanelaChave();
+  else if (acao === 'chaveYoutube') abrirJanelaChave(CHAVES.youtube); // P52
   else if (acao === 'repetir') rodarBuscaComentarios(COM.busca.texto);
   else if (acao === 'novos') { buscarComentariosNovos(); desenharBuscaComentarios(); }
   else if (acao === 'lote') { pedirLoteComentarios(true); desenharBuscaComentarios(); }
 }
 
-/** Chave salva pela janela aberta no aviso da busca: procura de novo, agora com a IA. */
+/** Chave salva pela janela aberta no aviso da busca: a do YouTube começa a leitura (P52); a da IA procura de novo com ela. */
 function buscaComentariosAposChave() {
+  const L = COM.lote;
   const B = COM.busca;
-  if ($('#tela-comentarios').hidden || !buscaComentariosAberta() || !B.texto) return;
-  if ((B.aviso === 'semChave' || B.aviso === 'chave') && carregarChaveIA()?.ok) rodarBuscaComentarios(B.texto);
+  if ($('#tela-comentarios').hidden || !buscaComentariosAberta()) return;
+  if ((FALTA_CHAVE.includes(L.estado) || (L.estado === 'ok' && FALTA_CHAVE.includes(L.parou))) && chaveDaLeitura()) {
+    pedirLoteComentarios(true);
+    desenharBuscaComentarios();
+  }
+  if (B.texto && (B.aviso === 'semChave' || B.aviso === 'chave') && carregarChaveIA()?.ok) rodarBuscaComentarios(B.texto);
 }
 
 const numeroPt = (n) => Number(n).toLocaleString('pt-BR');
@@ -4507,9 +4501,9 @@ function desenharBuscaComentarios() {
   b.hidden = !botao;
   b.textContent = botao;
   b.dataset.acao = acao;
-  // P44: do app 49 em diante a lista vem por data: no mesmo nível, os mais curtidos primeiro.
+  // P44: a lista vem por data: no mesmo nível, os mais curtidos primeiro.
   // P45: com a leitura no meio, achado novo entra no fim, para nada sair do lugar debaixo do dedo.
-  const peso = APK >= APK_LEITURA_COMPLETA ? (i) => Number(L.lista[i].curtidas) || 0 : undefined;
+  const peso = (i) => Number(L.lista[i].curtidas) || 0;
   B.ordem = L.estado === 'lendo' ? somarOrdem(B.ordem, B.achados, peso) : ordenarAchados(B.achados, peso);
   if (segurar) B.mostrar = Math.max(B.mostrar, B.ordem.indexOf(segurar.i) + LOTE_ROLAGEM); // o que está na tela não some
   const lis = B.ordem.slice(0, B.mostrar).map((i) => {
@@ -4604,8 +4598,8 @@ function elementoResultado(i, busca) {
 }
 
 /**
- * P23: tocar num resultado. Fecha a busca, acha o comentário principal na aba atual (ou na aba da ordem do lote:
- * "Mais recentes", refeita em volta dele (P44); no app antes do 49, "Principais", completada pelo lote até ele), abre a conversa se o achado é uma resposta, rola até ele e faz a vinheta.
+ * P23: tocar num resultado. Fecha a busca, acha o comentário principal na aba atual (ou em "Mais recentes",
+ * refeita em volta dele (P44)), abre a conversa se o achado é uma resposta, rola até ele e faz a vinheta.
  */
 function irParaComentario(i) {
   const c = COM.lote.lista[i];
@@ -4615,17 +4609,15 @@ function irParaComentario(i) {
   let raiz = acharNaLista(listaComentarios(COM.aba), raizId);
   let deLonge = false; // P44: aba refeita em volta dele: já aparece no lugar, sem rolar a partir do começo
   if (!raiz) {
-    const aba = APK >= APK_LEITURA_COMPLETA ? 'recentes' : 'principais';
-    raiz = acharNaLista(listaComentarios(aba), raizId);
-    if (!raiz && aba === 'recentes') {
+    raiz = acharNaLista(listaComentarios('recentes'), raizId);
+    if (!raiz) {
       const pos = COM.lote.lista.findIndex((x) => x.id === raizId);
       if (pos < 0) return;
       verDoLote(recuarNoLote(pos, LOTE_ROLAGEM));
-      raiz = acharNaLista(listaComentarios(aba), raizId);
+      raiz = acharNaLista(listaComentarios('recentes'), raizId);
       deLonge = true;
     }
-    trocarAbaComentarios(aba);
-    raiz ||= completarPrincipaisAte(raizId);
+    trocarAbaComentarios('recentes');
   }
   if (!raiz) return;
   const alvo = (c.paiId && abrirRespostasAte(raiz, c)) || raiz;
@@ -4638,27 +4630,6 @@ function irParaComentario(i) {
   }
   if (deLonge) alvo.scrollIntoView({ block: 'center' });
   requestAnimationFrame(() => rolarAteComentario(alvo, () => piscarComentario(alvo)));
-}
-
-/** Põe em "Principais" os comentários do lote que faltam até o de id raizId (sem repetir os que já estão). */
-function completarPrincipaisAte(raizId) {
-  const ul = listaComentarios('principais');
-  const ja = idsDaLista(ul);
-  const frag = document.createDocumentFragment();
-  let achou = false;
-  for (const c of COM.lote.lista) {
-    if (c.paiId || !c.id) continue;
-    if (!ja.has(c.id)) {
-      frag.append(elementoComentario(c, true));
-      COM.abas.principais.qtd++;
-    }
-    if (c.id === raizId) { achou = true; break; }
-  }
-  if (!achou) return null;
-  ul.append(frag);
-  medirTextosComentarios(ul);
-  desenharEstadoComentarios();
-  return acharNaLista(ul, raizId);
 }
 
 /** Abre as respostas do comentário raiz com as do lote (as que faltam) e devolve a resposta procurada. */
@@ -5941,11 +5912,11 @@ const CANAL_DEMORA_MS = 45000; // sem resposta do app depois disso: conta como e
 const CANAL_REPETIR_MS = 3000; // falha passageira: tenta de novo uma vez (lição 4)
 
 // estado: '' (sem vídeo ou sem app 40+), 'carregando', 'ok' ou 'erro'. dados: o que lerCanal devolveu (null = ainda não).
-// inscrevendo e curtindo (P34): o pedido em andamento { alvo, antes, timer }.
+// inscrevendo e curtindo (P34): o pedido em andamento { alvo, antes, timer }. recusa (P52): o YouTube respondeu 403/429.
 let CANAL = novoCanal('');
 
 function novoCanal(video) {
-  return { video, estado: '', dados: null, inscrevendo: null, curtindo: null, tentou: false, timer: 0 };
+  return { video, estado: '', dados: null, inscrevendo: null, curtindo: null, tentou: false, timer: 0, recusa: false };
 }
 
 function podeCanal() {
@@ -5990,6 +5961,13 @@ function falhouCanal() {
 window.ldCanal = (json) => {
   const r = lerCanal(json, CANAL.video);
   if (!r) return; // de um vídeo anterior
+  CANAL.recusa = r.recusa;
+  if (r.recusa) { // P52: nada de repetir sozinho; os comentários e a janela da legenda dizem o motivo
+    CANAL.tentou = true;
+    diag('canal: o YouTube recusou o pedido (403/429)');
+    desenharEstadoComentarios();
+    mostrarCarregando();
+  }
   if (r.estado !== 'ok') { falhouCanal(); return; }
   clearTimeout(CANAL.timer);
   CANAL.estado = 'ok';
@@ -6918,8 +6896,8 @@ const CHAVES = {
     titulo: 'Chave do YouTube', campo: 'Chave do YouTube',
     explica: 'Cole aqui a chave grátis que você criou no Google Cloud. Ela fica guardada só neste celular.',
     apagarTexto: 'Apagar a chave do YouTube deste celular?',
-    pronto: 'Ligada: a pesquisa nos comentários lê o vídeo inteiro por esta chave, sem a pausa do YouTube. Sem a cota grátis do dia, volta à leitura devagar.',
-    falta: 'Lê rápido todos os comentários para a pesquisa, sem a pausa que o YouTube pede. Precisa de uma chave grátis do Google, diferente da do Tradutor com IA.',
+    pronto: 'Ligada: a pesquisa nos comentários lê o vídeo inteiro por esta chave, sem a pausa do YouTube. Se a cota grátis do dia acabar, a pesquisa fica no que já foi lido até a madrugada.',
+    falta: 'A pesquisa nos comentários lê o vídeo inteiro por esta chave. Precisa de uma chave grátis do Google, diferente da do Tradutor com IA.',
   },
 };
 let chaveAberta = CHAVES.ia; // a chave que a janela está mostrando
@@ -7331,7 +7309,7 @@ function ligarEventos() {
   $('#btn-pular').addEventListener('click', pularAnuncio);
   $('#carregando-pular').addEventListener('click', pularAnuncio);
   $('#carregando-voltar').addEventListener('click', cancelarCarregando);
-  $('#carregando-tentar').addEventListener('click', () => escolherLegendaYoutube(S.yt.trocando));
+  $('#carregando-tentar').addEventListener('click', () => (S.yt.fase === 'recusado' ? reabrirRecusado() : escolherLegendaYoutube(S.yt.trocando)));
   $('#carregando-sem').addEventListener('click', () => {
     // Sem legenda: assiste mesmo assim, do começo e com som.
     S.yt.estado = 'ocioso';

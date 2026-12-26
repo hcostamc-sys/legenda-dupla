@@ -499,6 +499,7 @@ export class PlayerFalso extends Emissor {
 
   tocar() {
     if (this._estado === 1) return;
+    if (this.opcoes.recusa) { this._mudar(3); this._avisarFaixasGancho(); return; }
     if (this._base >= this._dur) this._base = 0;
     this._marca = performance.now();
     // Anúncio de teste antes do vídeo: 4 s, com "Pular" depois de 1 s.
@@ -569,6 +570,10 @@ export class PlayerFalso extends Emissor {
   /** Faixas de teste: inglês automática, inglês feita por pessoa e português. ?mockSemLegenda=1: nenhuma. */
   /** Simula o gancho do app: lista de faixas vista dentro do player (inclui a automática). */
   _avisarFaixasGancho() {
+    if (this.opcoes.recusa) { // ?mockRecusa=1 (P52): o YouTube não respondeu ao player
+      window.postMessage({ ldFaixas: true, versao: 9, video: this._videoId, faixas: [], fontes: [], status: '', temResposta: false, getPlayerResponse: true }, '*');
+      return;
+    }
     if (!this._jaTocou || !(this.opcoes.soAsr || this.opcoes.semLegenda || this.opcoes.dublado)) return;
     // ?mockDublado=1: vídeo em inglês com dublagem automática em alemão (uma automática para cada áudio).
     const faixas = this.opcoes.dublado
@@ -679,6 +684,7 @@ export function criarPlayer(container) {
       aoVivo: p.get('mockAoVivo') === '1',
       dublado: p.get('mockDublado') === '1',
       palavras: p.get('mockPalavras') === '1',
+      recusa: p.get('mockRecusa') === '1',
     });
   }
   return new PlayerYouTube(container);

@@ -379,7 +379,6 @@ test('P44: textos da leitura completa', async () => {
   assert.equal(lido({ lidos: 6700, total: 6746, falhas: 2 }), `Lidos 6.700 de 6.746 comentários; faltaram as respostas de 2.${pedir}`);
   assert.equal(lido({ lidos: 2300, total: 6746, completo: false }), `Lidos 2.300 de 6.746 comentários.${pedir}`);
   assert.equal(lido({ lidos: 0, total: 0 }), 'Ainda não há comentários neste vídeo.');
-  assert.match(textoLeituraParada('recusado'), /Espere alguns minutos/);
   assert.match(textoLeituraParada('outra coisa'), /continuar de onde parou/);
 });
 
@@ -450,16 +449,13 @@ test('textoBuscaIA: diz que a palavra igual já foi conferida e até onde a IA c
 
 // ---------------------------------------------------------------- P47: volta sozinha e leitura guardada
 
-test('P47: aviso da pausa com os minutos e idade da leitura guardada', async () => {
-  const { textoLeituraParada, textoHaQuanto, novaTrava, textoEspera } = await import('../js/comentarios.js');
-  assert.match(textoLeituraParada('recusado', 55), /parada por 55 min\.$/);
-  assert.deepEqual([5, 60, 125].map(textoEspera), ['5 min', '1 h', '2 h 05 min']);
-  let t = novaTrava(null, 0); // 1 h, 3 h, 6 h; um dia depois, volta a 1 h
-  assert.equal(t.ate, 3600000);
-  t = novaTrava(t, 4e6); assert.equal(t.ate - 4e6, 3 * 3600000);
-  t = novaTrava(t, 2e7); assert.equal(t.ate - 2e7, 6 * 3600000);
-  t = novaTrava(t, 5e7); assert.equal(t.ate - 5e7, 6 * 3600000);
-  assert.equal(novaTrava(t, 2e8).ate - 2e8, 3600000);
+test('P47 e P52: por que a leitura parou, hora da volta da cota e idade da leitura guardada', async () => {
+  const { textoLeituraParada, textoHaQuanto, textoVolta } = await import('../js/comentarios.js');
+  const em = (dia, hora, min = 0) => new Date(2026, 11, dia, hora, min).getTime();
+  assert.equal(textoVolta(em(27, 5), em(26, 22)), 'amanhã às 05:00');
+  assert.equal(textoVolta(em(27, 5), em(27, 1, 30)), 'às 05:00');
+  assert.match(textoLeituraParada('cotaYoutube', em(27, 5), em(26, 22)), /ela volta amanhã às 05:00\.$/);
+  assert.match(textoLeituraParada('semChaveYoutube'), /chave grátis do YouTube/);
   assert.match(textoLeituraParada('semInternet', 5), /conexão falhou/);
   const h = 3600000;
   assert.deepEqual([0, h / 3, 3 * h, 30 * h, 50 * h].map((d) => textoHaQuanto(1e12, 1e12 + d)), ['agora há pouco', 'há 20 min', 'há 3 h', 'ontem', 'há 2 dias']);
