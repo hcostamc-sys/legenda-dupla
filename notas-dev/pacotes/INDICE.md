@@ -46,6 +46,7 @@
 | P42 | Animação de entrada e saída nos menus dos 3 pontinhos (APK) | pedido de 25/12 | 2 | Opus médio | P41 | testar |
 | P43 | Qualidade da imagem nos Ajustes, sempre na melhor (APK + página) | 2º pedido de 25/12 | 3 | Opus alto | P35 | testar |
 | P44 | Leitura completa dos comentários na pesquisa (APK + página) | pedido de 26/12 | 4 | Opus alto | P21, P23 | testar |
+| P45 | Resultados da pesquisa aparecendo durante a leitura dos comentários (página) | 2º pedido de 26/12 | 3 | Opus médio | P44 | pendente |
 
 ## Lista normalizada (log de 28/11/2026)
 1. Folga: opções 0,18 / 0,3 / 0,45, padrão 0,3 → P01
@@ -146,3 +147,6 @@ Dividido em dois blocos porque o P39 mexe no APK e é bem maior.
 
 ## Pedido de 26/12/2026 (com um print)
 - A leitura dos comentários parou em 2.300 de 6.700 dizendo que terminou; trocar o limite fixo pelo número exato de cada vídeo → P44. Causa: na ordem "Principais" o YouTube encerra a lista cedo. Suposição: exato = o número do cabeçalho, com as respostas.
+
+## Pedido de 26/12/2026 (depois do P44, com um print)
+- Pesquisar com a leitura ainda no meio: os resultados aparecem conforme são encontrados, com o carregando e o andamento em cima → P45. Suposição: durante a leitura os achados novos entram no fim da lista; a ordem por curtidas volta quando ela acaba.
