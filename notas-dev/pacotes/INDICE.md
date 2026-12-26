@@ -51,6 +51,7 @@
 | P47 | Leitura dos comentários: não provocar a pausa do YouTube e guardar o que já leu (página) | 3º pedido de 26/12 | 4 | Opus alto | P44 | testar |
 | P48 | Comentários pela via oficial do Google — parte A: chave grátis, tutorial, teste e medição (página) | 3º pedido de 26/12 | 3 | Opus alto | nada | concluído |
 | P49 | Comentários pela via oficial — parte B: leitura e pesquisa pela chave (página) | 3º pedido de 26/12 | 4 | Opus alto | P48 e o resultado da medição | testar |
+| P50 | Pesquisa nos comentários por palavra inteira, sem achar no meio de outra (página) | 4º pedido de 26/12 | 1 | Opus médio | P23 | pendente |
 
 ## Lista normalizada (log de 28/11/2026)
 1. Folga: opções 0,18 / 0,3 / 0,45, padrão 0,3 → P01
@@ -161,3 +162,6 @@ Dividido em dois blocos porque o P39 mexe no APK e é bem maior.
 
 ## Pedido de 26/12/2026 (depois do P48, com um print)
 - "Running" achou 2 resultados em 310 lidos de 6.778 e o YouTube pediu pausa → P49 (leitura pela chave) e, junto, o aviso da IA que ficava escondido atrás do aviso da pausa.
+
+## Pedido de 26/12/2026 (depois do P49, com um print)
+- "Hate" trazia "whatever": resultado por pedaço de palavra → P50. Regra aprovada pelo Heric: palavra inteira ou com final diferente; até 3 letras, só inteira ou no plural.
