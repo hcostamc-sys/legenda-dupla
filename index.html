@@ -11,9 +11,113 @@
   <link rel="icon" type="image/png" href="./icons/icon-192.png">
   <link rel="apple-touch-icon" href="./icons/icon-192.png">
   <link rel="stylesheet" href="./css/app.css">
+  <style>
+    /* P51: cobre a página até o app ligar (só no app Android) ou quando ele não ligou. Fica aqui, e não no app.css,
+       para funcionar mesmo com os outros arquivos faltando. */
+    #partida { display: none; position: fixed; inset: 0; z-index: 99999; background: #111; color: #fff; font-family: system-ui, sans-serif; }
+    html.partida-app:not(.ligou) #partida, html.partida-falhou #partida { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 24px; text-align: center; }
+    #partida > * { max-width: 340px; margin: 0; }
+    #partida h1 { font-size: 20px; }
+    #partida p { font-size: 15px; line-height: 1.45; color: #ccc; }
+    #partida small { font-size: 12px; color: #888; overflow-wrap: anywhere; user-select: text; }
+    #partida button { min-height: 48px; padding: 0 28px; border: 0; border-radius: 12px; background: #ffd54f; color: #111; font: 600 16px system-ui, sans-serif; }
+    #partida .partida-roda { width: 34px; height: 34px; border: 3px solid #444; border-top-color: #ffd54f; border-radius: 50%; opacity: 0; animation: partida-gira 1s linear infinite, partida-surge .3s .8s forwards; }
+    html:not(.partida-falhou) #partida > :not(.partida-roda), html.partida-falhou #partida .partida-roda { display: none; }
+    @keyframes partida-gira { to { transform: rotate(360deg); } }
+    @keyframes partida-surge { to { opacity: 1; } }
+  </style>
+  <script>
+    // P51: partida do app. Se js/app.js não ligar (arquivo que não chegou, ou de outra versão), recarrega sozinho; na 2ª
+    // vez limpa antes o cache do site (nunca os vídeos, os ajustes, as chaves ou os pacotes); por fim, mostra o aviso e
+    // tenta de novo a cada minuto. Sem módulos e sem depender de nenhum outro arquivo.
+    (function () {
+      var raiz = document.documentElement;
+      var ESPERAS = [1000, 4000, 10000];
+      var ligou = false;
+      var falha = '';
+      function ler(k) { try { return sessionStorage.getItem(k); } catch (e) { return null; } }
+      function por(k, v) { try { sessionStorage.setItem(k, v); return true; } catch (e) { return false; } }
+      function tirar(k) { try { sessionStorage.removeItem(k); } catch (e) { /* nada */ } }
+
+      if (/[?&]app=android(&|$)/.test(location.search) || ler('ld.android') === '1') raiz.classList.add('partida-app');
+
+      function recarregar(limpar) {
+        var feito = false;
+        function ir() { if (!feito) { feito = true; location.reload(); } }
+        if (!limpar || navigator.onLine === false || !window.caches) { ir(); return; }
+        setTimeout(ir, 4000);
+        Promise.all([
+          caches.keys().then(function (nomes) {
+            return Promise.all(nomes.filter(function (n) { return /^ld-v\d+$/.test(n); }).map(function (n) { return caches.delete(n); }));
+          }),
+          navigator.serviceWorker ? navigator.serviceWorker.getRegistration().then(function (r) { return r && r.unregister(); }) : null,
+        ]).then(ir, ir);
+      }
+
+      function mostrar() {
+        var semRede = navigator.onLine === false;
+        document.getElementById('partida-titulo').textContent = semRede ? 'Sem internet' : 'Atualizando o app';
+        document.getElementById('partida-texto').textContent = semRede
+          ? 'O app precisa da internet para terminar de abrir. Conecte o celular e toque em Tentar agora.'
+          : 'Uma parte da versão nova ainda não chegou. O app tenta de novo sozinho a cada minuto. Seus vídeos e ajustes estão guardados.';
+        document.getElementById('partida-detalhe').textContent = falha;
+        document.getElementById('partida-tentar').onclick = function () { por('ld.partida', '1'); recarregar(true); };
+        raiz.classList.add('partida-falhou');
+        setTimeout(function () { recarregar(true); }, 60000);
+      }
+
+      function falhou(motivo) {
+        if (ligou || falha) return;
+        falha = String(motivo || 'o app não ligou').slice(0, 160);
+        setTimeout(function () {
+          if (ligou) return;
+          var n = Number(ler('ld.partida')) || 0;
+          if (n < ESPERAS.length && por('ld.partida', String(n + 1))) setTimeout(function () { recarregar(n > 0); }, ESPERAS[n]);
+          else mostrar();
+        }, 500);
+      }
+      window.addEventListener('error', function (e) {
+        var alvo = e.target;
+        if (!alvo || !alvo.tagName) falhou(e.message);
+        else if (alvo.tagName === 'SCRIPT') falhou('não chegou: ' + String(alvo.src).split('/').pop());
+      }, true);
+      window.addEventListener('unhandledrejection', function (e) { falhou(e.reason && e.reason.message); });
+      window.addEventListener('load', function () { setTimeout(falhou, 5000); });
+
+      window.ldPartida = {
+        /** js/app.js chama quando a primeira tela está pronta. */
+        ligou: function () {
+          ligou = true;
+          tirar('ld.partida');
+          raiz.classList.add('ligou');
+          raiz.classList.remove('partida-falhou');
+        },
+        /** Vídeo tocado no YouTube do app com a página ainda desligada ou recarregando: abre assim que ela ligar. */
+        guardar: function (url) { por('ld.pendente', JSON.stringify({ url: String(url), em: Date.now() })); },
+        pendente: function () {
+          var p = null;
+          try { p = JSON.parse(ler('ld.pendente')); } catch (e) { /* nada */ }
+          tirar('ld.pendente');
+          return p && Date.now() - p.em < 120000 ? p.url : '';
+        },
+      };
+      // O app Android chama estas funções; js/app.js põe as de verdade no lugar.
+      window.ldAbrirDoYoutube = window.ldPartida.guardar;
+      window.ldMostrarBiblioteca = function () { tirar('ld.pendente'); };
+    })();
+  </script>
   <script type="module" src="./js/app.js"></script>
 </head>
 <body>
+
+<!-- P51: o que se vê enquanto o app não ligou. Os textos e o botão são do código de partida, no head -->
+<div id="partida" role="alert">
+  <div class="partida-roda" aria-hidden="true"></div>
+  <h1 id="partida-titulo"></h1>
+  <p id="partida-texto"></p>
+  <button id="partida-tentar" type="button">Tentar agora</button>
+  <small id="partida-detalhe"></small>
+</div>
 
 <!-- ============================== BIBLIOTECA ============================== -->
 <main id="tela-biblioteca" class="tela">

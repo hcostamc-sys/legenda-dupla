@@ -6896,7 +6896,7 @@ const CHAVES = {
     titulo: 'Chave do YouTube', campo: 'Chave do YouTube',
     explica: 'Cole aqui a chave grátis que você criou no Google Cloud. Ela fica guardada só neste celular.',
     apagarTexto: 'Apagar a chave do YouTube deste celular?',
-    pronto: 'Ligada: a pesquisa nos comentários lê o vídeo inteiro por esta chave, sem a pausa do YouTube. Se a cota grátis do dia acabar, a pesquisa fica no que já foi lido até a madrugada.',
+    pronto: 'Ligada: a pesquisa nos comentários lê o vídeo inteiro por esta chave. Se a cota grátis do dia acabar, a pesquisa fica no que já foi lido até a madrugada.',
     falta: 'A pesquisa nos comentários lê o vídeo inteiro por esta chave. Precisa de uma chave grátis do Google, diferente da do Tradutor com IA.',
   },
 };
@@ -7417,6 +7417,60 @@ function ligarEventos() {
   window.addEventListener('pagehide', () => { salvarPosicao(); gravarTempoAssistido(); });
 }
 
+// ============================================================ versão nova da página (P51)
+// sw.js baixa a versão nova inteira e a deixa esperando. A troca recarrega a página, então só acontece com o app parado:
+// nenhum vídeo aberto, nenhuma janela, nada digitado.
+
+const TROCA_ESPERA_MS = 5000;
+const VERSAO_REPETIR_MS = 180000; // a versão nova veio pela metade: pede de novo depois disto
+const VERSAO_REPETIR_MAX = 10;
+
+function appParado() {
+  // No app, o campo do link fica escondido e guarda o do último vídeo: lá não quer dizer nada.
+  return !S.registro && !trocaDoApp && !SHORT.ativo && !$('#tela-biblioteca').hidden && (APP_NOVO || !$('#campo-link').value)
+    && !$$('[role="dialog"], [role="alertdialog"]').some((d) => !d.hidden) && !$$('.pm-cancelar').some((b) => !b.hidden); // pacote baixando
+}
+
+/** Chama fn assim que o app estiver parado. */
+function quandoParado(fn) {
+  if (appParado()) fn(); else setTimeout(() => quandoParado(fn), TROCA_ESPERA_MS);
+}
+
+async function ligarAtualizacoes() {
+  const sw = navigator.serviceWorker;
+  let atendida = !!sw.controller; // a página já é atendida por uma versão guardada
+  let trocou = false;
+  sw.addEventListener('controllerchange', () => {
+    if (!atendida) { atendida = true; return; } // a primeira instalação não troca nada
+    if (trocou) return;
+    trocou = true;
+    quandoParado(() => {
+      if (window.ldPartida) window.ldAbrirDoYoutube = window.ldPartida.guardar; // vídeo tocado durante a recarga
+      location.reload();
+    });
+  });
+  const reg = await sw.register('./sw.js');
+  let repetidas = 0;
+  const seguir = (novo) => {
+    if (!novo) return;
+    let chegou = false;
+    const ver = () => {
+      if (novo.state === 'installed') {
+        chegou = true;
+        if (reg.active) quandoParado(() => novo.postMessage('trocar'));
+      } else if (novo.state === 'redundant' && !chegou && repetidas < VERSAO_REPETIR_MAX) {
+        repetidas++;
+        setTimeout(() => reg.update().catch(() => {}), VERSAO_REPETIR_MS);
+      }
+    };
+    novo.addEventListener('statechange', ver);
+    ver();
+  };
+  reg.addEventListener('updatefound', () => seguir(reg.installing));
+  seguir(reg.waiting);
+  seguir(reg.installing);
+}
+
 async function iniciar() {
   document.body.classList.toggle('android', ANDROID);
   document.body.classList.toggle('app-novo', APP_NOVO);
@@ -7429,13 +7483,17 @@ async function iniciar() {
     history.replaceState(null, '', location.pathname + location.search + '#biblioteca');
   }
   mostrarBiblioteca();
+  window.ldPartida?.ligou(); // P51
+  try { localStorage.removeItem('ld.pausaYoutube'); } catch { /* nada */ } // P52: trava da leitura antiga
+  const pendente = window.ldPartida?.pendente(); // P51: vídeo tocado antes de a página ligar
+  if (pendente && !S.registro) window.ldAbrirDoYoutube(pendente);
   atualizarEstadoPacotes(); // sem esperar: só olha o cache do aparelho
   if (downloadNativo()) mandarAoApp({ acao: 'estadoModelos' }); // download do app em andamento ou terminado
   voz.pedirEstado(); // voz mais clara: o que o app já tratou ou está tratando
   await renderBiblioteca();
   if (await estaSoNaMemoria()) $('#aviso-memoria').hidden = false;
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
-    navigator.serviceWorker.register('./sw.js').catch(() => {});
+    ligarAtualizacoes().catch(() => {});
   }
   if (MOCK) {
     window.__ld = {

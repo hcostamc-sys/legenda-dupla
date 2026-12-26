@@ -1,5 +1,5 @@
 # P51 — Atualização inteira ou nenhuma, e nunca mais a tela antiga
-Status: pendente
+Status: testar (26/12/2026; página `ld-v88`)
 Modelo: Opus alto
 Depende de: nada (feito depois do P52, na mesma entrega)
 
@@ -46,3 +46,8 @@ Uma versão nova da página só entra quando todos os arquivos dela chegaram. Se
 
 ## Ao terminar
 Regra 9 do CLAUDE.md (sem APK).
+
+## Resultado (26/12/2026)
+- `versao.test.mjs` (3) e `tests/atualizacao_test.py` (5 casos: mistura, troca, com vídeo, sem internet, vindo do `sw.js` antigo) passaram; a suíte de tela inteira também.
+- Os testes acharam dois defeitos antes da entrega: depois de fechar um vídeo a troca nunca acontecia (link esquecido no campo escondido), e versão nova na mesma sessão da primeira instalação não recarregava.
+- A passagem para esta versão ainda é feita pelo `sw.js` antigo: a proteção vale da próxima em diante. O código de partida novo já ajuda nesta.

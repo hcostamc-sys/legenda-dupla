@@ -1,5 +1,5 @@
 # P52 — Pesquisa nos comentários só pela chave do YouTube, e aviso quando o YouTube recusa a internet
-Status: pendente
+Status: testar (26/12/2026; página `ld-v88`)
 Modelo: Opus alto
 Depende de: P49
 
@@ -47,3 +47,8 @@ A pesquisa nunca mais faz centenas de pedidos ao YouTube por fora. Quando o YouT
 
 ## Ao terminar
 Regra 9 do CLAUDE.md (sem APK).
+
+## Resultado (26/12/2026)
+- `node --test`: 202 de 202. Suíte de tela: 52 de 52; caso novo 37 (recusa confirmada, sem confirmação, vídeo salvo, troca de internet, vídeo que carrega com o canal recusado). Prints em 360 px conferidos.
+- Nada na página manda mais `comentariosTodos` ao app; a ação segue no APK 49, sem uso.
+- Só no celular: o 403 chegar pela resposta do canal com a internet recusada de verdade (a leitura do código diz que sim; se a conta logada passar onde o player não passa, aparece o aviso de 20 s, sem afirmar o motivo).

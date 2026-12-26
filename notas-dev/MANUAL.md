@@ -52,9 +52,11 @@ No app Android, um vídeo que já está em Meus vídeos (tocado no **histórico 
 
 No app Android, vídeos **ao vivo** não abrem: aparece um aviso com o botão **Voltar ao YouTube**.
 
-**Pesquisa nos comentários** (lupa da janela de comentários; leitura completa no app 0.49 ou mais novo): o app lê todos os comentários que o YouTube entrega, com as respostas, e mostra "2.300 de 6.746". Com a chave do YouTube (abaixo), um vídeo com quase 7 mil comentários é lido em menos de 1 minuto, sem pausa. Sem ela, a leitura vai devagar de propósito, para o YouTube não recusar: vídeo com milhares pode passar de 10 minutos, mas dá para pesquisar desde o começo: os resultados aparecem conforme são encontrados, com o andamento numa faixa no alto. A palavra vale inteira ou com outro final ("hate" acha "hated", não "whatever"); a de 3 letras, só inteira ou no plural; a de 1 ou 2, só inteira. As iguais vêm primeiro quando a leitura acaba. "Parar" interrompe a leitura e fica com o que já foi lido, e "Continuar lendo" segue de onde parou. Se o YouTube pedir uma pausa, a leitura fica parada por 1 hora ou mais (a tela diz quanto falta), porque insistir atrapalha até o YouTube oficial; a pesquisa segue no que já foi lido. O que foi lido fica guardado por 3 dias: ao voltar ao vídeo, a pesquisa funciona na hora, e "Buscar novos" traz os comentários mais recentes. Com o Tradutor com IA, a palavra igual é conferida na hora e a IA segue procurando os relacionados, com a contagem na tela.
+**Pesquisa nos comentários** (lupa da janela de comentários; leitura completa no app 0.49 ou mais novo): o app lê todos os comentários que o YouTube entrega, com as respostas, e mostra "2.300 de 6.746". Precisa da chave do YouTube (abaixo): um vídeo com quase 7 mil comentários é lido em menos de 1 minuto. Dá para pesquisar desde o começo: os resultados aparecem conforme são encontrados, com o andamento numa faixa no alto. A palavra vale inteira ou com outro final ("hate" acha "hated", não "whatever"); a de 3 letras, só inteira ou no plural; a de 1 ou 2, só inteira. As iguais vêm primeiro quando a leitura acaba. "Parar" interrompe a leitura e fica com o que já foi lido, e "Continuar lendo" segue de onde parou. Sem a chave, ou com a cota do dia acabada, a pesquisa vale no que já foi lido e a tela diz o motivo. O que foi lido fica guardado por 3 dias: ao voltar ao vídeo, a pesquisa funciona na hora, e "Buscar novos" traz os comentários mais recentes. Com o Tradutor com IA, a palavra igual é conferida na hora e a IA segue procurando os relacionados, com a contagem na tela.
 
-**Chave do YouTube** (Ajustes → Legenda e tradução, no app): guarda uma chave grátis do Google, com passo a passo e teste, para ler os comentários pela via oficial, sem a pausa do YouTube. Com ela, a pesquisa nos comentários lê o vídeo inteiro. A cota grátis é de 10.000 pedidos por dia (um vídeo com quase 7 mil comentários gasta cerca de 130) e volta de madrugada; se acabar ou se o Google recusar a chave, a tela avisa e o app volta à leitura devagar. A chave fica só no celular e é diferente da do Tradutor com IA.
+**O YouTube recusou a sua internet:** depois de pedidos demais, o YouTube barra por um tempo a internet da casa inteira. O vídeo fica carregando e a legenda não vem. O app mostra esse aviso e para de insistir. Passa sozinho; para assistir na hora, troque o Wi-Fi pelos dados móveis (ou o contrário) e toque em **Tentar de novo**.
+
+**Chave do YouTube** (Ajustes → Legenda e tradução, no app): guarda uma chave grátis do Google, com passo a passo e teste, para ler os comentários pela via oficial, que não faz o YouTube recusar a internet da casa. Com ela, a pesquisa nos comentários lê o vídeo inteiro. A cota grátis é de 10.000 pedidos por dia (um vídeo com quase 7 mil comentários gasta cerca de 130) e volta de madrugada (a tela diz a hora). A chave fica só no celular e é diferente da do Tradutor com IA.
 
 **Shorts** (app 0.43 ou mais novo): aparecem na página inicial, na busca, nos canais e no histórico do YouTube do app e abrem em tela própria, parecida com a do app oficial, sem legenda do Legenda Dupla. Em cima: voltar, som, lupa e ⋮ (Descrição, Ocultar interface, Rolagem automática, Legendas, Qualidade, Denunciar, Enviar feedback e o que mais o YouTube oferecer com a conta conectada). Na lateral: Gostei, Salvar, comentários e Compartilhar. No app 0.44 ou mais novo, os comentários do Short abrem na mesma janela dos vídeos longos (abas, lupa com IA, curtir, responder e comentar), com o Short tocando em cima. O botão Shorts da barra de baixo segue escondido.
 
@@ -155,7 +157,7 @@ No app Android, a legenda vem do próprio vídeo: o player do YouTube baixa a le
 
 O site é publicado pelo GitHub Pages a partir da branch `main`. Cada envio (push) para a `main` atualiza o site em 1 a 2 minutos.
 
-Ao mudar qualquer arquivo, troque o nome do cache em `sw.js` (`ld-v1` → `ld-v2` → `ld-v3`...). Assim o celular recebe a versão nova. Se o app instalado não atualizar, feche-o e abra de novo.
+Ao mudar qualquer arquivo, rode `node notas-dev/versao.mjs` antes do commit: ele grava em `sw.js` a soma de cada arquivo e sobe o número da versão. O celular só troca de versão quando todos os arquivos novos chegaram, com o app parado (nenhum vídeo aberto). Se a página não ligar, o app recarrega sozinho e, por fim, mostra "Atualizando o app".
 
 ## Para quem for mexer no código
 
@@ -169,6 +171,7 @@ Ao mudar qualquer arquivo, troque o nome do cache em `sw.js` (`ld-v1` → `ld-v2
 ```bash
 node --test                      # lógica das legendas, legenda dupla e tradução (tests/*.test.mjs)
 python3 tests/e2e_test.py        # interface com Playwright e o player de teste
+python3 tests/atualizacao_test.py         # troca de versão do site e partida do app
 python3 tests/youtube_aba_test.py         # troca de aba do YouTube (curva do app oficial)
 python3 tests/youtube_aba_inicio_test.py  # aba Início: chips sobem junto com a página
 sh tests/voz_java/rodar.sh                # voz mais clara: separação em trechos, ganhos do fundo, reamostrador, FFT, limpeza (Java)
