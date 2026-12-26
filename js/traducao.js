@@ -6,7 +6,7 @@
 // Não é documentado oficialmente; se o Google mudar, a tradução automática para de
 // funcionar e o app mostra o aviso para tentar de novo (as legendas continuam funcionando).
 
-import { palavrasBusca } from './comentarios.js';
+import { palavrasBusca, SEM_ESPACO } from './comentarios.js';
 
 const URL_TRADUTOR = 'https://translate.googleapis.com/translate_a/t?client=gtx';
 export const MAX_CARACTERES_LOTE = 3500;
@@ -501,9 +501,7 @@ export async function termosParecidosIA(chave, busca, titulo, sinal) {
 // ---------------------------------------------------------------- P32: conferência do trecho
 const VIZINHOS_BUSCA = 3; // número trocado: o trecho ainda vale num comentário até 3 linhas acima ou abaixo
 const TRECHO_MIN = 8; // letras mínimas do trecho (ou o comentário inteiro, se for menor): "the" acharia qualquer um
-// Escritas sem espaço entre as palavras (chinês, japonês, tailandês…): o trecho vale dentro da "palavra" e cada
-// letra pesa como uma palavra curta.
-const SEM_ESPACO = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}]/u;
+// SEM_ESPACO (chinês, japonês, tailandês…): o trecho vale dentro da "palavra" e cada letra pesa como uma palavra curta.
 const SEM_ESPACO_G = new RegExp(SEM_ESPACO.source, 'gu');
 
 /** Texto para conferir: só letras e números, sem acentos e em minúsculas, palavras separadas por 1 espaço. */

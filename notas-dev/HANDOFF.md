@@ -1,10 +1,5 @@
 # HANDOFF
-Em andamento: P50 (pesquisa por palavra inteira). Plano de execução:
-1. `js/comentarios.js`: regra nova em `ocorrencias`; `buscarSimples` com nível 0 só para palavra igual. `SEM_ESPACO` sai de `js/traducao.js` para cá.
-2. `tests/comentarios.test.mjs`: exemplos do print ("whatever"), finais, 3 letras, plural, chinês, destaque.
-3. Conferir: `node --test`, casos de pesquisa da suíte de tela e print em 360 px com "Hate". Risco: caso antigo que contava com pedaço de palavra.
-4. `CACHE` → `ld-v87`, MAPA, MANUAL, status "testar", push na main.
-
+Nada em andamento. P50 (pesquisa por palavra inteira, página `ld-v87`) está em "testar". Se ainda vier "whatever" ao pesquisar "hate": página antiga em cache (fechar e abrir o app); senão, olhar `valeAqui` em `js/comentarios.js`.
 P49 (leitura dos comentários pela chave do YouTube, página `ld-v86`) está em "testar"; P48 concluído. Se a leitura não usar a chave: olhar `chaveDaLeitura` e `chaveFora` em `js/app.js`; o motivo do Google sai de `lerErroYoutube`.
 P39 a P47 em teste. No P47, o YouTube recusou de novo com 310 lidos (26/12, 10:27): a leitura sem chave é só reserva.
 P47 (leitura com descanso, trava e leitura guardada, página `ld-v84`) está em "testar". Se o YouTube recusar de novo mesmo devagar: não aumentar o ritmo; ir para o P49. Não testar leituras completas pela internet da casa.

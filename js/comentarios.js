@@ -131,34 +131,47 @@ const escaparRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 const letraOuNumero = (ch) => !!ch && /[\p{L}\p{N}]/u.test(ch);
 
+/** Escritas sem espaço entre as palavras (chinês, japonês, tailandês…): não dá para saber onde uma palavra começa. */
+export const SEM_ESPACO = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}]/u;
+
 /**
- * Posições de uma palavra da busca no texto normalizado. Palavra de até 2 letras ("a", "de") só vale inteira;
- * as maiores valem também dentro de outra palavra ("corr" acha "corrida").
+ * A palavra da busca p, achada na posição k do texto normalizado, vale? (P50) Nunca no meio de outra ("hate" em
+ * "whatever"). Inteira vale sempre; com outro final ("hated"), só a partir de 4 letras; a de 3 aceita o plural
+ * ("cars", "boxes"). Escrita sem espaços: 3 letras ou mais valem em qualquer lugar.
  */
+function valeAqui(norm, p, k) {
+  if (p.length > 2 && SEM_ESPACO.test(p)) return true;
+  if (letraOuNumero(norm[k - 1])) return false;
+  if (p.length >= 4 || !letraOuNumero(norm[k + p.length])) return true;
+  if (p.length < 3) return false;
+  const final = norm.slice(k + p.length).match(/^[\p{L}\p{N}]+/u)[0];
+  return final === 's' || (final === 'es' && /[sxz]$/.test(p));
+}
+
+/** Posições de uma palavra da busca no texto normalizado, pela regra de valeAqui. */
 function ocorrencias(norm, p) {
   const r = [];
   for (let k = norm.indexOf(p); k >= 0; k = norm.indexOf(p, k + 1)) {
-    if (p.length <= 2 && (letraOuNumero(norm[k - 1]) || letraOuNumero(norm[k + p.length]))) continue;
-    r.push(k);
+    if (valeAqui(norm, p, k)) r.push(k);
   }
   return r;
 }
 
 /**
- * Busca simples: comentários com todas as palavras da busca (em qualquer ordem; as de 3 letras ou mais também
- * dentro de outra palavra).
- * Devolve [{ i, nivel }] na ordem da lista: nivel 0 = a frase inteira aparece (ou a busca é uma palavra só);
- * nivel 1 = todas as palavras, separadas.
+ * Busca simples: comentários com todas as palavras da busca, em qualquer ordem (o que vale como palavra: valeAqui).
+ * Devolve [{ i, nivel }] na ordem da lista: nivel 0 = a palavra ou a frase igual aparece; nivel 1 = palavra com
+ * outro final ("hated" para "hate") ou palavras separadas.
  */
 export function buscarSimples(lista, busca) {
   const palavras = palavrasBusca(busca);
   if (!palavras.length || !Array.isArray(lista)) return [];
-  const frase = new RegExp(palavras.map(escaparRegex).join('[^\\p{L}\\p{N}]+'), 'u');
+  const [antes, depois] = palavras.some((p) => SEM_ESPACO.test(p)) ? ['', ''] : ['(?:^|[^\\p{L}\\p{N}])', '(?:$|[^\\p{L}\\p{N}])'];
+  const frase = new RegExp(antes + palavras.map(escaparRegex).join('[^\\p{L}\\p{N}]+') + depois, 'u');
   const achados = [];
   lista.forEach((c, i) => {
     const t = normalizarBusca(c?.texto).norm;
     if (!palavras.every((p) => ocorrencias(t, p).length)) return;
-    achados.push({ i, nivel: palavras.length === 1 || frase.test(t) ? 0 : 1 });
+    achados.push({ i, nivel: frase.test(t) ? 0 : 1 });
   });
   return achados;
 }

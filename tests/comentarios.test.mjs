@@ -101,8 +101,38 @@ test('buscarSimples: todas as palavras, sem acento; frase inteira = nível 0', (
   assert.deepEqual(buscarSimples(lista, 'linda, a música'), [{ i: 1, nivel: 1 }, { i: 2, nivel: 0 }]);
   assert.deepEqual(buscarSimples(lista, '   '), []);
   assert.deepEqual(buscarSimples(null, 'x'), []);
-  // pedaço de palavra também acha ("corr" em "corrida")
-  assert.deepEqual(buscarSimples([{ texto: 'Que corrida!' }], 'corr'), [{ i: 0, nivel: 0 }]);
+});
+
+test('buscarSimples: palavra inteira ou com outro final, nunca no meio de outra (P50)', () => {
+  const lista = [
+    'you are basically an AI yourself. Parroting whatever you heard',
+    'We need to let China do whatever they will do with Taiwan',
+    'Hate the CCP but Taiwan is China',
+    'I hated it',
+    'haters gonna HATE!',
+    'whatever, I hate it',
+    'I love it, haters',
+  ].map((texto) => ({ texto }));
+  assert.deepEqual(buscarSimples(lista, 'Hate'), [
+    { i: 2, nivel: 0 }, { i: 3, nivel: 1 }, { i: 4, nivel: 0 }, { i: 5, nivel: 0 }, { i: 6, nivel: 1 },
+  ]);
+  const acha = (texto, busca) => buscarSimples([{ texto }], busca).map((a) => a.nivel);
+  assert.deepEqual(acha('Que corrida!', 'corr'), [1]);
+  assert.deepEqual(acha('ódio', 'odio'), [0]);
+  assert.deepEqual(acha('whatever', 'ever'), []); // nem no fim
+  // 3 letras: inteira ou no plural
+  for (const t of ['my car', "the car's door"]) assert.deepEqual(acha(t, 'car'), [0], t);
+  assert.deepEqual(acha('two cars', 'car'), [1]);
+  assert.deepEqual(acha('two boxes', 'box'), [1]);
+  for (const t of ['I care', 'carry on', 'she cares', 'scar', 'Oscar']) assert.deepEqual(acha(t, 'car'), [], t);
+  // 1 ou 2 letras: só inteira
+  assert.deepEqual(acha('nos vemos', 'no'), []);
+  // frase: igual primeiro; com outro final, depois
+  assert.deepEqual(acha('I hate you all', 'hate you'), [0]);
+  assert.deepEqual(acha('I hated your song', 'hate your'), [1]);
+  assert.deepEqual(acha('whatever you say', 'hate you'), []);
+  // escrita sem espaços: em qualquer lugar, como antes
+  assert.deepEqual(acha('我爱中国人民', '中国人'), [0]);
 });
 
 test('trechoComDestaque: destaca no texto original, com acentos', () => {
@@ -110,7 +140,10 @@ test('trechoComDestaque: destaca no texto original, com acentos', () => {
   assert.equal(juntar(trechoComDestaque('sem nada', 'xyz')), 'sem nada');
   assert.equal(juntar(trechoComDestaque('sem busca', '')), 'sem busca');
   // palavras que se encostam viram um destaque só
-  assert.equal(juntar(trechoComDestaque('abcdef', 'abc cde')), '[abcde]f');
+  assert.equal(juntar(trechoComDestaque('abcdef', 'abcd abcde')), '[abcde]f');
+  // P50: nada marcado no meio de outra palavra; o corte procura a palavra que vale
+  assert.equal(juntar(trechoComDestaque('whatever, I hate haters', 'hate')), 'whatever, I [hate] [hate]rs');
+  assert.ok(juntar(trechoComDestaque(`whatever ${'x '.repeat(200)}hate`, 'hate', 100)).endsWith('[hate]'));
   // palavra curta: só inteira
   assert.equal(juntar(trechoComDestaque('a casa da avó', 'a')), '[a] casa da avó');
 });

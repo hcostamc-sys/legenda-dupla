@@ -1,5 +1,5 @@
 # P50 — Pesquisa nos comentários por palavra inteira, sem achar no meio de outra
-Status: pendente
+Status: testar (26/12/2026; página `ld-v87`)
 Modelo: Opus médio
 Depende de: P23
 
@@ -44,3 +44,7 @@ Pesquisar "hate" traz "hate" e "hated", nunca "whatever".
 
 ## Ao terminar
 Regra 9 do CLAUDE.md (sem APK).
+
+## Resultado (26/12/2026)
+- `node --test` (198) e os casos 27 e 30 a 36 da suíte de tela passaram. Caso novo 36: os comentários do print do Heric, "Hate", "car" e "ever", com a ordem e o destaque conferidos.
+- Só no celular: a pesquisa num vídeo de verdade com milhares de comentários.

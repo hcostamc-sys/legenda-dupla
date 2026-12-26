@@ -4713,6 +4713,43 @@ def t_leitura_pela_chave(browser, base, en, pt):
     ctx.close()
 
 
+@caso('36. Pesquisa por palavra inteira: "Hate" não traz "whatever", e "hated" fica depois dos iguais (P50)')
+def t_palavra_inteira(browser, base, en, pt):
+    os.makedirs(CAPTURAS, exist_ok=True)
+    ctx, page, erros = abrir_para_comentarios(browser, base, en, pt)
+    textos = [
+        'you are basically an AI yourself. Parroting whatever you heard from TV',
+        'I hated every minute of it',
+        'We need to let China do whatever they will do with Taiwan',
+        'Hate the CCP but Taiwan is China',
+        'whatever, haters gonna hate',
+        'I care about it, carry on',
+        'Two cars and a scar',
+    ]
+    com = [dict(id=f'c{i}', paiId='', autor=f'@pessoa{i}', curtidas=0, texto=t) for i, t in enumerate(textos)]
+    abrir_lupa(page, base, len(com))
+    chamar_pagina(page, 'ldComentariosTodos', dict(id=ID, estado='ok', total=len(com), falhas=0, proxima='', detalhe='', comentarios=com))
+    itens = page.locator('#comentarios-resultados > li')
+
+    def procurar(t):
+        page.fill('#comentarios-busca-campo', t)
+        page.press('#comentarios-busca-campo', 'Enter')
+
+    marcados = lambda: page.evaluate("[...document.querySelectorAll('#comentarios-resultados mark')].map((m) => m.textContent)")
+    procurar('Hate')
+    expect(itens).to_have_count(3)
+    assert [x.split('@pessoa')[1][0] for x in itens.all_inner_texts()] == ['3', '4', '1'], itens.all_inner_texts()
+    assert marcados() == ['Hate', 'hate', 'hate', 'hate'], marcados()  # o "whatever" do comentário 4 fica sem destaque
+    foto_comentarios(page, 'p50-hate')
+    procurar('car')
+    expect(itens).to_have_count(1)
+    assert marcados() == ['car'], marcados()
+    procurar('ever')
+    expect(itens).to_have_count(1)  # "every"
+    assert not erros, erros
+    ctx.close()
+
+
 def main():
     srv, porta = subir_servidor()
     base = f'http://localhost:{porta}/'
@@ -4780,6 +4817,7 @@ def main():
         t_leitura_guardada(browser, base, en, pt)
         t_chave_youtube(browser, base, en, pt)
         t_leitura_pela_chave(browser, base, en, pt)
+        t_palavra_inteira(browser, base, en, pt)
         browser.close()
     srv.shutdown()
     shutil.rmtree(pasta, ignore_errors=True)
