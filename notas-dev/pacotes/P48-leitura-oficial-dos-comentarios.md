@@ -1,5 +1,5 @@
 # P48 — Comentários pela via oficial do Google — parte A: chave, tutorial, teste e medição
-Status: testar (26/12/2026; página `ld-v85`). A leitura em si virou o P49 (parte B).
+Status: concluído (chave aceita e medição feita pelo Heric em 26/12/2026; página `ld-v85`). A leitura em si virou o P49 (parte B).
 Modelo: Opus alto
 Depende de: nada que impeça (o código parte do P46 e do P47; pode começar com eles ainda em teste)
 

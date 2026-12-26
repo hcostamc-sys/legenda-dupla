@@ -1,5 +1,5 @@
 # P49 — Comentários pela via oficial do Google — parte B: leitura e pesquisa pela chave
-Status: aguardando medição (o texto que o Heric copia em Ajustes → Comentários pela chave do YouTube → Fazer a medição)
+Status: em andamento
 Modelo: Opus alto
 Depende de: P48 concluído e o resultado da medição
 
@@ -18,6 +18,14 @@ Com a chave do YouTube aceita, a janela de comentários lê o vídeo inteiro pel
 3. `searchTerms` na hora, só se a medição mostrar que vale (não troca a busca no que foi lido).
 4. Sem chave, chave recusada ou cota acabada: a leitura de hoje (P44/P47), com o motivo na tela.
 5. Tirar a medição (`#medir-yt`, `medirPelaChaveYT`, `medirLeituraOficial`, `textoMedida`, `compararBusca`, `palavrasParaMedir`) e refazer os textos do cartão ("chega na próxima versão").
+
+## Medição (celular do Heric, 26/12/2026, vídeo 4GMTBVa3p3c)
+- 6.781 lidos de 6.781 (4.671 conversas) em 39 s; 128 pedidos (47 de conversas, 77 de respostas), 1,3% da cota do dia. 59 repetidos e 58 respostas a menos que o contador das conversas: o total do vídeo bateu, então conta-se o que veio, sem repetir.
+- Ids: 310 de 310 iguais aos do app. `searchTerms`: 92 de 92 e 3 de 3 conversas, inclusive as só em resposta.
+- Decisão: ler tudo pela chave. `searchTerms` fica de fora: acha o mesmo que a leitura de menos de 1 min, que a IA precisa de qualquer jeito.
+
+## Acrescentado em 26/12/2026 (print do Heric: 310 lidos de 6.778 e recusa)
+6. O aviso da pausa escondia o aviso da IA (sem chave, cota, falha): mostrar os dois.
 
 ## Lições que se aplicam
 - 5 → decidir pelos números da medição. 11 → conferir com o total do vídeo antes de dizer "todos". 12 → contar os pedidos e parar na cota. 7 → nenhum texto pode prometer o que não faz.

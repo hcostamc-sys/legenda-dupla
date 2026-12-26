@@ -49,8 +49,8 @@
 | P45 | Resultados da pesquisa aparecendo durante a leitura dos comentários (página) | 2º pedido de 26/12 | 3 | Opus médio | P44 | testar |
 | P46 | Pesquisa nos comentários: a IA começa pelo que interessa e mostra o andamento (página) | 3º pedido de 26/12 | 4 | Opus alto | P45 | testar |
 | P47 | Leitura dos comentários: não provocar a pausa do YouTube e guardar o que já leu (página) | 3º pedido de 26/12 | 4 | Opus alto | P44 | testar |
-| P48 | Comentários pela via oficial do Google — parte A: chave grátis, tutorial, teste e medição (página) | 3º pedido de 26/12 | 3 | Opus alto | nada | testar |
-| P49 | Comentários pela via oficial — parte B: leitura e pesquisa pela chave (página) | 3º pedido de 26/12 | 4 | Opus alto | P48 e o resultado da medição | aguardando medição |
+| P48 | Comentários pela via oficial do Google — parte A: chave grátis, tutorial, teste e medição (página) | 3º pedido de 26/12 | 3 | Opus alto | nada | concluído |
+| P49 | Comentários pela via oficial — parte B: leitura e pesquisa pela chave (página) | 3º pedido de 26/12 | 4 | Opus alto | P48 e o resultado da medição | em andamento |
 
 ## Lista normalizada (log de 28/11/2026)
 1. Folga: opções 0,18 / 0,3 / 0,45, padrão 0,3 → P01

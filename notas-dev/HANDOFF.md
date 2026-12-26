@@ -1,6 +1,9 @@
 # HANDOFF
-Nada em andamento. P48 (parte A: chave do YouTube, tutorial, teste e medição, página `ld-v85`) está em "testar". Próximo: P49 (a leitura pela chave), que precisa do texto da medição feita no celular do Heric.
-Se a chave de verdade falhar, o texto na tela diz o motivo (`lerErroYoutube` em `js/comentarios-oficial.js`); telas do Google Cloud diferentes do tutorial = corrigir `#tela-tutorial-yt`.
+P49 em andamento (medição recebida, no arquivo do pacote). Plano de execução:
+1. `js/comentarios-oficial.js`: `lerPelaChave` (partes no formato de `ldComentariosTodos`, ficha com prefixo `yt:`), sai a medição; testes em `tests/comentarios-oficial.test.mjs`.
+2. `js/app.js`: `pedirLeitura` usa a chave quando ela vale (sem descanso nem trava); recusada ou sem cota e nada lido = leitura de antes, com o motivo; respostas tiradas do lote (`respostasNoLote`); aviso da pausa junto com o da IA; textos do cartão; sai `#medir-yt`.
+3. Caso 35 no `e2e_test.py`, `ld-v86`, MAPA, MANUAL, INDICE.
+Riscos: ficha `yt:` nunca pode ir ao app nem a do app à API; lote só cresce pelo fim (P45); não repetir pedido em laço quando falha (lição 12).
 P39 a P47 em teste; o teste do P47 espera a pesquisa do YouTube oficial voltar na internet da casa.
 P47 (leitura com descanso, trava e leitura guardada, página `ld-v84`) está em "testar". Se o YouTube recusar de novo mesmo devagar: não aumentar o ritmo; ir para o P49. Não testar leituras completas pela internet da casa.
 P46 (IA começando pelas palavras parentes, página `ld-v84`) está em "testar". Se os relacionados demorarem, olhar `termosParecidosIA` (veio vazio?) e `IA_POR_MINUTO`.
