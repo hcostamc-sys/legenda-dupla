@@ -18,6 +18,6 @@
     - como baixar e instalar o APK novo (só se mexeu em android/; senão: "só fechar e abrir o app");
     - roteiro de teste no celular (passo → resultado esperado);
     - qual modelo e nível escolher na próxima conversa (coluna "Modelo" do INDICE).
-11. Checagem rápida: `node --test` e `node --input-type=module --check < js/ARQUIVO.js`. Mudou arquivo do site: troque `CACHE` em sw.js. Mudou android/: suba versionCode, versionName e VERSAO_APK. Build do APK: Actions (android.yml, push na main com mudança em android/**).
+11. Checagem rápida: `node --test` e `node --input-type=module --check < js/ARQUIVO.js`. Mudou arquivo do site: rode `node notas-dev/versao.mjs` antes do commit (não edite `CACHE` nem `ARQUIVOS` em sw.js à mão). Mudou android/: suba versionCode, versionName e VERSAO_APK. Build do APK: Actions (android.yml, push na main com mudança em android/**).
 12. Pedido com alterações, correções ou ideias que ainda não são pacote (log, lista ou pedido avulso): faça a triagem de notas-dev/TRIAGEM.md (normalizar, agrupar por semelhança em pacotes de até 4 pontos, modelo e nível por dificuldade, arquivo do pacote = plano detalhado). Triagem não mexe em código.
 13. Nada se implementa sem plano: o arquivo do pacote é o plano; antes de mexer no código, escreva no HANDOFF o plano de execução e, no fim, confira cada critério de aceitação e cada lição citada no pacote (passos em notas-dev/TRIAGEM.md).
