@@ -1,5 +1,13 @@
 # HANDOFF
-Nada em andamento. P50 (pesquisa por palavra inteira, página `ld-v87`) está em "testar". Se ainda vier "whatever" ao pesquisar "hate": página antiga em cache (fechar e abrir o app); senão, olhar `valeAqui` em `js/comentarios.js`.
+**Em andamento: P52 e depois P51** (mesma entrega; só levar à main com os dois prontos, para o celular não receber o P52 pela atualização antiga sem proteção). Plano de execução:
+- [ ] P52-1 `js/comentarios.js`, `comentarios-oficial.js`, `canal.js`: textos, `voltaDaCota`, `recusa` em `lerCanal`; testes do node.
+- [ ] P52-2 `js/app.js`: tirar a leitura em lote pelo app, descanso e trava; avisos e botão da chave.
+- [ ] P52-3 `js/app.js`: recusa do YouTube (`esperarFaixas`, `conferirRede`, `mostrarCarregando`, comentários, diagnóstico).
+- [ ] P52-4 suíte de tela: casos 27, 30 a 33, 35 e 36 pela chave; caso novo 37 (recusa). Prints em 360 px.
+- [ ] P51-1 `notas-dev/versao.mjs`, `sw.js`, `versao.test.mjs`. P51-2 partida em `index.html`/`app.css`. P51-3 troca de versão em `app.js`. P51-4 `tests/atualizacao_test.py`.
+- [ ] Fechamento: critérios, lições, MAPA, MANUAL, INDICE, push, conferir o site publicado.
+- Riscos: aviso de recusa falso com internet lenta (só afirmar com 403/429); atualização que recarrega com vídeo aberto; toque do YouTube perdido na recarga. Não testar com o YouTube de verdade: a internet da casa está recusada.
+P50 (pesquisa por palavra inteira, página `ld-v87`) está em "testar". Se ainda vier "whatever" ao pesquisar "hate": página antiga em cache (fechar e abrir o app); senão, olhar `valeAqui` em `js/comentarios.js`.
 P49 (leitura dos comentários pela chave do YouTube, página `ld-v86`) está em "testar"; P48 concluído. Se a leitura não usar a chave: olhar `chaveDaLeitura` e `chaveFora` em `js/app.js`; o motivo do Google sai de `lerErroYoutube`.
 P39 a P47 em teste. No P47, o YouTube recusou de novo com 310 lidos (26/12, 10:27): a leitura sem chave é só reserva.
 P47 (leitura com descanso, trava e leitura guardada, página `ld-v84`) está em "testar". Se o YouTube recusar de novo mesmo devagar: não aumentar o ritmo; ir para o P49. Não testar leituras completas pela internet da casa.

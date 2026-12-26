@@ -52,6 +52,8 @@
 | P48 | Comentários pela via oficial do Google — parte A: chave grátis, tutorial, teste e medição (página) | 3º pedido de 26/12 | 3 | Opus alto | nada | concluído |
 | P49 | Comentários pela via oficial — parte B: leitura e pesquisa pela chave (página) | 3º pedido de 26/12 | 4 | Opus alto | P48 e o resultado da medição | testar |
 | P50 | Pesquisa nos comentários por palavra inteira, sem achar no meio de outra (página) | 4º pedido de 26/12 | 1 | Opus médio | P23 | testar |
+| P51 | Atualização inteira ou nenhuma, e nunca mais a tela antiga (página) | 5º pedido de 26/12 | 4 | Opus alto | nada | pendente |
+| P52 | Pesquisa nos comentários só pela chave do YouTube, e aviso quando o YouTube recusa a internet (página) | 6º pedido de 26/12 | 4 | Opus alto | P49 | pendente |
 
 ## Lista normalizada (log de 28/11/2026)
 1. Folga: opções 0,18 / 0,3 / 0,45, padrão 0,3 → P01
@@ -165,3 +167,9 @@ Dividido em dois blocos porque o P39 mexe no APK e é bem maior.
 
 ## Pedido de 26/12/2026 (depois do P49, com um print)
 - "Hate" trazia "whatever": resultado por pedaço de palavra → P50. Regra aprovada pelo Heric: palavra inteira ou com final diferente; até 3 letras, só inteira ou no plural.
+
+## Pedido de 26/12/2026 (depois do P50, com um print)
+- "Meus vídeos" abriu a tela da primeira versão → P51. Causa provável: arquivos de duas versões misturados na hora da atualização.
+
+## Pedido de 26/12/2026 (depois do P50, com o diagnóstico da legenda)
+- Legenda não carrega depois de pesquisar nos comentários → P52. Causa: o YouTube recusou a internet (403). Alternativa aceita pelo Heric: leitura completa só pela chave dele, sem servidor (uso particular).
